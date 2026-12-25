@@ -137,7 +137,7 @@ html[data-theme="bw"] .phase-tag.enrage{color:#111}
 </head>
 <body>
 <header>
-  <div><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界（v0.9，BOSS 大框框對戰版，開放完整 1–100F）</span></div>
+  <div><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界（v1.0，Supabase 五人私服版，開放完整 1–100F）</span></div>
   <div class="row">
     <span id="clock" class="muted"></span>
     <button data-action="theme" type="button">切換黑白／彩色</button>
@@ -151,11 +151,13 @@ html[data-theme="bw"] .phase-tag.enrage{color:#111}
    星環之塔 最小原型
    架構：資料表驅動 + 純引擎 tick(state, dt) + 渲染分離
    存檔：JSON + schemaVersion，storage adapter 預留私服接口
-   五人私服（v0.6 骨架）：
+   五人私服（v1.0 Supabase）：
      - 引擎 tick 為純函式式結算（state 進、state 出、事件進 state.news/log）
-     - ServerAdapter 已實作（fetch）：邀請碼登入、存檔同步、共享世界顯示；
-       伺服器在 server/server.js（零依賴 Node）。未連線時單機照常。
-     - 權威結算待強化清單見 server/README.md（GPT 協作交接點）
+     - SupabaseAdapter（fetch REST，無外部依賴）：同一個公開網頁輸入邀請碼登入，
+       5 人共享 world_state（傳送門／攻略組／新聞／死亡名單），存檔同步到 players 表；
+       每 60 秒有變更自動上傳，推開傳送門／死亡即時同步。未登入時單機照常。
+     - 舊 server/server.js 自架私服保留為進階選項（見 server/README.md），
+       權威結算待強化清單亦在該檔（GPT 協作交接點）
    ============================================================ */
 
 /* ---------- 資料表（名稱對齊文字遊戲設計資料：7 流派／14 技能／51 詞綴／100 層／784 裝備名） ---------- */
@@ -1332,12 +1334,13 @@ function ensureV5(data){
   return data;
 }
 function defaultServerInfo(){
-  return {url:"", playerId:"", playerName:"", connected:false, lastSyncMs:0};
+  return {mode:"supabase", url:"", playerId:"", playerName:"", connected:false, lastSyncMs:0};
 }
 function ensureV6(data){
   ensureV5(data);
   data.schemaVersion=6;
   if(!data.server||typeof data.server!=="object") data.server=defaultServerInfo();
+  if(data.server.mode===undefined) data.server.mode="supabase";
   if(data.server.url===undefined) data.server.url="";
   if(data.server.playerId===undefined) data.server.playerId="";
   if(data.server.playerName===undefined) data.server.playerName="";
@@ -1359,72 +1362,241 @@ var LocalStorageAdapter={
   save:function(state){ try{localStorage.setItem(SAVE_KEY,JSON.stringify(state));}catch(e){} },
   clear:function(){ try{localStorage.removeItem(SAVE_KEY);}catch(e){} }
 };
-/* ServerAdapter（v0.6 實作）：5 人私服，伺服器見 server/server.js。
-   login(invite)      POST /api/login   -> {token, player, world, players}
-   load()             GET  /api/save    -> {save, world}
-   save(state)        PUT  /api/save    -> {savedAtMs, world, players}
-   world()/players()  GET  /api/world、/api/players
-   token 只存在記憶體，不寫入存檔；邀請碼不持久化。 */
-function normalizeServerUrl(url){
+/* SupabaseAdapter（v1.0 實作）：同一個公開網頁、5 人邀請碼登入的共享私服。
+   後端 Supabase 免費專案，fetch REST 直連，不載入 supabase-js CDN。
+   資料表：world_state(id, data jsonb, updated_at) 單列 id=1 共享世界；
+           players(invite_code pk, player_name, save jsonb, updated_at) 每人一列。
+   publishable key 設計上可公開放在網頁（靠 RLS 政策管權限）；本私服 RLS 為
+   anon 全權，屬 5 人朋友私服可接受邊界，勿放私人資料（見 README）。
+   注意新版 publishable key 用法：只帶 apikey header，不要加 Authorization Bearer。 */
+var SUPABASE_URL="https://pdlenvdnlvfeiqvzqviv.supabase.co";
+var SUPABASE_PUBLISHABLE_KEY="sb_publishable_zF_K38A5nGVrlOcgxYBgxg_y4aTmjqM";
+function normalizeServerUrl(url){ /* 舊自架私服相容保留 */
   var u=String(url||"").trim();
   if(!u&&typeof location!=="undefined"&&/^https?:$/.test(location.protocol)) u=location.origin;
   return u.replace(/\/+$/,"");
 }
-function serverRequest(base,pathName,opts){
+function supabaseRequest(pathName,opts){
   opts=opts||{};
   if(typeof fetch==="undefined") return Promise.reject(new Error("此環境不支援 fetch"));
-  var headers={"Content-Type":"application/json"};
-  if(opts.token) headers.Authorization="Bearer "+opts.token;
-  return fetch(normalizeServerUrl(base)+pathName,{
+  var headers={
+    "apikey":SUPABASE_PUBLISHABLE_KEY,
+    "Content-Type":"application/json",
+    "Prefer":"return=representation"
+  };
+  return fetch(SUPABASE_URL+"/rest/v1/"+pathName,{
     method:opts.method||"GET", headers:headers,
-    body:opts.body?JSON.stringify(opts.body):undefined
+    body:opts.body!==undefined?JSON.stringify(opts.body):undefined
   }).then(function(res){
     return res.text().then(function(text){
       var data=null;
       try{ data=text?JSON.parse(text):null; }catch(e){}
-      if(!res.ok) throw new Error((data&&data.error)||("伺服器回應 "+res.status));
+      if(!res.ok){
+        var msg=(data&&(data.message||data.error||data.hint))||("Supabase 回應 "+res.status);
+        throw new Error(msg);
+      }
       return data;
     });
   }).catch(function(e){
     if(e&&e.message&&!/fetch|network|load failed/i.test(e.message)) throw e;
-    throw new Error("連不上私服，請確認伺服器網址與伺服器是否已啟動（node server/server.js）");
+    throw new Error("連不上 Supabase 私服，請確認網路後再試");
   });
 }
-var ServerAdapter={
-  baseUrl:"", token:"",
-  configure:function(url,token){ this.baseUrl=normalizeServerUrl(url); if(token!==undefined) this.token=token||""; return this; },
+/* 共享世界資料形狀（存進 world_state.data）與正規化／合併：永遠取較前進者、不倒退 */
+function normalizeWorldData(data){
+  data=(data&&typeof data==="object")?data:{};
+  var raid=(data.raid&&typeof data.raid==="object")?data.raid:{};
+  var target=clamp(parseInt(raid.targetFloor,10)||1,1,100);
+  return {
+    portalFloor:clamp(parseInt(data.portalFloor,10)||1,1,100),
+    clearedFloor:clamp(parseInt(data.clearedFloor,10)||0,0,100),
+    raid:{targetFloor:target,
+      progress:Math.max(0,Number(raid.progress)||0),
+      needed:Math.max(1,Number(raid.needed)||raidNeeded(target))},
+    market:{factor:clamp(Number(data.market&&data.market.factor)||1,CONFIG.marketMin,CONFIG.marketMax)},
+    news:Array.isArray(data.news)?data.news.filter(function(n){return n&&n.msg;}):[],
+    deathList:Array.isArray(data.deathList)?data.deathList.filter(function(d){return d&&d.name;}):[],
+    updatedAtMs:Number(data.updatedAtMs)||0
+  };
+}
+function sharedWorldFromState(state){
+  return normalizeWorldData({
+    portalFloor:state.portalFloor, clearedFloor:state.clearedFloor,
+    raid:state.raid, market:state.market,
+    news:(state.news||[]).slice(0,60), deathList:(state.deathList||[]).slice(0,60),
+    updatedAtMs:Date.now()
+  });
+}
+function mergeFeed(a,b,cap,keyFn){
+  var seen={}, out=[];
+  (a||[]).concat(b||[]).forEach(function(e){
+    var k=keyFn(e);
+    if(!seen[k]){ seen[k]=true; out.push(e); }
+  });
+  out.sort(function(x,y){ return (y.t||0)-(x.t||0); });
+  return out.slice(0,cap);
+}
+function mergeWorldData(local,remote){
+  var a=normalizeWorldData(local), b=normalizeWorldData(remote);
+  var raid;
+  if(a.raid.targetFloor!==b.raid.targetFloor)
+    raid=a.raid.targetFloor>b.raid.targetFloor?a.raid:b.raid;
+  else
+    raid=a.raid.progress>=b.raid.progress?a.raid:b.raid;
+  return {
+    portalFloor:Math.max(a.portalFloor,b.portalFloor),
+    clearedFloor:Math.max(a.clearedFloor,b.clearedFloor),
+    raid:raid,
+    market:{factor:a.market.factor},
+    news:mergeFeed(a.news,b.news,120,function(n){return n.t+"|"+n.msg;}),
+    deathList:mergeFeed(a.deathList,b.deathList,60,function(d){return d.name+"|"+d.cause+"|"+d.t;}),
+    updatedAtMs:Date.now()
+  };
+}
+function playerSummaryFromRow(row,selfInvite){
+  var save=(row&&row.save&&typeof row.save==="object")?row.save:null;
+  var pl=save?save.player:null;
+  return {
+    name:(row&&row.player_name)||"未命名玩家",
+    isSelf:!!(selfInvite&&row&&row.invite_code===selfInvite),
+    hasSave:!!save,
+    characterName:pl?pl.name:(save&&save.deadInfo?save.deadInfo.name:""),
+    level:pl?pl.level:(save&&save.deadInfo?save.deadInfo.level:0),
+    floor:pl?pl.floor:(save?save.portalFloor||1:1),
+    zone:pl?(pl.zone||"town"):"town",
+    dead:!!(save&&!pl&&save.deadInfo),
+    updatedAt:(row&&row.updated_at)||""
+  };
+}
+var SupabaseAdapter={
+  inviteCode:"", playerName:"",
   login:function(invite){
     var self=this;
-    return serverRequest(this.baseUrl,"/api/login",{method:"POST",body:{invite:invite}})
-      .then(function(data){ self.token=data.token; return data; });
+    invite=String(invite||"").trim();
+    if(!invite) return Promise.reject(new Error("請輸入邀請碼。"));
+    return supabaseRequest("players?invite_code=eq."+encodeURIComponent(invite)+
+        "&select=invite_code,player_name,save,updated_at")
+      .then(function(rows){
+        if(!rows||!rows.length) throw new Error("邀請碼不正確，請向私服管理員確認。");
+        self.inviteCode=invite;
+        self.playerName=rows[0].player_name||"";
+        return Promise.all([self.world(),self.players()]).then(function(r){
+          return {player:{id:invite,name:self.playerName},
+            hasSave:!!rows[0].save,
+            cloudUpdatedAt:rows[0].updated_at||"",
+            world:r[0].world, players:r[1].players};
+        });
+      });
   },
-  load:function(){ return serverRequest(this.baseUrl,"/api/save",{token:this.token}); },
+  world:function(){
+    return supabaseRequest("world_state?id=eq.1&select=id,data,updated_at")
+      .then(function(rows){
+        var row=rows&&rows.length?rows[0]:null;
+        return {world:normalizeWorldData(row?row.data:null),
+          exists:!!row, updatedAt:row?(row.updated_at||""):""};
+      });
+  },
+  players:function(){
+    var self=this;
+    return supabaseRequest("players?select=invite_code,player_name,save,updated_at&order=updated_at.desc")
+      .then(function(rows){
+        return {players:(rows||[]).map(function(r){return playerSummaryFromRow(r,self.inviteCode);})};
+      });
+  },
+  load:function(){
+    var self=this;
+    if(!this.inviteCode) return Promise.reject(new Error("請先登入私服再載入。"));
+    return Promise.all([
+      supabaseRequest("players?invite_code=eq."+encodeURIComponent(this.inviteCode)+
+        "&select=invite_code,player_name,save,updated_at"),
+      this.world()
+    ]).then(function(r){
+      var row=r[0]&&r[0].length?r[0][0]:null;
+      if(row) self.playerName=row.player_name||self.playerName;
+      return {save:row?row.save:null, cloudUpdatedAt:row?(row.updated_at||""):"",
+        world:r[1].world};
+    });
+  },
+  /* 上傳存檔＋同步共享世界：先拉雲端世界與本機合併（取較前進）再寫回，避免倒退 */
   save:function(state){
-    return serverRequest(this.baseUrl,"/api/save",{method:"PUT",token:this.token,body:{save:state}});
+    var self=this;
+    if(!this.inviteCode) return Promise.reject(new Error("請先登入私服再同步。"));
+    var nowIso=new Date().toISOString();
+    return this.world().then(function(w){
+      var merged=mergeWorldData(sharedWorldFromState(state),w.world);
+      var worldReq=w.exists
+        ? supabaseRequest("world_state?id=eq.1",{method:"PATCH",
+            body:{data:merged,updated_at:nowIso}})
+        : supabaseRequest("world_state",{method:"POST",
+            body:{id:1,data:merged,updated_at:nowIso}});
+      return worldReq.then(function(){
+        return supabaseRequest("players?invite_code=eq."+encodeURIComponent(self.inviteCode),
+          {method:"PATCH",body:{save:state,updated_at:nowIso}});
+      }).then(function(rows){
+        if(!rows||!rows.length) throw new Error("邀請碼對應的玩家列不存在，存檔未上傳。");
+        return self.players().then(function(pr){
+          return {savedAtMs:Date.now(), world:merged, players:pr.players};
+        });
+      });
+    });
   },
-  world:function(){ return serverRequest(this.baseUrl,"/api/world",{}); },
-  players:function(){ return serverRequest(this.baseUrl,"/api/players",{token:this.token}); },
-  clear:function(){ this.token=""; }
+  rename:function(name){
+    var self=this;
+    name=String(name||"").trim().slice(0,20);
+    if(!this.inviteCode) return Promise.reject(new Error("請先登入私服再改名。"));
+    if(!name) return Promise.reject(new Error("玩家名不能空白。"));
+    return supabaseRequest("players?invite_code=eq."+encodeURIComponent(this.inviteCode),
+      {method:"PATCH",body:{player_name:name,updated_at:new Date().toISOString()}})
+      .then(function(rows){
+        if(!rows||!rows.length) throw new Error("改名失敗：玩家列不存在。");
+        self.playerName=name;
+        return self.players().then(function(pr){ return {name:name,players:pr.players}; });
+      });
+  },
+  refresh:function(){
+    var self=this;
+    return Promise.all([this.world(),this.players()]).then(function(r){
+      return {world:r[0].world, players:r[1].players};
+    });
+  },
+  clear:function(){ this.inviteCode=""; this.playerName=""; }
 };
-/* 把伺服器共享世界套用到本機 state：傳送門取較前進者、新聞/死亡名單合併。
+var ServerAdapter=SupabaseAdapter; /* 相容舊名稱 */
+/* 自動同步節流：存檔指紋（排除 lastSeenMs/lastSyncMs 這類每秒變動欄位） */
+function stateFingerprint(state){
+  var json;
+  try{
+    json=JSON.stringify(state,function(k,v){
+      return (k==="lastSeenMs"||k==="lastSyncMs")?undefined:v;
+    });
+  }catch(e){ return ""; }
+  var h=5381;
+  for(var i=0;i<json.length;i++) h=((h<<5)+h+json.charCodeAt(i))>>>0;
+  return json.length+":"+h;
+}
+function shouldAutoSync(lastHash,hash,lastMs,nowMs,intervalMs){
+  if(!hash||hash===lastHash) return false;
+  return nowMs-(lastMs||0)>=(intervalMs||60000);
+}
+/* 把共享世界套用到本機 state：傳送門取較前進者、新聞/死亡名單合併。
    不覆蓋玩家個人進度；回傳是否有變化。 */
 function applySharedWorld(state,world){
   if(!state||!world) return false;
+  world=normalizeWorldData(world);
   var changed=false;
   if(world.clearedFloor>state.clearedFloor){ state.clearedFloor=Math.min(100,world.clearedFloor); changed=true; }
   if(world.portalFloor>state.portalFloor){
     state.portalFloor=Math.min(100,world.portalFloor); changed=true;
     pushNews(state,"【私服】共享世界傳送門已開啟至第 "+state.portalFloor+" 層。");
   }
-  if(world.raid&&world.raid.targetFloor>state.raid.targetFloor){
-    state.raid={targetFloor:world.raid.targetFloor,progress:world.raid.progress||0,
+  if(world.raid.targetFloor>state.raid.targetFloor||
+     (world.raid.targetFloor===state.raid.targetFloor&&world.raid.progress>state.raid.progress)){
+    state.raid={targetFloor:world.raid.targetFloor,progress:world.raid.progress,
       needed:world.raid.needed||raidNeeded(world.raid.targetFloor)};
     changed=true;
   }
-  if(world.market&&typeof world.market.factor==="number"){
-    state.market.factor=clamp(world.market.factor,CONFIG.marketMin,CONFIG.marketMax);
-  }
-  if(Array.isArray(world.news)){
+  state.market.factor=clamp(world.market.factor,CONFIG.marketMin,CONFIG.marketMax);
+  if(world.news.length){
     var seenNews={};
     state.news.forEach(function(n){ seenNews[n.t+"|"+n.msg]=true; });
     world.news.slice().reverse().forEach(function(n){
@@ -1433,7 +1605,7 @@ function applySharedWorld(state,world){
     });
     if(state.news.length>120) state.news.length=120;
   }
-  if(Array.isArray(world.deathList)){
+  if(world.deathList.length){
     var seenDeath={};
     state.deathList.forEach(function(d){ seenDeath[d.name+"|"+d.cause+"|"+d.t]=true; });
     world.deathList.slice().reverse().forEach(function(d){
@@ -1467,7 +1639,11 @@ if(typeof module!=="undefined"&&module.exports){
     checkTitles:checkTitles,setTitle:setTitle,currentTitle:currentTitle,
     refreshMarket:refreshMarket,buyListing:buyListing,sellItemToMarket:sellItemToMarket,
     sellMaterialToWant:sellMaterialToWant,marketPrice:marketPrice,sellInventory:sellInventory,
-    ServerAdapter:ServerAdapter,normalizeServerUrl:normalizeServerUrl,applySharedWorld:applySharedWorld,
+    ServerAdapter:ServerAdapter,SupabaseAdapter:SupabaseAdapter,SUPABASE_URL:SUPABASE_URL,
+    normalizeServerUrl:normalizeServerUrl,applySharedWorld:applySharedWorld,
+    normalizeWorldData:normalizeWorldData,sharedWorldFromState:sharedWorldFromState,
+    mergeWorldData:mergeWorldData,playerSummaryFromRow:playerSummaryFromRow,
+    stateFingerprint:stateFingerprint,shouldAutoSync:shouldAutoSync,
     defaultServerInfo:defaultServerInfo,restCost:restCost,instantRest:instantRest,townHealEtaSec:townHealEtaSec};
 }
 
@@ -1476,7 +1652,9 @@ if(typeof module!=="undefined"&&module.exports){
    ============================================================ */
 if(typeof document!=="undefined"){
 var state=null;
-var uiState={infoTab:"news",open:{town:true,equip:true},logExpanded:false,serverStatus:"",serverWorld:null,serverPlayers:null,serverBusy:false,bossReplay:null};
+var uiState={infoTab:"news",open:{town:true,equip:true},logExpanded:false,serverStatus:"",serverWorld:null,serverPlayers:null,serverBusy:false,bossReplay:null,
+  syncHash:"",syncLastMs:0,syncInFlight:false,syncHold:false,lastPortal:1,lastDeadSig:""};
+var INVITE_KEY="xing_huan_zhi_ta_invite";
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function save(){ if(state){state.lastSeenMs=Date.now(); Storage.save(state);} }
 function applyTheme(){
@@ -1497,28 +1675,49 @@ function render(){
   if(state.deadInfo&&!state.player){ renderDeath(app); return; }
   renderGame(app);
 }
+function fmtSyncTime(iso){
+  if(!iso) return "尚未同步";
+  var d=new Date(iso);
+  return isNaN(d.getTime())?String(iso):d.toLocaleString();
+}
 function serverHtml(){
   var info=(state&&state.server)||defaultServerInfo();
   var world=uiState.serverWorld;
   var players=uiState.serverPlayers;
+  var loggedIn=!!SupabaseAdapter.inviteCode;
   var worldHtml=world?'<div class="kv"><span>共享世界傳送門</span><b>至 '+world.portalFloor+'F（已攻略 '+world.clearedFloor+'F）</b></div>'+
     '<div class="kv"><span>攻略組推進</span><b>'+world.raid.targetFloor+'F 首領（'+Math.round(clamp(world.raid.progress/world.raid.needed*100,0,100))+'%）</b></div>'+
     '<div class="kv"><span>共享市場因子</span><b>x'+Number(world.market.factor).toFixed(2)+'</b></div>':"";
   var playersHtml=players?'<h3>私服玩家（'+players.length+' 人）</h3>'+players.map(function(pl){
-    return '<div class="kv"><span>'+esc(pl.name)+(pl.characterName?'・'+esc(pl.characterName):"")+'</span><b>'+
-      (pl.hasSave?(pl.dead?"已死亡待繼承":"Lv"+pl.level+"・"+pl.floor+"F "+zoneName(pl.zone||"town")):"尚無存檔")+'</b></div>';
+    return '<div class="kv"><span>'+esc(pl.name)+(pl.isSelf?"（你）":"")+
+      (pl.characterName?'・'+esc(pl.characterName):"")+'</span><b>'+
+      (pl.hasSave?(pl.dead?"已死亡待繼承":"Lv"+pl.level+"・"+pl.floor+"F "+zoneName(pl.zone||"town")):"尚無存檔")+
+      '</b></div><div class="kv"><span class="muted">最後同步</span><span class="muted">'+
+      esc(fmtSyncTime(pl.updatedAt))+'</span></div>';
   }).join(""):"";
-  return '<p class="muted">五人私服（server/server.js，零依賴 Node）。未連線時單機照常，存檔在本機；'+
-    '連線後可同步存檔、看共享世界傳送門與其他玩家。邀請碼不會被存下來。</p>'+
-    '<p><label>伺服器網址 <input id="serverUrl" placeholder="http://localhost:8787" value="'+esc(info.url||"")+'"></label></p>'+
-    '<p><label>邀請碼 <input id="serverInvite" type="password" placeholder="向私服管理員索取"></label></p>'+
+  var head='<p class="muted">五人私服（Supabase 雲端）：大家開同一個公開網頁，輸入各自邀請碼登入，'+
+    '共享同一個世界（傳送門／攻略組／世界新聞／死亡名單）。登入後每 60 秒有變更自動同步存檔，'+
+    '推開傳送門或死亡時即時同步；邀請碼會記在這台瀏覽器方便下次自動登入，可登出清除。'+
+    '未登入時單機照常，存檔在本機。</p>';
+  if(!loggedIn){
+    return head+
+      '<p><label>邀請碼 <input id="serverInvite" type="password" placeholder="向私服管理員索取"></label></p>'+
+      '<div class="row"><button class="primary" data-action="serverLogin" type="button"'+
+      (uiState.serverBusy?" disabled":"")+'>登入私服</button></div>'+
+      (uiState.serverStatus?'<p>'+esc(uiState.serverStatus)+'</p>':"")+worldHtml+playersHtml;
+  }
+  return head+
+    '<p>已登入：<b>'+esc(info.playerName||SupabaseAdapter.playerName||"玩家")+'</b>'+
+    (info.lastSyncMs?"，上次同步 "+new Date(info.lastSyncMs).toLocaleString():"")+
+    (uiState.syncHold?'　<span class="danger">雲端有存檔，自動上傳暫停中——請先選「從伺服器載入」或「同步存檔到伺服器」覆蓋。</span>':"")+'</p>'+
+    '<p><label>玩家名 <input id="serverPlayerName" maxlength="20" value="'+
+    esc(info.playerName||SupabaseAdapter.playerName||"")+'"></label> '+
+    '<button data-action="serverRename" type="button"'+(uiState.serverBusy?" disabled":"")+'>改名同步</button></p>'+
     '<div class="row">'+
-    '<button data-action="serverLogin" type="button"'+(uiState.serverBusy?" disabled":"")+'>登入私服</button>'+
     '<button data-action="serverUpload" type="button"'+(uiState.serverBusy?" disabled":"")+'>同步存檔到伺服器</button>'+
     '<button data-action="serverDownload" type="button"'+(uiState.serverBusy?" disabled":"")+'>從伺服器載入</button>'+
-    '<button data-action="serverRefresh" type="button"'+(uiState.serverBusy?" disabled":"")+'>更新共享世界</button></div>'+
-    (info.connected?'<p class="muted">已登入：'+esc(info.playerName||info.playerId)+
-      (info.lastSyncMs?"，上次同步 "+new Date(info.lastSyncMs).toLocaleString():"")+'</p>':"")+
+    '<button data-action="serverRefresh" type="button"'+(uiState.serverBusy?" disabled":"")+'>更新共享世界</button>'+
+    '<button data-action="serverLogout" type="button"'+(uiState.serverBusy?" disabled":"")+'>登出</button></div>'+
     (uiState.serverStatus?'<p>'+esc(uiState.serverStatus)+'</p>':"")+
     worldHtml+playersHtml;
 }
@@ -1927,71 +2126,174 @@ function bindImport(){
     reader.readAsText(file);
   };
 }
-function serverInputs(){
-  var urlEl=document.getElementById("serverUrl"), invEl=document.getElementById("serverInvite");
-  var url=normalizeServerUrl(urlEl?urlEl.value:(state&&state.server?state.server.url:""));
-  return {url:url, invite:invEl?invEl.value.trim():""};
+function deadSig(){
+  if(!state) return "none";
+  if(state.deadInfo&&!state.player)
+    return "dead:"+state.deadInfo.name+"|"+state.deadInfo.cause+"|"+state.deadInfo.t;
+  return state.player?("alive:"+state.player.name):"none";
+}
+function markSyncTrackers(){
+  uiState.lastPortal=state?state.portalFloor:1;
+  uiState.lastDeadSig=deadSig();
+}
+function renderIfIdle(){
+  var a=document.activeElement;
+  if(!a||a.tagName==="BODY"||a.tagName==="BUTTON") render();
 }
 function serverFail(e){
   uiState.serverBusy=false;
   uiState.serverStatus="私服連線失敗："+(e&&e.message?e.message:e)+"（本機存檔未受影響）";
   render();
 }
+function applyServerData(data){
+  if(data&&data.world){ uiState.serverWorld=data.world; applySharedWorld(state,data.world); }
+  if(data&&data.players) uiState.serverPlayers=data.players;
+  markSyncTrackers();
+}
+/* 上傳存檔＋共享世界。reason: manual（手動）/ auto（60 秒）/ immediate（推門・死亡） */
+function doServerSync(reason){
+  if(!SupabaseAdapter.inviteCode||uiState.syncInFlight) return Promise.resolve(false);
+  if(reason!=="manual"&&uiState.syncHold) return Promise.resolve(false);
+  uiState.syncInFlight=true;
+  save();
+  return SupabaseAdapter.save(state).then(function(data){
+    uiState.syncInFlight=false;
+    uiState.syncHold=false;
+    uiState.syncHash=stateFingerprint(state);
+    uiState.syncLastMs=Date.now();
+    if(!state.server) state.server=defaultServerInfo();
+    state.server.connected=true;
+    state.server.lastSyncMs=data.savedAtMs||Date.now();
+    applyServerData(data);
+    if(reason==="manual") uiState.serverStatus="存檔已同步到伺服器，共享世界傳送門至 "+data.world.portalFloor+"F。";
+    else if(reason==="immediate") uiState.serverStatus="重要進度已即時同步到私服。";
+    save();
+    if(reason==="manual") render(); else renderIfIdle();
+    return true;
+  }).catch(function(e){
+    uiState.syncInFlight=false;
+    if(reason==="manual") serverFail(e);
+    else{
+      uiState.serverStatus="自動同步失敗："+(e&&e.message?e.message:e)+"（本機存檔未受影響，稍後會再試）";
+      renderIfIdle();
+    }
+    return false;
+  });
+}
+/* 推開傳送門或死亡（簽名變化）時即時同步 */
+function checkImmediateSync(){
+  if(!state||!SupabaseAdapter.inviteCode) return;
+  var sig=deadSig();
+  if(state.portalFloor>uiState.lastPortal||sig!==uiState.lastDeadSig){
+    markSyncTrackers();
+    doServerSync("immediate");
+  }
+}
+function doServerLogin(invite,auto){
+  if(uiState.serverBusy) return;
+  if(!invite){ uiState.serverStatus="請輸入邀請碼。"; render(); return; }
+  uiState.serverBusy=true;
+  uiState.serverStatus=auto?"以記住的邀請碼自動登入中……":"連線中……";
+  if(!auto) render();
+  SupabaseAdapter.login(invite).then(function(data){
+    uiState.serverBusy=false;
+    try{ localStorage.setItem(INVITE_KEY,invite); }catch(e){}
+    if(!state.server) state.server=defaultServerInfo();
+    state.server.mode="supabase";
+    state.server.connected=true;
+    state.server.playerId=data.player.id;
+    state.server.playerName=data.player.name;
+    applyServerData(data);
+    /* 雲端有存檔且比本機上次同步新：先暫停自動上傳，避免新裝置空白存檔覆蓋雲端 */
+    var cloudMs=data.cloudUpdatedAt?Date.parse(data.cloudUpdatedAt):0;
+    uiState.syncHold=!!(data.hasSave&&(!state.server.lastSyncMs||cloudMs>state.server.lastSyncMs+5000));
+    uiState.syncHash=stateFingerprint(state);
+    uiState.syncLastMs=Date.now();
+    uiState.serverStatus="已登入私服："+data.player.name+"。共享世界傳送門至 "+data.world.portalFloor+"F。"+
+      (uiState.syncHold?"雲端有你的存檔，請選「從伺服器載入」接續，或「同步存檔到伺服器」以本機覆蓋。":
+        (data.hasSave?"":"雲端尚無存檔，進度會自動同步上去。"));
+    save(); render();
+  }).catch(function(e){
+    uiState.serverBusy=false;
+    if(auto){
+      uiState.serverStatus="自動登入失敗："+(e&&e.message?e.message:e)+"（本機存檔未受影響，可重新輸入邀請碼登入）";
+      render();
+    }else serverFail(e);
+  });
+}
 function handleServerAction(action){
   if(uiState.serverBusy) return;
-  var inputs=serverInputs();
-  if(!inputs.url){ uiState.serverStatus="請先填伺服器網址，例如 http://localhost:8787"; render(); return; }
   if(!state.server) state.server=defaultServerInfo();
-  state.server.url=inputs.url;
-  ServerAdapter.configure(inputs.url,ServerAdapter.token);
-  uiState.serverBusy=true; uiState.serverStatus="連線中……"; render();
-  function done(msg,data){
-    uiState.serverBusy=false;
-    if(data&&data.world){ uiState.serverWorld=data.world; applySharedWorld(state,data.world); }
-    if(data&&data.players) uiState.serverPlayers=data.players;
-    uiState.serverStatus=msg;
-    save(); render();
-  }
   if(action==="serverLogin"){
-    if(!inputs.invite){ uiState.serverBusy=false; uiState.serverStatus="請輸入邀請碼。"; render(); return; }
-    ServerAdapter.login(inputs.invite).then(function(data){
-      state.server.connected=true;
-      state.server.playerId=data.player.id;
-      state.server.playerName=data.player.name;
-      done("已登入私服："+data.player.name+"。共享世界傳送門至 "+data.world.portalFloor+"F。",data);
-    }).catch(serverFail);
-  }else if(action==="serverUpload"){
-    if(!ServerAdapter.token){ uiState.serverBusy=false; uiState.serverStatus="請先登入私服再同步。"; render(); return; }
-    save();
-    ServerAdapter.save(state).then(function(data){
-      state.server.lastSyncMs=data.savedAtMs||Date.now();
-      done("存檔已同步到伺服器。",data);
+    var invEl=document.getElementById("serverInvite");
+    doServerLogin(invEl?invEl.value.trim():"",false);
+    return;
+  }
+  if(action==="serverLogout"){
+    SupabaseAdapter.clear();
+    try{ localStorage.removeItem(INVITE_KEY); }catch(e){}
+    state.server.connected=false;
+    uiState.syncHold=false;
+    uiState.serverStatus="已登出私服，邀請碼已從這台瀏覽器清除；單機進度照常保留。";
+    save(); render(); return;
+  }
+  if(!SupabaseAdapter.inviteCode){
+    uiState.serverStatus="請先輸入邀請碼登入私服。"; render(); return;
+  }
+  if(action==="serverUpload"){
+    uiState.serverBusy=true; uiState.serverStatus="同步中……"; render();
+    doServerSync("manual").then(function(){ uiState.serverBusy=false; render(); });
+  }else if(action==="serverRename"){
+    var nameEl=document.getElementById("serverPlayerName");
+    uiState.serverBusy=true; render();
+    SupabaseAdapter.rename(nameEl?nameEl.value:"").then(function(data){
+      uiState.serverBusy=false;
+      state.server.playerName=data.name;
+      if(data.players) uiState.serverPlayers=data.players;
+      uiState.serverStatus="玩家名已改為「"+data.name+"」並同步。";
+      save(); render();
     }).catch(serverFail);
   }else if(action==="serverDownload"){
-    if(!ServerAdapter.token){ uiState.serverBusy=false; uiState.serverStatus="請先登入私服再載入。"; render(); return; }
-    ServerAdapter.load().then(function(data){
+    uiState.serverBusy=true; uiState.serverStatus="載入中……"; render();
+    SupabaseAdapter.load().then(function(data){
       uiState.serverBusy=false;
       if(!data.save){
         uiState.serverStatus="伺服器上還沒有你的存檔，先按「同步存檔到伺服器」上傳。";
-        if(data.world){ uiState.serverWorld=data.world; }
+        if(data.world) uiState.serverWorld=data.world;
         render(); return;
       }
-      if(!confirm("從伺服器載入會覆蓋本機目前存檔，確定嗎？")){ uiState.serverStatus="已取消載入，本機存檔未變。"; render(); return; }
+      if(!confirm("從伺服器載入會覆蓋本機目前存檔，確定嗎？")){
+        uiState.serverStatus="已取消載入，本機存檔未變。"; render(); return;
+      }
       var loaded=migrateSave(data.save);
-      if(!loaded){ uiState.serverStatus="伺服器存檔版本不符，未載入，本機存檔未受影響。"; render(); return; }
-      var keepUrl=state.server.url, keepId=state.server.playerId, keepName=state.server.playerName;
+      if(!loaded){
+        uiState.serverStatus="伺服器存檔版本不符，未載入，本機存檔未受影響。"; render(); return;
+      }
+      var keepName=state.server.playerName;
       state=loaded;
       if(!state.server) state.server=defaultServerInfo();
-      state.server.url=keepUrl; state.server.playerId=keepId; state.server.playerName=keepName;
-      state.server.connected=true; state.server.lastSyncMs=Date.now();
-      if(data.world){ uiState.serverWorld=data.world; applySharedWorld(state,data.world); }
+      state.server.mode="supabase";
+      state.server.playerId=SupabaseAdapter.inviteCode;
+      state.server.playerName=keepName||SupabaseAdapter.playerName;
+      state.server.connected=true;
+      state.server.lastSyncMs=Date.now();
+      applyServerData(data);
       settleOffline(state,Date.now());
+      uiState.syncHold=false;
+      uiState.syncHash=stateFingerprint(state);
+      uiState.syncLastMs=Date.now();
+      markSyncTrackers();
       uiState.serverStatus="已從伺服器載入存檔。";
       save(); render();
     }).catch(serverFail);
   }else if(action==="serverRefresh"){
-    var req=ServerAdapter.token?ServerAdapter.players():ServerAdapter.world().then(function(data){ return {world:data.world}; });
-    req.then(function(data){ done("共享世界已更新：傳送門至 "+data.world.portalFloor+"F。",data); }).catch(serverFail);
+    uiState.serverBusy=true; uiState.serverStatus="更新中……"; render();
+    SupabaseAdapter.refresh().then(function(data){
+      uiState.serverBusy=false;
+      applyServerData(data);
+      uiState.serverStatus="共享世界已更新：傳送門至 "+data.world.portalFloor+"F。";
+      save(); render();
+    }).catch(serverFail);
   }
 }
 document.addEventListener("click",function(ev){
@@ -2103,7 +2405,7 @@ document.addEventListener("click",function(ev){
     }
   }
   if(result&&!result.ok) alert(result.msg);
-  save(); render();
+  save(); render(); checkImmediateSync();
 });
 applyTheme();
 state=migrateSave(Storage.load());
@@ -2113,6 +2415,17 @@ if(state){
   state=newWorld();
 }
 save(); render();
+markSyncTrackers();
+try{
+  var savedInvite=localStorage.getItem(INVITE_KEY);
+  if(savedInvite) doServerLogin(savedInvite,true);
+}catch(e){}
+setInterval(function(){
+  if(!SupabaseAdapter.inviteCode||uiState.syncHold||uiState.syncInFlight) return;
+  var hash=stateFingerprint(state);
+  if(shouldAutoSync(uiState.syncHash,hash,uiState.syncLastMs,Date.now(),60000))
+    doServerSync("auto");
+},15000);
 setInterval(function(){
   if(uiState.bossReplay&&uiState.bossReplay.idx<uiState.bossReplay.arena.frames.length-1){
     uiState.bossReplay.idx=Math.min(uiState.bossReplay.arena.frames.length-1,
@@ -2123,7 +2436,7 @@ setInterval(function(){
 setInterval(function(){
   if(uiState.bossReplay) return;
   if(state&&!state.settings.paused&&state.player){
-    tick(state,1); save();
+    tick(state,1); save(); checkImmediateSync();
     if(!document.activeElement||document.activeElement.tagName==="BODY"||document.activeElement.tagName==="BUTTON") render();
   }
 },1000);
