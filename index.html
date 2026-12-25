@@ -923,11 +923,33 @@ section.panel,.group,.card,.facility,.life-cell,.skill-slot,.config-slot,.axis-c
 .equip-main .count-line{margin:1px 0 4px}
 .equip-main .bag-list{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px;align-items:stretch}
 @media(max-width:900px){.char-equip-layout{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"side" "bag"}.equip-main .bag-list{grid-template-columns:minmax(0,1fr)!important}}
+
+/* v4.2 待改記錄：裝備同尺寸／套裝段落／系統靠左 */
+.worn-grid,.equip-main .bag-list{grid-template-columns:repeat(auto-fill,172px)!important;justify-content:start;gap:6px;align-items:start}
+.worn-grid .equip-card,.equip-main .bag-list .equip-card{width:172px;height:62px;min-height:62px;max-height:62px;box-sizing:border-box;padding:6px 8px;overflow:visible}
+.eq-slim{display:block;min-width:0}
+.eq-slim .eq-name{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:19px}
+.eq-slim .eq-meta{display:block;white-space:nowrap;overflow:hidden;text-overflow:clip;font-size:11px;line-height:17px;letter-spacing:-.2px}
+.eq-slim .slot-tag{display:inline-block;white-space:nowrap}
+.set-owner{border:1px solid var(--border);border-radius:7px;padding:6px 8px;margin:5px 0;background:var(--panel)}
+.set-owner>h4{margin:0 0 4px;font-size:13px}
+.set-line{padding:4px 0;border-top:1px dotted var(--border);line-height:1.45}
+.set-line:first-of-type{border-top:0}
+.loadout-box{display:grid;grid-template-rows:repeat(3,auto);gap:4px;margin:5px 0}
+.loadout-title{font-weight:800;line-height:24px}
+.loadout-line{display:flex;flex-wrap:nowrap;align-items:center;gap:5px;min-width:0}
+.loadout-line span{white-space:nowrap}
+.loadout-line button{flex:0 0 auto;white-space:nowrap}
+.settings-grid .setrow{display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:center;gap:4px 14px;text-align:left}
+.settings-grid .setrow label{display:inline-flex;justify-content:flex-start;align-items:center;gap:6px;text-align:left;white-space:normal}
+.settings-grid .setrow input[type=number],.settings-grid .setrow select{margin-left:0}
+.settings-grid .group h3,.settings-grid .group .muted{text-align:left}
+@media(max-width:900px){.worn-grid,.equip-main .bag-list{grid-template-columns:repeat(auto-fill,minmax(min(172px,100%),172px))!important}}
 </style>
 </head>
 <body>
 <header>
-  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v4.1（1–100F）</span></div>
+  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v4.2（1–100F）</span></div>
   <div id="topStatus" class="top-status" aria-live="polite"></div>
   <div class="row">
     <span id="clock" class="tag"></span>
@@ -1972,7 +1994,8 @@ function goToQuest(state,kind,id){
   if(dest.page==="story"){ pushLog(state,"【任務追蹤】"+dest.label+"。"); return {ok:true,msg:dest.label,dest:dest}; }
   p.floor=clamp(dest.floor,1,state.portalFloor||1);
   p.zone=dest.zone; p.encounter=null; p.pendingResupply=false;
-  if(dest.zone!=="town"){ p.lastZone=dest.zone; p.encounterAt=0.5; }
+  if(dest.zone==="town") manualReturnTown(state);
+  else{ p.manualTownStay=false; p.lastZone=dest.zone; p.encounterAt=0.5; }
   pushLog(state,"【任務追蹤】帶領前往 "+dest.label+"，已切換樓層與場域並開始。");
   return {ok:true,msg:"前往 "+dest.label,dest:dest};
 }
@@ -2308,13 +2331,13 @@ function setBonuses(state){
     byQuality[eq.quality]=(byQuality[eq.quality]||0)+1;
   });
   Object.keys(byChapter).forEach(function(ch){ var n=byChapter[ch];
-    if(n>=5){out.atk+=0.06;out.hp+=0.06;out.def+=0.06;out.lines.push(ch+"套裝 5 件：攻擊/生命/防禦 +6%");}
-    else if(n>=3){out.atk+=0.03;out.hp+=0.03;out.def+=0.03;out.lines.push(ch+"套裝 3 件：攻擊/生命/防禦 +3%");}
+    if(n>=5){out.atk+=0.06;out.hp+=0.06;out.def+=0.06;out.lines.push("章節套裝（"+ch+"章產出裝備 "+n+"／8 件）：攻擊／生命／防禦 +6%");}
+    else if(n>=3){out.atk+=0.03;out.hp+=0.03;out.def+=0.03;out.lines.push("章節套裝（"+ch+"章產出裝備 "+n+"／8 件）：攻擊／生命／防禦 +3%");}
   });
   Object.keys(byQuality).forEach(function(q){ var n=byQuality[q];
     var qn="Q"+q+" "+QUALITY[q-1].name;
-    if(n>=5){out.crit+=0.02;out.exp+=0.04;out.gold+=0.04;out.lines.push(qn+"套裝 5 件：暴擊 +2%、經驗/魂米 +4%");}
-    else if(n>=3){out.crit+=0.01;out.exp+=0.02;out.gold+=0.02;out.lines.push(qn+"套裝 3 件：暴擊 +1%、經驗/魂米 +2%");}
+    if(n>=5){out.crit+=0.02;out.exp+=0.04;out.gold+=0.04;out.lines.push("品質套裝（"+qn+"品質裝備 "+n+"／8 件）：暴擊 +2%、經驗／魂米 +4%");}
+    else if(n>=3){out.crit+=0.01;out.exp+=0.02;out.gold+=0.02;out.lines.push("品質套裝（"+qn+"品質裝備 "+n+"／8 件）：暴擊 +1%、經驗／魂米 +2%");}
   });
   return out;
 }
@@ -2906,27 +2929,26 @@ function floor100Qualification(state){
   ];
   return {qualified:rows.every(function(r){return r.ok;}),rows:rows};
 }
-function challengeBoss(state,opts){
-  opts=opts||{}; var practice=!!opts.practice;
+function challengeBoss(state){
   var p=state.player; if(!p||(p.zone!=="dungeon"&&p.zone!=="forbidden"&&p.zone!=="boss")) return {ok:false,msg:"先點頭目房節點進入首領房，再開打。"};
   var floor=p.floor;
   if(!p.bossReady[floor]) return {ok:false,msg:"首領房尚未開啟（迷宮擊倒 "+(p.dungeonKills[floor]||0)+"／"+dungeonKillsNeed(floor)+"）。"};
-  if(!practice&&state.bossCooldownUntil&&state.bossCooldownUntil[floor]>state.worldTimeSec)
-    return {ok:false,msg:"重複挑戰冷卻中：第 "+floor+" 層首領勝利後冷卻 5 分鐘，剩 "+Math.ceil(state.bossCooldownUntil[floor]-state.worldTimeSec)+" 秒（練習模式不受冷卻限制）。"};
+  if(state.bossCooldownUntil&&state.bossCooldownUntil[floor]>state.worldTimeSec)
+    return {ok:false,msg:"重複挑戰冷卻中：第 "+floor+" 層首領勝利後冷卻 5 分鐘，剩 "+Math.ceil(state.bossCooldownUntil[floor]-state.worldTimeSec)+" 秒。"};
   var st=playerStats(state), blv=bossLevel(floor);
   var participants=[p.name].concat(state.party.map(function(id){var n=npcById(state,id);return n?n.name:"?";}))
     .concat((state.shadowParty||[]).map(function(sh){return sh.characterName+"（"+sh.playerName+"的影子）";}));
-  if(!practice){state.quests.counters.bossRuns++; ensureWeekly(state).social++;}
+  state.quests.counters.bossRuns++; ensureWeekly(state).social++;
   var guards=(state.partyCap||5)>=12?2:(state.partyCap||5)>=8?1:0;
   var guardHpEach=300+blv*80;
-  var scale=practice?0.7:1; /* 練習模式70%強度無獎勵 */
+  var scale=1;
   var bossHp=(900+blv*260+guards*guardHpEach)*scale, bossAtk=(26+blv*5.5)*scale;
   var dps=(st.atk+st.partyAtk)*0.9*(1+st.bossPct);
   var rounds=0;
   var encMonsters=[{name:bossName(floor),label:"首領",level:blv,hp:(900+blv*260)*scale,maxHp:(900+blv*260)*scale,atk:bossAtk,alive:true}];
   for(var g=0;g<guards;g++) encMonsters.push({name:monsterName(floor,g+1)+"護衛",label:String.fromCharCode(65+g),level:blv-1,hp:guardHpEach,maxHp:guardHpEach,atk:18+blv*3,alive:true});
   p.encounter={zone:"boss",floor:floor,monsters:encMonsters,targetIdx:0};
-  pushLog(state,(practice?"【練習模式70%・無獎勵】":"")+"首領戰開始：第 "+floor+" 層「"+bossName(floor)+"」Lv"+blv+(guards?"（護衛 "+guards+" 隻）":"")+"（機制："+bossMechanics(floor).join("／")+"；首領房禁止自動逃跑）");
+  pushLog(state,"首領戰開始：第 "+floor+" 層「"+bossName(floor)+"」Lv"+blv+(guards?"（護衛 "+guards+" 隻）":"")+"（機制："+bossMechanics(floor).join("／")+"；首領房禁止自動逃跑）");
   // v0.9 BOSS 大框框：逐回合記錄戰況供回放（結算不變）
   var arenaParty=[{name:p.name,style:STYLES[p.style].name,level:p.level,maxHp:st.maxHp,me:true}]
     .concat(state.party.map(function(id){var n=npcById(state,id);
@@ -2934,26 +2956,10 @@ function challengeBoss(state,opts){
     .concat((state.shadowParty||[]).map(function(sh){
       return {name:sh.characterName+"（真人影子）",style:(STYLES[sh.style]||STYLES.swordsman).name,
         level:sh.level,maxHp:sh.maxHp||500};}));
-  var arena={floor:floor,boss:bossName(floor),bossLevel:blv,bossMaxHp:Math.round((900+blv*260)*scale),practice:practice,
+  var arena={floor:floor,boss:bossName(floor),bossLevel:blv,bossMaxHp:Math.round((900+blv*260)*scale),
     guards:encMonsters.slice(1).map(function(m){return {name:m.name,level:m.level,maxHp:m.maxHp};}),
     party:arenaParty,frames:[],result:"",reward:""};
   var totalPool=bossHp;
-  var practiceStartHp=p.hp, practiceStartZone=p.zone;
-  var practicePartyHp=state.party.map(function(id){var n=npcById(state,id);return n?n.hpPct:undefined;});
-  var practiceShadowHp=(state.shadowParty||[]).map(function(sh){return sh.hpPct;});
-  function finishPractice(result,reward,reportResult){
-    p.hp=Math.max(1,Math.min(playerStats(state).maxHp,practiceStartHp));
-    p.anomaly=null; p.zone="town"; p.encounter=null;
-    state.party.forEach(function(id,i){var n=npcById(state,id);if(n&&practicePartyHp[i]!==undefined)n.hpPct=practicePartyHp[i];});
-    (state.shadowParty||[]).forEach(function(sh,i){if(practiceShadowHp[i]!==undefined)sh.hpPct=practiceShadowHp[i];});
-    arena.result=result;
-    arena.reward=reward+" 結算：已回城，生命回復至練習前 "+Math.ceil(p.hp)+"／"+playerStats(state).maxHp+"，隊友狀態回復練習前。";
-    arena.settlement=arena.reward;
-    state.lastBossArena=arena;
-    pushBattleReport(state,{floor:floor,boss:bossName(floor),result:reportResult||result,participants:participants.join("、"),reward:"無（練習）"});
-    pushLog(state,result+"："+arena.reward);
-    return {ok:true,msg:result,arena:arena,practice:true};
-  }
   function arenaFrame(lines,lastHit){
     var ratio=clamp(bossHp/totalPool,0,1);
     arena.frames.push({round:rounds,phase:(rounds>0&&rounds%5===0)?"狂暴":"常態",
@@ -3017,16 +3023,13 @@ function challengeBoss(state,opts){
     }
     if(state.party.length && rand(state)<0.03){
       var victim=npcById(state,state.party[Math.floor(rand(state)*state.party.length)]);
-      if(practice){ if(victim) roundLines.push(victim.name+" 在練習中倒下（練習不真死）。"); }
-      else{ if(victim) roundLines.push(victim.name+" 在首領戰中倒下……");
-        killNpc(state,victim,"在第 "+floor+" 層首領戰中戰死"); }
+      if(victim) roundLines.push(victim.name+" 在首領戰中倒下……");
+      killNpc(state,victim,"在第 "+floor+" 層首領戰中戰死");
     }
     arenaFrame(roundLines,lastHit);
   }
   if(p.hp<=0){
-    if(practice){
-      return finishPractice("練習落敗","練習模式 70% 強度、無獎勵、不真死、首領房仍開啟。");
-    }
+    p.encounter=null;
     arena.result="戰死"; arena.reward="真死刪角，繼承者抽籤接手一半魂米與一半裝備。";
     state.lastBossArena=arena;
     pushBattleReport(state,{floor:floor,boss:bossName(floor),result:"戰死",participants:participants.join("、"),reward:"無"});
@@ -3034,8 +3037,7 @@ function challengeBoss(state,opts){
     return {ok:true,msg:"戰死",arena:arena};
   }
   if(bossHp>0){
-    if(practice) return finishPractice("練習撤退","練習模式久戰未下，無獎勵、不真死、首領房仍開啟。");
-    arena.result="撤退（久戰未下）"; arena.reward=practice?"練習無獎勵、不真死。":"全隊被迫撤出首領房，回城休整。";
+    arena.result="撤退（久戰未下）"; arena.reward="全隊被迫撤出首領房，回城休整。";
     state.lastBossArena=arena;
     pushBattleReport(state,{floor:floor,boss:bossName(floor),result:"撤退（久戰未下）",participants:participants.join("、"),reward:"無"});
     pushLog(state,"與首領久戰未下，全隊被迫撤出首領房。");
@@ -3043,10 +3045,7 @@ function challengeBoss(state,opts){
     return {ok:true,msg:"撤退",arena:arena};
   }
   encMonsters.forEach(function(m){m.hp=0;m.alive=false;});
-  p.anomaly=null;
-  if(practice){
-    return finishPractice("練習勝利","練習模式 70% 強度：無賞金、無掉落、無首殺、首領房仍開啟，正式挑戰仍可進行。");
-  }
+  p.anomaly=null; p.encounter=null; /* 結算後清戰鬥狀態，留在首領房顯示下一步，不卡殘留 encounter */
   p.bossReady[floor]=false; p.dungeonKills[floor]=0;
   var firstKill = floor>state.clearedFloor;
   var bounty=Math.round((800+floor*600)*(firstKill?4:1));
@@ -3325,14 +3324,19 @@ function buyReturnScrolls(state,count){
   pushLog(state,"買入回城卷軸 x"+count+"（便宜、一般場域回城；秘境／禁域／首領房不可用），花費 "+cost+" 魂米。");
   return {ok:true,msg:"已買入回城卷軸"};
 }
+function manualReturnTown(state){
+  var p=state.player; if(!p) return;
+  ensureSettings(state.settings).autoSearch=false; /* 手動回城取消自動狩獵 */
+  p.manualTownStay=true; p.pendingResupply=false; p.encounter=null;
+}
 function useReturnScroll(state){
   var p=state.player; if(!p) return {ok:false,msg:"尚無角色"};
   if(p.zone==="town") return {ok:false,msg:"已經在城鎮了。"};
   if(p.zone==="secret"||p.zone==="forbidden"||(p.encounter&&p.encounter.zone==="boss"))
     return {ok:false,msg:"回城卷軸在秘境／禁域／首領房不可用，請用逃生卷軸（首領房兩者皆不可）。"};
   if((p.returnScrolls||0)<=0) return {ok:false,msg:"沒有回城卷軸，回城後到藥水店購買。"};
-  p.returnScrolls--; p.lastZone=p.zone; p.zone="town"; p.encounter=null;
-  pushLog(state,"使用回城卷軸，返回城鎮。（剩 "+p.returnScrolls+" 張）");
+  p.returnScrolls--; p.lastZone=p.zone; p.zone="town"; manualReturnTown(state);
+  pushLog(state,"使用回城卷軸，返回城鎮，自動狩獵已取消。（剩 "+p.returnScrolls+" 張）");
   return {ok:true,msg:"已返回城鎮"};
 }
 function buyPotions(state,count){
@@ -3405,7 +3409,7 @@ function useEscapeScroll(state){
   if(p.zone==="town") return {ok:false,msg:"已經在城鎮了。"};
   if(p.encounter&&p.encounter.zone==="boss") return {ok:false,msg:"首領房禁止逃跑，逃生卷軸無法使用。"};
   if((p.escapeScrolls||0)<=0) return {ok:false,msg:"沒有逃生卷軸，回城後到藥水店購買。"};
-  p.escapeScrolls--; p.lastZone=p.zone; p.zone="town"; p.encounter=null;
+  p.escapeScrolls--; p.lastZone=p.zone; p.zone="town"; manualReturnTown(state);
   p.anomaly=null; pushLog(state,"使用逃生卷軸，瞬間脫離並返回城鎮、清除異常狀態。（剩 "+p.escapeScrolls+" 張；秘境／禁域可用，首領房不可）");
   return {ok:true,msg:"已返回城鎮"};
 }
@@ -3656,7 +3660,7 @@ function stepWorld(state,step){
     var rs=ensureSettings(state.settings);
     var resupplyLow=rs.autoResupply&&(p.potions<=rs.resupplyPotionBelow||
       (rs.resupplyFoodBelow>0&&foodCount(state)<=rs.resupplyFoodBelow&&rs.autoFood&&(rs.autoFood.atk||rs.autoFood.exp)));
-    if(rs.autoReturn && !p.pendingResupply && !resupplyLow && !(state.life&&state.life.active) && p.hp>=st.maxHp && partyFull && p.lastZone && p.lastZone!=="town"){
+    if(rs.autoReturn && !p.manualTownStay && !p.pendingResupply && !resupplyLow && !(state.life&&state.life.active) && p.hp>=st.maxHp && partyFull && p.lastZone && p.lastZone!=="town"){
       p.zone=p.lastZone; p.encounterAt=0.5;
       pushLog(state,"休整完畢，自動返回第 "+p.floor+" 層繼續狩獵。");
     }
@@ -4666,8 +4670,19 @@ function monsterCardsHtml(){
       '前往野外、迷宮或秘境就會遭遇怪群。</p>'+
       (eta>0?'<div class="row"><button class="primary" data-action="rest" type="button">旅店立即休整回滿（'+restCost(state)+' 魂米）</button></div>':"")+'</div>';
   }
-  if(p.zone==="boss"&&(!enc||!enc.monsters.length))
-    return '<div class="monster-zone compact"><h3>頭目房（'+p.floor+'F）</h3><p class="muted">已進入首領房，守層首領「'+bossName(p.floor)+'」Lv'+bossLevel(p.floor)+' 就在前方。確認藥水與配置後，按下方「開打」。</p><div class="row"><button class="primary" data-action="boss" type="button">⚔ 開打</button><button data-action="bossPractice" type="button">練習 70%</button><button data-action="go" data-zone="dungeon" type="button">離開首領房</button></div></div>';
+  if(p.zone==="boss"){
+    if(enc) p.encounter=null; /* 首領戰同步結算，殘留 encounter 視為已結算，避免開打按鈕消失 */
+    var cdLeft=Math.max(0,Math.ceil(((state.bossCooldownUntil||{})[p.floor]||0)-state.worldTimeSec));
+    var bossBtn=p.bossReady[p.floor]&&cdLeft<=0?
+      '<button class="primary" data-action="boss" type="button">⚔ 開打</button>':
+      '<button class="primary" type="button" disabled>⚔ 開打</button>';
+    var bossNote=p.bossReady[p.floor]?
+      (cdLeft>0?'重複挑戰冷卻中，剩 '+cdLeft+' 秒。':'守層首領「'+bossName(p.floor)+'」Lv'+bossLevel(p.floor)+' 就在前方，確認藥水與配置後按「開打」。'):
+      '首領房尚未開啟：迷宮／禁域擊倒 '+(p.dungeonKills[p.floor]||0)+'／'+dungeonKillsNeed(p.floor)+'，先去迷宮累計。';
+    return '<div class="monster-zone compact"><h3>頭目房（'+p.floor+'F）</h3><p class="muted">'+bossNote+'</p><div class="row">'+bossBtn+
+      (p.bossReady[p.floor]?"":'<button data-action="go" data-zone="dungeon" type="button">去迷宮累計</button>')+
+      '<button data-action="go" data-zone="dungeon" type="button">離開首領房</button></div></div>';
+  }
   if(!enc||!enc.monsters.length)
     return '<div class="monster-zone compact"><h3>敵人 0 隻（'+p.floor+'F '+zoneName(p.zone)+'）</h3><p class="muted">正在尋找敵人……</p></div>';
   var visible=enc.monsters.filter(function(m){return m.alive||state.worldTimeSec-(m.deadAt||0)<1;});
@@ -5011,7 +5026,7 @@ function manualHtml(){
   '<h3>離線與世界推進</h3><ul><li>離線結算上限 1 天，超過凍結不補算。</li><li>攻略組會推層開傳送門；私服任一玩家在線時進度同步共享世界，全員離線雲端世界靜止。</li><li>主線流程：事件→劇情（可略過重讀、不中斷掛機）→接任務→完成→回城報告領獎→下一段劇情送達。目標可用傳送門或個人進度達成。</li></ul>'+
   '<h3>招募與真人組隊</h3><ul><li>NPC 招募請客三檔，失敗累積好感；攻略組成員不可招募。</li><li>隊伍上限含主角 5 人起，傳送門 20／35／50／75／90F 擴充至 6／7／8／12／16 人；真人影子佔名額。</li><li>每名隊友（含影子）經驗 +5%；遭遇怪物上限隨隊伍上限提升。</li></ul>'+
   '<h3>技能樹</h3><ul><li>六軸（劍／弓／杖／盾／藥／通用）自由配點共 99 節點，左右分支節點：根節點往下分左／右，再往下再分支；每層有角色等級門檻（Lv1／5／12／25／45），等級到了且父節點已點才能往下，可往左或往右發展，點左不鎖死右，但技能點總量不足點滿全樹。</li><li>技能頁預設只顯示本職業主軸＋通用軸，跨軸需明確展開；主動配置 4 格依優先序與獨立 CD 施放；輔助 4 組綁主動左右分支；被動不佔欄。</li><li>每級 1 點共用池；安全區重置返還全部點數，Lv10 前免費、之後等級×100 魂米，熟練保留；真死繼承技能點 20%。</li><li>主動 1-5 階、熟練 Lv1-10 依施放次數；輔助 4 組與主動一對一左右分支擇一，母熟練 3/6/10 解鎖 1-3 階；被動不佔欄。</li></ul>'+
-  '<h3>首領與卷軸藥水</h3><ul><li>首領機制含階段預告、70% 召喚、40% 異常、15% 連擊；練習模式 70% 強度無獎勵不真死；重複挑戰勝利同層冷卻 5 分鐘。</li><li>回復藥水 5 秒 CD；回城卷軸便宜一般場域用，逃生卷軸貴、秘境／禁域可用並清異常，首領房兩者皆不可。</li><li>背包 100→120/150/200、倉庫 20→40/60/100 依通關樓層魂米永久擴充；滿包掉落直接消失；獎勵防重複領取。</li></ul>'+
+  '<h3>首領與卷軸藥水</h3><ul><li>首領機制含階段預告、70% 召喚、40% 異常、15% 連擊；點頭目房節點進入首領房後按「開打」，戰死真死；重複挑戰勝利同層冷卻 5 分鐘。</li><li>回復藥水 5 秒 CD；回城卷軸便宜一般場域用，逃生卷軸貴、秘境／禁域可用並清異常，首領房兩者皆不可。</li><li>背包 100→120/150/200、倉庫 20→40/60/100 依通關樓層魂米永久擴充；滿包掉落直接消失；獎勵防重複領取。</li></ul>'+
   '<h3>強化與經濟</h3><ul><li>強化 +1～+5 必成，+6 起失敗降級不爆裝，上限 +10；消耗強化石＋魂米，無石時代購價。</li><li>市價因子 0.7～1.5 倍浮動；市場情報在市集分頁與右欄追蹤顯示。</li></ul>'+
   '<h3>自動化規則（明文允許）</h3><ul><li>內建掛機與自動化功能全面允許，每項可獨立勾選：自動喝藥、換裝、挑戰首領、招募補滿、回程補給、料理、掉落過濾；自動販售／熔解為額度制便利功能，保護清單（史詩以上、鎖定、穿戴中、套裝拼圖）永不售熔。</li><li>外部自動化工具亦允許使用，本遊戲不因自動化停權；但請自行承擔真死風險，門檻設太激進死了不回溯。</li><li>離線結算上限 1 天，離線模式可在設定選擇繼續狩獵、回城休整或暫停世界。</li></ul>'+
   '<h3>聊天與隱私</h3><ul><li>私服聊天分世界／隊伍／系統，保留最近 50 則，稱號徽章顯示在名字前。</li><li>邀請碼不要公開；玩家名與角色名勿放私人資料。</li></ul></div>';
@@ -5582,8 +5597,9 @@ function renderGame(app){
   }).join("");
   if(!partyHtml) partyHtml='<p class="muted">尚無隊友（城鎮招募／真人影子），每名隊友經驗 +5%。</p>';
   var setLines=st.setLines&&st.setLines.length?
-    '<div class="warn"><b>套裝效果</b>'+st.setLines.map(function(l){return '<div>'+esc(l)+'</div>';}).join("")+'</div>':
-    '';
+    '<div class="set-owner"><h4>'+esc(p.name)+' 目前穿戴的套裝效果</h4>'+
+    st.setLines.map(function(l){return '<div class="set-line">'+esc(l)+'</div>';}).join("")+'</div>':
+    '<div class="set-owner"><h4>'+esc(p.name)+' 目前穿戴的套裝效果</h4><div class="set-line muted">尚未湊滿 3 件同章或同品質裝備。</div></div>';
   /* 寶石：預設不在裝備頁顯示；使用寶石時才列出可用裝備，鑲上後才顯示在該裝備卡 */
   var gemUseHtml="";
   if(uiState.gemUseOpen){
@@ -5832,10 +5848,10 @@ var skillTree=ensureSkillTree(state);
       '';
     }
     var loadouts=p.loadouts||{};
-    var loadoutHtml='<div class="loadout-row"><b>配裝方案</b>'+[1,2].map(function(n){
+    var loadoutHtml='<div class="loadout-box"><div class="loadout-title">配裝方案</div>'+[1,2].map(function(n){
       var lo=loadouts[n], cnt=lo?SLOTS.filter(function(sl){return lo.slots&&lo.slots[sl];}).length:0;
-      return '<span>方案'+n+(lo?'（'+cnt+' 件）':'（未存）')+'</span><button data-action="saveLoadout" data-n="'+n+'" type="button">存方案'+n+'</button>'+
-        '<button data-action="applyLoadout" data-n="'+n+'" type="button"'+(lo?"":" disabled")+'>套用'+n+'</button>';
+      return '<div class="loadout-line"><span>方案'+n+(lo?'（'+cnt+' 件）':'（未存）')+'</span><button data-action="saveLoadout" data-n="'+n+'" type="button">存方案'+n+'</button>'+
+        '<button data-action="applyLoadout" data-n="'+n+'" type="button"'+(lo?"":" disabled")+'>套用'+n+'</button></div>';
     }).join("")+'</div>';
     leftTabBody='<div class="char-equip-layout"><aside class="char-side" data-scroll-key="char-side">'+statsHtml+
       '<div class="worn-pinned"><h3>目前穿戴（8 件・雙戒指）</h3>'+setLines+loadoutHtml+
@@ -6118,7 +6134,7 @@ function bindSettings(){
    ["lootMinLevel",function(v){set.loot.minLevel=Math.max(0,parseInt(v,10)||0);}]].forEach(function(pair){
     var el=document.getElementById(pair[0]);
     if(el) el.onchange=function(){pair[1](el.value);save();};});
-  [["autoSearch",function(v){set.autoSearch=v;}],
+  [["autoSearch",function(v){set.autoSearch=v;if(v&&state.player)state.player.manualTownStay=false;}],
    ["autoCast",function(v){set.autoCast=v;}],
    ["autoPotion",function(v){set.autoPotion=v;}],
    ["autoPickup",function(v){set.autoPickup=v;}],
@@ -6431,12 +6447,12 @@ document.addEventListener("click",function(ev){
     render(); return; }
   if(action==="toggle"){ var k=btn.getAttribute("data-key"); uiState.open[k]=!uiState.open[k]; render(); return; }
   if(action==="bossSkip"){ if(uiState.bossReplay) uiState.bossReplay.idx=uiState.bossReplay.arena.frames.length-1; render(); return; }
-  if(action==="bossClose"){ uiState.bossReplay=null; render(); return; }
+  if(action==="bossClose"){ uiState.bossReplay=null; if(state&&state.player&&state.player.zone==="boss") state.player.encounter=null; render(); return; }
   if(action==="rail"){ uiState.page="action"; render(); return; }
   if(action==="logExpand"){ uiState.logExpanded=!uiState.logExpanded; render(); return; }
   if(action==="selectSkill"){ uiState.skillSel=btn.getAttribute("data-id"); render(); return; }
   if(action==="survivalToggle"){ uiState.survivalOpen=!uiState.survivalOpen; render(); return; }
-  if(action==="toggleAutoSearch"){ if(state&&state.player){var _set=ensureSettings(state.settings);_set.autoSearch=!_set.autoSearch;save();} render(); return; }
+  if(action==="toggleAutoSearch"){ if(state&&state.player){var _set=ensureSettings(state.settings);_set.autoSearch=!_set.autoSearch;if(_set.autoSearch)state.player.manualTownStay=false;save();} render(); return; }
   if(action==="openStoryModal"){ uiState.storyModalOpen=true; uiState.storyModalClosedIdx=-1; uiState.storyModalIdx=state&&state.story?state.story.idx:-1; render(); return; }
   if(action==="storyModalClose"){ uiState.storyModalOpen=false; uiState.storyModalClosedIdx=state&&state.story?state.story.idx:-1; render(); return; }
   if(action==="storyReviewOpen"){ uiState.storyReviewOpen=true; render(); return; }
@@ -6461,20 +6477,16 @@ document.addEventListener("click",function(ev){
   else if(action==="go"){
     p.zone=btn.getAttribute("data-zone");
     p.encounter=null; p.pendingResupply=false;
-    if(p.zone!=="town"){ p.lastZone=p.zone; p.encounterAt=0.5; }
-    pushLog(state,"前往 "+p.floor+"F "+zoneName(p.zone)+"。");
+    if(p.zone==="town"){ manualReturnTown(state); pushLog(state,"返回 "+p.floor+"F 城鎮，自動狩獵已取消，不會自動跳回野外。"); }
+    else{ p.manualTownStay=false; p.lastZone=p.zone; p.encounterAt=0.5;
+      pushLog(state,"前往 "+p.floor+"F "+zoneName(p.zone)+"。"); }
   }
   else if(action==="enterBoss"){
-    if(p.bossReady[p.floor]){ p.zone="boss"; p.encounter=null; p.pendingResupply=false;
+    if(p.bossReady[p.floor]){ p.zone="boss"; p.encounter=null; p.pendingResupply=false; p.manualTownStay=false;
       pushLog(state,"進入第 "+p.floor+" 層首領房，守層首領「"+bossName(p.floor)+"」就在前方，確認後按「開打」。"); }
     else{ p.zone="dungeon"; p.lastZone="dungeon"; p.encounter=null; p.encounterAt=0.5;
       result={ok:false,msg:"首領房尚未開啟：迷宮／禁域擊倒 "+(p.dungeonKills[p.floor]||0)+"／"+dungeonKillsNeed(p.floor)+"，已帶你到迷宮累計，開啟後點頭目房節點進入再開打。"};
       pushLog(state,result.msg); }
-  }
-  else if(action==="bossPractice"){
-    if(p.bossReady[p.floor]&&p.zone!=="dungeon"&&p.zone!=="forbidden"&&p.zone!=="boss"){p.zone="boss";p.encounter=null;}
-    result=challengeBoss(state,{practice:true});
-    if(result&&result.arena) uiState.bossReplay={arena:result.arena,idx:0};
   }
   else if(action==="boss"){ if(confirm("挑戰首領無法自動逃跑，戰死即真死刪角。確定挑戰？")){
     if(p.bossReady[p.floor]&&p.zone!=="boss"){
