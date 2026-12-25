@@ -1247,6 +1247,7 @@ html[data-theme="bw"] .market-card,html[data-theme="bw"] .market-card .market-na
 .support-status{border:1px solid var(--accent);border-radius:8px;padding:6px 8px;margin:6px 0;background:var(--panel2)}
 @media(max-width:1100px){.market-layout{grid-template-columns:minmax(0,1fr)}.market-wants{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.arena-modes{grid-template-columns:repeat(2,minmax(0,1fr))}.arena-versus{grid-template-columns:minmax(0,1fr)}.shop-sell-grid{grid-template-columns:minmax(0,1fr)}}
+/* v6.5 受到拿掉/掉落降低/背包捲動/技能懸停屬性/競技縮小每日10場/招募連續請客/輔助真實倒數；主架構固定不偷改 */
 /* v6.4 技能持續獨立行/輔助全學全放/Boss隊伍卡去血條/掉落品質色/收購獨立頁/市集同背包卡/競技觀戰；主架構固定不偷改 */
 .support-duration{display:block;white-space:nowrap}
 .support-row .support-slot{min-width:0;overflow-wrap:anywhere}
@@ -1265,7 +1266,7 @@ html[data-theme="bw"] .feed li .drop-name{color:var(--text)!important;text-decor
 </head>
 <body>
 <header>
-  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v6.4（1–100F）</span></div>
+  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v6.5（1–100F）</span></div>
   <div id="topStatus" class="top-status" aria-live="polite"></div>
   <div class="row">
     <span id="clock" class="tag"></span>
@@ -1528,7 +1529,7 @@ function configSkill(state,nodeId){
   if(node.type==="support"){
     if(!t.learned[nodeId]) return {ok:false,msg:"尚未學會「"+node.name+"」"};
     if(t.supportConfig.indexOf(nodeId)<0) t.supportConfig.push(nodeId);
-    return {ok:true,msg:"「"+node.name+"」已學輔助自動施放，不佔 4 格；學幾隻放幾隻（目前 "+t.supportConfig.length+" 隻）"};
+    return {ok:true,msg:"「"+node.name+"」已學輔助自動施放，不佔 4 格；學幾個放幾個（目前 "+t.supportConfig.length+" 個）"};
   }
   if(!t.learned[nodeId]) return {ok:false,msg:"尚未學會「"+node.name+"」"};
   var list=t.config;
@@ -1729,10 +1730,10 @@ function foodName(state){var f=state&&state.player?state.player.floor:1;return c
 /* ---------- v1.5 場域／自動化／掉落過濾／系統任務／日常短節 ---------- */
 var ZONES=[
  {key:"town",name:"城鎮",lvAdd:0,exp:0,gold:0,drop:0,desc:"安全區・休整交易"},
- {key:"field",name:"野外",lvAdd:0,exp:1,gold:1,drop:0.09,desc:"基準場域"},
- {key:"dungeon",name:"迷宮",lvAdd:2,exp:1.25,gold:1.4,drop:0.12,desc:"擊倒開啟首領房"},
- {key:"secret",name:"秘境",lvAdd:6,exp:1.6,gold:3,drop:0.16,desc:"瘴氣高風險高報酬"},
- {key:"forbidden",name:"禁域",lvAdd:10,exp:2.2,gold:4.5,drop:0.22,desc:"最高等怪・最高掉落"},
+ {key:"field",name:"野外",lvAdd:0,exp:1,gold:1,drop:0.035,desc:"基準場域"},
+ {key:"dungeon",name:"迷宮",lvAdd:2,exp:1.25,gold:1.4,drop:0.05,desc:"擊倒開啟首領房"},
+ {key:"secret",name:"秘境",lvAdd:6,exp:1.6,gold:3,drop:0.07,desc:"瘴氣高風險高報酬"},
+ {key:"forbidden",name:"禁域",lvAdd:10,exp:2.2,gold:4.5,drop:0.10,desc:"最高等怪・最高掉落"},
  {key:"boss",name:"頭目房",lvAdd:0,exp:0,gold:0,drop:0,desc:"首領戰・真死"}
 ];
 function zoneInfo(z){for(var i=0;i<ZONES.length;i++)if(ZONES[i].key===z)return ZONES[i];return ZONES[1];}
@@ -3401,7 +3402,7 @@ function settleKill(state,m){
   }
   if(rand(state)<0.006){ p.washStones=(p.washStones||0)+1;
     pushLog(state,"掉落：洗鍊石 x1（目前 "+p.washStones+" 顆，可重抽詞綴）"); }
-  if(rand(state)<Math.min(0.6,zi.drop+playerStats(state).dropPct)){
+  if(rand(state)<Math.min(0.25,zi.drop+playerStats(state).dropPct*0.5) /* v6.5 裝備掉落大幅降低，掉寶加成也只算一半 */){
     var slot=pick(state,["weapon","weapon","shield","helmet","earring","necklace","ring","ring2","shoes"]);
     var eq=makeEquipment(state,slot,floor,{zone:zone});
     discoverCodexEquip(state,eq);
@@ -3467,7 +3468,7 @@ function combatRound(state){
     md*=100/(100+(m.def||0)); /* 怪物防禦減傷，等級越高越硬 */
     if(rand(state)>(st.hitRate||0.95)) md*=0.5;
     m.hp-=md; totalDealt+=md;
-    m.lastHit="受到 "+p.name+"「"+(cast?cast.node.name:"普通攻擊")+"」-"+Math.round(md)+(crit&&ti===0?"（暴擊）":"");
+    m.lastHit=p.name+"「"+(cast?cast.node.name:"普通攻擊")+"」-"+Math.round(md)+(crit&&ti===0?"（暴擊）":"");
     hitParts.push("「"+m.name+"」-"+Math.round(md));
     if(m.hp<=0&&m.alive){ m.hp=0; m.alive=false; m.deadAt=state.worldTimeSec; settleKill(state,m); }
   });
@@ -3576,16 +3577,33 @@ function npcArenaOpponent(state,n){
     maxHp:Math.round(420+level*58),title:n.role==="攻略組"?"攻略組":"登塔者",
     rating:Math.round(850+level*9),npc:true};
 }
+/* v6.5 競技數值縮小：雙方都換算到同等級基準，裝備差距只保留一部分，同級不再秒殺、要有來回過程 */
+function arenaNormalize(m){
+  var lv=Math.max(1,m.level||1);
+  var baseHp=950+lv*75, baseAtk=52+lv*6, baseDef=16+lv*2.2;
+  var ratio=((m.atk||baseAtk)/baseAtk)*0.55+((m.maxHp||baseHp)/baseHp)*0.3+((m.def||baseDef)/baseDef)*0.15;
+  var f=clamp(Math.sqrt(Math.max(0.2,ratio)),0.78,1.32);
+  var out={}; for(var k in m) out[k]=m[k];
+  out.maxHp=Math.round(baseHp*f); out.atk=Math.round(baseAtk*f*10)/10; out.def=Math.round(baseDef*f*10)/10;
+  out.hp=out.maxHp; out.arenaFactor=Math.round(f*100)/100;
+  return out;
+}
+function arenaDamage(state,att,def,mult){
+  var dmg=Math.max(3,(att.atk-def.def*0.45))*0.62*(mult||1)*(0.85+rand(state)*0.35);
+  return Math.min(dmg,def.maxHp*0.16); /* 單擊上限 16% 生命，同級至少打十幾下才分勝負 */
+}
 function challengeArena(state,opponent){
   var p=state.player;
   if(!p) return {ok:false,msg:"尚無角色。"};
   if(!opponent||!opponent.characterName) return {ok:false,msg:"找不到競技對手。"};
   var arena=ensureArenaDay(state);
-  if(arena.used>=5) return {ok:false,msg:"今日競技挑戰已用完（每日 5 次，世界日重置）。"};
+  if(arena.used>=10) return {ok:false,msg:"今日競技挑戰已用完（每日 10 次，世界日重置）。"};
   var st=playerStats(state);
-  var me={name:p.name,style:STYLES[p.style].name,level:p.level,maxHp:st.maxHp,me:true};
-  var oppMax=Math.max(100,Math.round(opponent.maxHp||500));
-  var myHp=st.maxHp, oppHp=oppMax, rounds=0;
+  var meN=arenaNormalize({name:p.name,level:p.level,atk:st.atk,def:st.def,maxHp:st.maxHp});
+  var oppN=arenaNormalize({name:opponent.characterName,level:opponent.level||1,atk:opponent.atk||40,def:opponent.def||10,maxHp:opponent.maxHp||500});
+  var me={name:p.name,style:STYLES[p.style].name,level:p.level,maxHp:meN.maxHp,me:true};
+  var oppMax=oppN.maxHp;
+  var myHp=meN.maxHp, oppHp=oppMax, rounds=0;
   var frames=[];
   function frame(lines,lastHit,phase){
     frames.push({round:rounds,phase:phase||"常態",bossHp:Math.max(0,Math.ceil(oppHp)),
@@ -3593,21 +3611,21 @@ function challengeArena(state,opponent){
       lines:lines,lastHit:lastHit||""});
   }
   frame(["競技場開始："+p.name+" vs "+opponent.characterName+"（影子對戰，不真死）。"],"");
-  while(myHp>0&&oppHp>0&&rounds<30){
+  while(myHp>0&&oppHp>0&&rounds<60){
     rounds++;
     var lines=[], lastHit="";
-    var myDmg=Math.max(2,(st.atk-(opponent.def||0)*0.45))*2.2*(0.85+rand(state)*0.4);
+    var myDmg=arenaDamage(state,meN,oppN,1);
     var acast=castConfiguredSkill(state);
     if(acast&&acast.kind==="damage"){
-      myDmg*=acast.mult;
+      myDmg=Math.min(myDmg*Math.min(1.5,acast.mult),oppMax*0.2);
       lines.push(p.name+" "+acast.note+"！"); lastHit="「"+acast.node.name+"」";
     }else if(acast){ lines.push(p.name+" "+acast.note+"。"); }
-    if(rand(state)<st.critRate){ myDmg*=st.critDmg; lines.push("暴擊！"); }
+    if(rand(state)<Math.min(0.25,st.critRate)){ myDmg=Math.min(myDmg*1.4,oppMax*0.22); lines.push("暴擊！"); }
     oppHp-=myDmg;
     lines.push("⚔ "+p.name+" → 「"+opponent.characterName+"」-"+Math.round(myDmg)+"。");
     lastHit=(lastHit?lastHit+" ":"")+"-"+Math.round(myDmg);
     if(oppHp>0){
-      var oppDmg=Math.max(2,((opponent.atk||40)-st.def*0.45))*2.0*(0.85+rand(state)*0.4);
+      var oppDmg=arenaDamage(state,oppN,meN,1);
       var oppSkills=SKILLS[(STYLES[opponent.style]||STYLES.swordsman).name]||[];
       if(oppSkills.length&&rand(state)<0.3){
         var osk=oppSkills[Math.floor(rand(state)*Math.min(oppSkills.length,1+Math.floor(((opponent.level||1)-1)/5)))];
@@ -3674,21 +3692,21 @@ function challengeArenaTeam(state,opponent,mode,lineupIds){
   var p=state.player;if(!p)return{ok:false,msg:"尚無角色。"};
   if(!opponent||!opponent.characterName)return{ok:false,msg:"找不到競技對手。"};
   var info=arenaModeInfo(mode),arena=ensureArenaDay(state);
-  if(arena.used>=5)return{ok:false,msg:"今日競技挑戰已用完（每日 5 次，世界日重置）。"};
+  if(arena.used>=10)return{ok:false,msg:"今日競技挑戰已用完（每日 10 次，世界日重置）。"};
   var roster=arenaRoster(state),byId={};roster.forEach(function(m){byId[m.id]=m;});
   var left=[],seen={};
   (lineupIds||[]).forEach(function(id){if(byId[id]&&!seen[id]&&left.length<info.size){seen[id]=1;left.push(byId[id]);}});
   roster.forEach(function(m){if(left.length<info.size&&!seen[m.id]){seen[m.id]=1;left.push(m);}});
   if(left.length<info.size)return{ok:false,msg:info.name+" 需要派 "+info.size+" 人，你目前可派 "+left.length+" 人；先招募隊友或邀請真人影子。"};
   var right=arenaOpponentTeam(state,opponent,info.size);
-  left.forEach(function(m){m.hp=m.maxHp;});right.forEach(function(m){m.hp=m.maxHp;});
+  left=left.map(arenaNormalize); right=right.map(arenaNormalize); /* v6.5 雙方數值縮小到同級基準 */
   var frames=[],round=0;
   function snap(lines,ai,bi){frames.push({round:round,lines:lines.slice(),leftHp:left.map(function(m){return Math.max(0,Math.ceil(m.hp));}),
     rightHp:right.map(function(m){return Math.max(0,Math.ceil(m.hp));}),activeLeft:ai,activeRight:bi});}
   function aliveIdx(team){var out=[];team.forEach(function(m,i){if(m.hp>0)out.push(i);});return out;}
   function hit(att,def,lines,label){
-    var dmg=Math.max(2,(att.atk-def.def*0.45))*2.05*(0.85+rand(state)*0.4);
-    var crit=rand(state)<0.12;if(crit)dmg*=1.55;
+    var dmg=arenaDamage(state,att,def,1);
+    var crit=rand(state)<0.12;if(crit)dmg=Math.min(dmg*1.4,def.maxHp*0.22);
     def.hp-=dmg;lines.push("⚔ "+att.name+" → 「"+def.name+"」-"+Math.round(dmg)+(crit?"（暴擊）":"")+(label?"・"+label:"")+"。");
     if(def.hp<=0)lines.push("💥 "+def.name+" 倒下，下一位出場。");
   }
@@ -3699,7 +3717,7 @@ function challengeArenaTeam(state,opponent,mode,lineupIds){
         lines.push("✚ 輔助："+m.name+" 治療「"+hurt.name+"」+"+heal+"（全隊支援）。");}}});
   }
   snap(["競技場 "+info.name+" 開始：我方出場順序 "+left.map(function(m){return m.name;}).join(" → ")+"；對方 "+right.map(function(m){return m.name;}).join(" → ")+"（影子對戰，不真死）。"],0,0);
-  while(aliveIdx(left).length&&aliveIdx(right).length&&round<80){
+  while(aliveIdx(left).length&&aliveIdx(right).length&&round<120){
     round++;var lines=[];
     if(info.relay){
       var ai=aliveIdx(left)[0],bi=aliveIdx(right)[0];
@@ -4292,8 +4310,7 @@ function recruit(state,npcId,tierIdx){
   if(partySize(state)>=(state.partyCap||6)) return {ok:false,msg:"隊伍已滿（上限含主角 "+(state.partyCap||6)+" 人，真人影子也佔名額）。"};
   if(n.awayUntilSec&&state.worldTimeSec<n.awayUntilSec)
     return {ok:false,msg:n.name+" 已離開城鎮，約 "+Math.ceil((n.awayUntilSec-state.worldTimeSec)/3600)+" 小時後才可能再出現在招募名單。"};
-  if(n.recruitRetryAt&&state.worldTimeSec<n.recruitRetryAt)
-    return {ok:false,msg:n.name+" 剛婉拒邀請，約 "+Math.ceil((n.recruitRetryAt-state.worldTimeSec)/60)+" 分鐘後再試，現在請客不會扣錢。"};
+  /* v6.5 招募可連續按：失敗沒跑掉可馬上再請客（每次照樣扣錢、好感累積），不再鎖 10 分鐘 */
   var cost=recruitCost(state,n,tierIdx);
   if(p.gold<cost) return {ok:false,msg:"魂米不足，請客需要 "+cost+"。"};
   addGold(state,-cost,"購物支出");
@@ -4314,9 +4331,9 @@ function recruit(state,npcId,tierIdx){
     return {ok:true,msg:"招募失敗，"+n.name+" 跑掉了",ranAway:true,rate:rate};
   }
   n.affection=Math.min(30,(n.affection||0)+6);
-  n.recruitRetryAt=state.worldTimeSec+600;
-  pushLog(state,n.name+" 婉拒了邀請，但好感提升（目前 +"+n.affection+"%，10 分鐘後可再試）。");
-  return {ok:true,msg:"招募失敗，好感提升",rate:rate};
+  n.recruitRetryAt=0;
+  pushLog(state,n.name+" 婉拒了邀請，但好感提升（目前 +"+n.affection+"%）。可馬上再按請客連續招募，每次照樣扣錢，失敗也可能跑掉。");
+  return {ok:true,msg:"招募失敗，好感 +6%，可馬上再按",rate:rate};
 }
 function potionPrice(state){return Math.max(20,Math.round(180*townScale(state)*state.market.factor));} /* v6.3 藥水高價 */
 function useHealthPotion(state,auto){
@@ -4788,17 +4805,18 @@ function settleOffline(state,nowMs){
   if(secs>=60&&ensureSettings(state.settings).paused){
     state.offlineSummary=null; /* 本機暫停：離開期間不推進、不結算收益 */
   }else if(secs>=60){
+    var showSummary=secs>=600; /* v6.5 離開不到 10 分鐘只結算不跳結算框，避免重整一直跳 */
     var om=ensureSettings(state.settings).offlineMode;
     if(om==="town"&&state.player){state.player.lastZone=state.player.zone;state.player.zone="town";state.player.encounter=null;}
     if(om!=="pause") tick(state,secs); else state.worldTimeSec+=secs;
-    state.offlineSummary={
+    state.offlineSummary=showSummary?{
       secs:secs,capped:(nowMs-state.lastSeenMs)/1000>CONFIG.offlineCapSec,
       portalBefore:before.portal,portalAfter:state.portalFloor,
       levelBefore:before.level,levelAfter:state.player?state.player.level:null,
       goldGain:(state.player?state.player.gold:0)-before.gold,
       kills:state.stats.kills-before.kills,
       died:!!state.deadInfo
-    };
+    }:null;
   }
   state.lastSeenMs=nowMs;
   return state.offlineSummary;
@@ -5529,7 +5547,7 @@ if(typeof module!=="undefined"&&module.exports){
     questDestination:questDestination,goToQuest:goToQuest,acceptStoryQuest:acceptStoryQuest,
     normalizeInventory:normalizeInventory,normalizeWarehouse:normalizeWarehouse,pruneDeadMonsters:pruneDeadMonsters,
     visibleSkillAxes:visibleSkillAxes,mainAxisForStyle:mainAxisForStyle,allowedSkillAxes:allowedSkillAxes,changeStyle:changeStyle,changeStyleCost:changeStyleCost,weaponMismatchWarning:weaponMismatchWarning,
-    chooseSupportBranch:chooseSupportBranch,supportTierFor:supportTierFor,activeSkillTier:activeSkillTier,learnedSupportSkills:learnedSupportSkills,supportSkillEffect:supportSkillEffect,castSupportSkills:castSupportSkills,activeSupportBuffs:activeSupportBuffs,ensurePopulation:ensurePopulation,populationSummary:populationSummary,npcDailyDeathRate:npcDailyDeathRate,processNewcomers:processNewcomers,killNpc:killNpc,
+    chooseSupportBranch:chooseSupportBranch,supportTierFor:supportTierFor,activeSkillTier:activeSkillTier,learnedSupportSkills:learnedSupportSkills,arenaNormalize:arenaNormalize,arenaDamage:arenaDamage,challengeArena:challengeArena,supportSkillEffect:supportSkillEffect,castSupportSkills:castSupportSkills,activeSupportBuffs:activeSupportBuffs,ensurePopulation:ensurePopulation,populationSummary:populationSummary,npcDailyDeathRate:npcDailyDeathRate,processNewcomers:processNewcomers,killNpc:killNpc,
     skillMasteryLevelOf:skillMasteryLevelOf,skillMasteryProgress:skillMasteryProgress,questMetric:questMetric,playerStats:playerStats,combatRound:combatRound,skillMasteryCasts:skillMasteryCasts,skillResetCost:skillResetCost,
     isTwoHanded:isTwoHanded,enforceTwoHandShield:enforceTwoHandShield,
     BAG_TIERS:BAG_TIERS,WAREHOUSE_TIERS:WAREHOUSE_TIERS,ensureCapacity:ensureCapacity,bagCapacity:bagCapacity,
@@ -5547,7 +5565,7 @@ if(typeof module!=="undefined"&&module.exports){
 if(typeof document!=="undefined"){
 var state=null;
 var uiState={infoTab:"chat",leftTab:"party",centerTab:"town",page:"action",manualTab:"boss",plazaTab:"progress",equipTab:"bag",settingsTab:"automation",equipSlotFilter:"all",weaponSubFilter:"all",floorPickerOpen:false,floorChapter:0,equipQuality:0,lastPointerAt:0,open:{town:true,equip:true},logExpanded:false,serverStatus:"",serverWorld:null,serverPlayers:null,serverBusy:false,bossReplay:null,
-  chatChannel:"world",gemUseOpen:false,gemUse:null,skillShowAll:false,codexQuery:"",codexFilter:"all",syncHash:"",syncLastMs:0,syncInFlight:false,syncHold:false,syncPendingImmediate:false,lastPortal:1,lastDeadSig:"",lastImportantDropSeq:0,formDrafts:{},drawerOpen:false,pendingOpen:false,skillAxis:null,listLimits:{},listQuery:{},equipSort:"power",equipReplaceOnly:false,deleteArmed:false,groupPage:{},survivalOpen:false,storyModalOpen:false,storyModalIdx:-1,storyModalClosedIdx:-1,storyReviewOpen:false,mateOpen:{},statDetailOpen:false,eqSel:null,codexChapterOpen:{},localPaused:null,arenaMode:"duel",arenaLineup:[],arenaReplay:null,arenaAuto:false};
+  chatChannel:"world",gemUseOpen:false,gemUse:null,skillShowAll:false,codexQuery:"",codexFilter:"all",syncHash:"",syncLastMs:0,syncInFlight:false,syncHold:false,syncPendingImmediate:false,lastPortal:1,lastDeadSig:"",lastImportantDropSeq:0,formDrafts:{},drawerOpen:false,pendingOpen:false,skillAxis:null,listLimits:{},listQuery:{},equipSort:"power",equipReplaceOnly:false,deleteArmed:false,groupPage:{},survivalOpen:false,storyModalOpen:false,storyModalIdx:-1,storyModalClosedIdx:-1,storyReviewOpen:false,mateOpen:{},statDetailOpen:false,eqSel:null,codexChapterOpen:{},localPaused:null,arenaMode:"duel",arenaLineup:[],arenaReplay:null,arenaAuto:false,recruitMsg:"",lastScrollAt:0,scrollPos:{}};
 var INVITE_KEY="xing_huan_zhi_ta_invite";
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function save(){ if(state){state.lastSeenMs=Date.now(); Storage.save(state);} }
@@ -5615,8 +5633,12 @@ function render(){
   var treeScrolls={};
   document.querySelectorAll(".skill-branch-wrap[data-axis]").forEach(function(el){treeScrolls[el.getAttribute("data-axis")]=el.scrollLeft;});
   renderMain();
-  Object.keys(colScrolls).forEach(function(id){var el=document.getElementById(id);if(el)el.scrollTop=(samePage||id!=="colCenter")?colScrolls[id]:0;});
-  if(samePage)document.querySelectorAll("[data-scroll-key]").forEach(function(el){var v=nestedScrolls[el.getAttribute("data-scroll-key")];if(v){el.scrollTop=v.top;el.scrollLeft=v.left;}});
+  var restoreScrolls=function(){
+    Object.keys(colScrolls).forEach(function(id){var el=document.getElementById(id);if(el)el.scrollTop=(samePage||id!=="colCenter")?colScrolls[id]:0;});
+    if(samePage)document.querySelectorAll("[data-scroll-key]").forEach(function(el){var v=nestedScrolls[el.getAttribute("data-scroll-key")];if(v){el.scrollTop=v.top;el.scrollLeft=v.left;}});
+  };
+  restoreScrolls();
+  if(typeof requestAnimationFrame!=="undefined") requestAnimationFrame(restoreScrolls); /* 版面定下來再還原一次，背包不跳回上面 */
   restoreFormDrafts(focus);
   document.querySelectorAll(".skill-branch-wrap[data-axis]").forEach(function(el){
     var ax=el.getAttribute("data-axis");
@@ -5792,7 +5814,7 @@ function bossArenaHtml(){
     '<div class="muted">'+(a.arena?'影子對手':a.floor+'F 首領')+'・Lv'+a.bossLevel+'</div>'+
     '<div class="bar hp"><i style="width:'+bossPct+'%"></i></div>'+
     '<div class="boss-hp">HP '+fr.bossHp+'／'+a.bossMaxHp+'（'+Math.round(bossPct)+'%）</div>'+
-    (fr.lastHit?'<div class="muted">最近受到：'+esc(fr.lastHit)+'</div>':"")+
+    (fr.lastHit?'<div class="muted">最近命中：'+esc(fr.lastHit)+'</div>':"")+
     '</div>'+(guardCards?'<div class="guard-row">'+guardCards+'</div>':"")+'</div></div>'+
     '<div class="arena-log" id="arenaLog">'+logHtml+'</div>'+
     (done?'<div class="arena-banner'+(a.result.indexOf("勝利")===0?"":" lose")+'">'+esc(a.result)+'！'+esc(a.settlement||a.reward)+'</div>'+
@@ -6189,16 +6211,17 @@ function arenaHtml(){
   if(!uiState.arenaLineup.length)uiState.arenaLineup=rosterIds.slice(0,mode.size);
   var loggedIn=!!SupabaseAdapter.inviteCode;
   var real=(uiState.serverPlayers||[]).filter(function(pl){return !pl.isSelf;});
-  function challengeBtn(kind,attrs,disabled,label){
-    return '<button data-action="arenaChallenge" data-kind="'+kind+'" '+attrs+' type="button"'+(disabled||state.arena.used>=5||uiState.arenaLineup.length<mode.size?" disabled":"")+'>'+label+'・'+mode.name+'</button>';
+  function challengeBtn(kind,attrs,disabled,label,reason){
+    var why=reason||(state.arena.used>=10?"今日 10 場已打完，明日（世界日）重置。":uiState.arenaLineup.length<mode.size?"派人不足："+mode.name+" 需要 "+mode.size+" 人，先派滿再挑戰。":"");
+    return '<button data-action="arenaChallenge" data-kind="'+kind+'" '+attrs+' type="button"'+(disabled||state.arena.used>=10||uiState.arenaLineup.length<mode.size?' disabled data-reason="'+esc(why)+'" title="'+esc(why)+'"':"")+'>'+label+'・'+mode.name+'</button>';
   }
   var inviteRows=real.map(function(pl){
     var joined=(state.shadowParty||[]).some(function(sh){return sh.sourceId===pl.sourceId;});
     return '<div class="card"><b>'+esc(pl.name)+'・'+esc(pl.characterName||"尚無角色")+'</b> '+
       '<span class="tag">真人</span><span class="tag">Lv'+(pl.level||0)+'</span><span class="tag">戰力 '+snapshotPower(pl)+'</span>'+
       '<div class="muted">'+(pl.hasSave?(pl.dead?"已死亡待繼承":"影子可助戰／可競技"):"尚無雲端存檔")+'｜積分 '+(pl.rating||1000)+'｜最後同步 '+esc(fmtSyncTime(pl.updatedAt))+'</div>'+
-      '<div class="row"><button data-action="inviteShadow" data-source="'+esc(pl.sourceId||"")+'" type="button"'+(!pl.hasSave||pl.dead||joined?" disabled":"")+'>'+(joined?"影子已在隊伍":"邀請影子組隊")+'</button>'+
-      challengeBtn("real",'data-source="'+esc(pl.sourceId||"")+'"',!pl.hasSave||pl.dead,"派人挑戰真人隊")+'</div></div>';
+      '<div class="row"><button data-action="inviteShadow" data-source="'+esc(pl.sourceId||"")+'" type="button"'+(!pl.hasSave||pl.dead||joined?' disabled data-reason="'+(joined?"影子已在隊伍中。":!pl.hasSave?"對方尚無雲端角色存檔，還不能邀請影子。":"對方角色已死亡待繼承，影子暫時無法助戰。")+'"':"")+'>'+(joined?"影子已在隊伍":"邀請影子組隊")+'</button>'+
+      challengeBtn("real",'data-source="'+esc(pl.sourceId||"")+'"',!pl.hasSave||pl.dead,"派人挑戰真人隊",!pl.hasSave?"對方尚無雲端角色存檔，還不能挑戰。":pl.dead?"對方角色已死亡待繼承，暫時不能挑戰。":"")+'</div></div>';
   }).join("");
   var npcRows=state.npcs.filter(function(n){return n.alive;}).sort(function(a,b){return b.level-a.level;}).slice(0,5).map(function(n){
       var o=npcArenaOpponent(state,n);
@@ -6220,10 +6243,11 @@ function arenaHtml(){
   }).join("");
   return arenaReplayHtml()+
     '<div class="kv"><span>我的競技積分</span><b>'+state.arena.rating+'（'+state.arena.wins+' 勝／'+state.arena.losses+' 敗／'+state.arena.draws+' 平）</b></div>'+
-    '<div class="kv"><span>今日挑戰</span><b>'+state.arena.used+'／5 場（世界日重置）</b></div>'+
+    '<div class="kv"><span>今日挑戰</span><b>'+state.arena.used+'／10 場（世界日重置）</b></div>'+
     (state.arena.lastResult?'<p class="muted">最近：'+esc(state.arena.lastResult)+'</p>':"")+
     '<h3>選擇賽制</h3><div class="arena-modes">'+modes+'</div>'+
-    '<p class="muted">1V1 單挑；3VS3／5VS5 依你排的出場順序逐棒 1V1，倒下換下一棒；團賽亂打全員同時隨機攻擊。祭司會治療全隊。影子對戰不真死。</p>'+
+    '<p class="muted">1V1 單挑；3VS3／5VS5 依你排的出場順序逐棒 1V1，倒下換下一棒；團賽亂打全員同時隨機攻擊。祭司會治療全隊。影子對戰不真死。每日 10 場。競技數值會縮小到同等級基準（裝備差距只保留一部分、單擊有上限），同級不會秒殺，要來回打十幾回合。</p>'+
+    '<div class="kv"><span>140 人世界</span><b>存活 '+state.npcs.filter(function(n){return n.alive;}).length+'／140 人，NPC 對手與排行榜都從存活登塔者挑選（排行榜顯示前 12 名）</b></div>'+
     '<h3>派人與出場順序（已派 '+uiState.arenaLineup.length+'／'+mode.size+' 人）</h3><div class="arena-lineup">'+lineup+'</div>'+
     (uiState.arenaLineup.length<mode.size?'<p class="warn">'+mode.name+' 需要 '+mode.size+' 人，目前只派 '+uiState.arenaLineup.length+' 人；先招募隊友或邀請真人影子。</p>':"")+
     '<h3>真人玩家（組隊／競技）</h3>'+(loggedIn?(inviteRows||'<p class="muted">尚無其他真人玩家資料，按私服「更新共享世界」刷新。</p>'):
@@ -6232,11 +6256,11 @@ function arenaHtml(){
 }
 function manualHtml(){
   return ''+
-  '<h3>死亡與繼承</h3><ul><li>主角真死刪角，繼承者親自抽籤接手一半魂米、一半裝備與 20% 技能點；稱號成就、劇情進度、榮譽榜保留。</li><li>NPC 隊友會真死，可再招募；真人影子隊友只是影子，倒下不影響對方本體。</li><li>競技場影子對戰不真死，也不扣本體生命。</li></ul>'+
+  '<h3>死亡與繼承</h3><ul><li>主角真死刪角，繼承者親自抽籤接手一半魂米、一半裝備與 20% 技能點；稱號成就、劇情進度、榮譽榜保留。</li><li>NPC 隊友會真死，可再招募；真人影子隊友只是影子，倒下不影響對方本體。</li><li>競技場影子對戰不真死，也不扣本體生命；每日 10 場，競技數值縮小到同等級基準、單擊有上限，同級不會秒殺。裝備掉落率已降低（野外約 3.5%、迷宮 5%、秘境 7%、禁域 10%，掉寶加成只算一半）。</li></ul>'+
   '<h3>離線與世界推進</h3><ul><li>離線結算上限 1 天，超過凍結不補算。</li><li>攻略組會推層開傳送門；私服任一玩家在線時進度同步共享世界，全員離線雲端世界靜止。</li><li>主線流程：事件→劇情（可略過重讀、不中斷掛機）→接任務→完成→回城報告領獎→下一段劇情送達。目標可用傳送門或個人進度達成。</li></ul>'+
-  '<h3>招募與真人組隊</h3><ul><li>NPC 招募請客三檔高價低成功率，失敗可能跑掉 12 小時；攻略組成員不可招募。</li><li>隊伍上限含主角開局 6 人，傳送門 35／50／75／90F 擴充至 8／10／12／16 人；真人影子佔名額。招募隊友有品質分級（普通／優良／稀有／史詩／傳說），請客價依等級與品質計算；隊友全部數據與 8 部位真裝備可看，可手動換裝／卸下、城鎮強化（最高 +10、失敗降級不爆裝），系統設定可勾選隊友自動換裝（只換更強、鎖定不動）。自帶藥水 10 瓶、回城補給扣主角魂米。</li><li>每名隊友（含影子）經驗 +5%；遭遇怪物數量與強度隨實際隊伍人數增加（1人最多5隻、3人7隻、6人10隻、10人14隻、12人以上最多4行16隻），怪物生命／攻擊也隨人數放大。經驗、魂米、城鎮費用、石頭／藥水階級（每10層一階，需對應等級）都隨樓層與等級成長；武器／防具店陳列有機率出現好品質。</li></ul>'+
+  '<h3>招募與真人組隊</h3><ul><li>NPC 招募請客三檔高價低成功率，失敗可能跑掉 12 小時，沒跑掉可馬上連續再按請客（每次扣錢、好感累積）；攻略組成員不可招募。</li><li>隊伍上限含主角開局 6 人，傳送門 35／50／75／90F 擴充至 8／10／12／16 人；真人影子佔名額。招募隊友有品質分級（普通／優良／稀有／史詩／傳說），請客價依等級與品質計算；隊友全部數據與 8 部位真裝備可看，可手動換裝／卸下、城鎮強化（最高 +10、失敗降級不爆裝），系統設定可勾選隊友自動換裝（只換更強、鎖定不動）。自帶藥水 10 瓶、回城補給扣主角魂米。</li><li>每名隊友（含影子）經驗 +5%；遭遇怪物數量與強度隨實際隊伍人數增加（1人最多5隻、3人7隻、6人10隻、10人14隻、12人以上最多4行16隻），怪物生命／攻擊也隨人數放大。經驗、魂米、城鎮費用、石頭／藥水階級（每10層一階，需對應等級）都隨樓層與等級成長；武器／防具店陳列有機率出現好品質。</li></ul>'+
   '<h3>140 人世界（死亡與補入）</h3><ul><li>誰會死：攻略組推層／首領戰最危險，生活探索次之，休息城鎮最低；所在樓層越高風險越高。你的隊友在野外／首領戰也可能真死。</li><li>多久補入：死後不瞬間補人，空缺 6–18 小時後新登塔者才抵達 1F，期間存活少於 140 人。</li><li>新人等級：Lv1–3、1F 出發、品質照常抽（傳說 0.5%），不會直接補高等戰力；下次招募名單 12 小時刷新才可能進名單。</li><li>對招募影響：死者立刻離開名單；攻略組缺員優先從最高等級生活者遞補（名單再少一人，遞補者太弱推層變慢），無人可遞補時攻略組缺員。</li></ul>'+
-  '<h3>技能樹</h3><ul><li>六軸（劍／弓／杖／盾／藥／通用）自由配點共 99 節點，左右分支節點：根節點往下分左／右，再往下再分支；每層有角色等級門檻（Lv1／5／12／25／45），等級到了且父節點已點才能往下，可往左或往右發展，點左不鎖死右，但技能點總量不足點滿全樹。</li><li>技能頁分頁：職業技／共通技（生存・移動・資源），共通全職業可點、職業專屬不能跨；城鎮可切換職業，專屬退點、通用保留；主動配置 4 格依優先序施放（冷卻自己跑）；已學輔助技能全部自動施放、不限 4 隻、不佔格，另有 4 組左右分支綁主動；被動不佔欄。</li><li>每級 1 點共用池；安全區重置返還全部點數，Lv10 前免費、之後等級×100 魂米，熟練保留；真死繼承技能點 20%。</li><li>主動 1-5 階、熟練 Lv1-10 每 500 次施放升 1 級、每級技能強度 +5%；輔助型節點學會即自動施放（每回合最多輪流放 2 隻），顯示在自己主動技能下面那排，持續時間獨立一行；4 組左右分支與主動一對一擇一，母熟練 Lv3/6/10 解鎖 1-3 階；被動不佔欄。</li></ul>'+
+  '<h3>技能樹</h3><ul><li>六軸（劍／弓／杖／盾／藥／通用）自由配點共 99 節點，左右分支節點：根節點往下分左／右，再往下再分支；每層有角色等級門檻（Lv1／5／12／25／45），等級到了且父節點已點才能往下，可往左或往右發展，點左不鎖死右，但技能點總量不足點滿全樹。</li><li>技能頁分頁：職業技／共通技（生存・移動・資源），共通全職業可點、職業專屬不能跨；城鎮可切換職業，專屬退點、通用保留；主動配置 4 格依優先序施放（冷卻自己跑）；已學輔助技能全部自動施放、不限 4 個、不佔格；滑鼠移到技能上就看屬性，不用先點加點，另有 4 組左右分支綁主動；被動不佔欄。</li><li>每級 1 點共用池；安全區重置返還全部點數，Lv10 前免費、之後等級×100 魂米，熟練保留；真死繼承技能點 20%。</li><li>主動 1-5 階、熟練 Lv1-10 每 500 次施放升 1 級、每級技能強度 +5%；輔助型節點學會即自動施放（每回合最多輪流放 2 個），顯示在自己主動技能下面那排，持續時間獨立一行；4 組左右分支與主動一對一擇一，母熟練 Lv3/6/10 解鎖 1-3 階；被動不佔欄。</li></ul>'+
   '<h3>首領與卷軸藥水</h3><ul><li>首領機制含階段預告、70% 召喚、40% 異常、15% 連擊；點頭目房節點進入首領房後按「開打」，戰死真死；重複挑戰勝利同層冷卻 3 分鐘。</li><li>回復藥水 5 秒 CD；回城卷軸便宜一般場域用，逃生卷軸貴、秘境／禁域可用並清異常，首領房兩者皆不可。</li><li>背包 100→120/150/200、倉庫 20→40/60/100 依通關樓層魂米永久擴充；滿包掉落直接消失；獎勵防重複領取。</li></ul>'+
   '<h3>強化與經濟</h3><ul><li>強化 +1～+5 必成，+6 起失敗降級不爆裝，上限 +10；費用隨強化值指數成長，+6 起需 2 顆、+8 起需 3 顆強化石（無石時代購價更高），衝高強化要長期累積。商店商品（寶石／洗鍊石／強化石／裝備）價格已平衡，不再便宜量產。</li><li>市價因子 0.7～1.5 倍浮動；市場情報在市集分頁與右欄追蹤顯示。</li></ul>'+
   '<h3>自動化規則（明文允許）</h3><ul><li>內建掛機與自動化功能全面允許，每項可獨立勾選：自動喝藥、換裝、挑戰首領、招募補滿、回程補給、料理、掉落過濾；自動販售／熔解為額度制便利功能，保護清單（史詩以上、鎖定、穿戴中、套裝拼圖）永不售熔。</li><li>外部自動化工具亦允許使用，本遊戲不因自動化停權；但請自行承擔真死風險，門檻設太激進死了不回溯。</li><li>離線結算上限 1 天，離線模式可在設定選擇繼續狩獵、回城休整或暫停世界。</li></ul>'+
@@ -6689,7 +6713,7 @@ function pendingItems(){
     return ach.unlocked.indexOf(a.id)<0&&questMetric(state,a.metric)>=a.goal*0.8;
   }).length;
   if(near) add("ach-near",2,"成就接近完成 "+near+" 項","完成可得永久加成 1~3%。","achievements");
-  if(state.arena&&state.arena.used<5) add("arena",3,"競技今日剩 "+(5-state.arena.used)+" 次","影子對戰不真死，可練招式。","plaza");
+  if(state.arena&&state.arena.used<10) add("arena",3,"競技今日剩 "+(10-state.arena.used)+" 次","影子對戰不真死，可練招式。","plaza");
   var wants=((state.npcMarket&&state.npcMarket.wants)||[]).filter(function(w){
     return (state.life.materials[w.kind]||0)>=w.amount;}).length;
   if(wants) add("market-want",3,"市集求購可成交 "+wants+" 筆","回城鎮市集出售素材。","market");
@@ -7001,7 +7025,7 @@ var skillTree=ensureSkillTree(state);
     var shape=n.type==="active"?"◆":n.type==="support"?"●":"■";
     var pts=skillNodePoints(state,n), dots=""; for(var di=0;di<n.maxPoints;di++) dots+=di<pts?"●":"○";
     return '<button class="talent-node-v4 '+(pts?"learned":"")+(stt==="maxed"?" maxed":stt==="available"?" available":pts?"":" locked")+(spine?" spine":"")+(selNode&&selNode.id===n.id?" selected":"")+
-      '" data-action="selectSkill" data-id="'+n.id+'" type="button" title="'+esc(n.name)+'・'+n.typeName+'・'+(n.depth+1)+' 階（左鍵加點・右鍵退點）">'+
+      '" data-action="selectSkill" data-id="'+n.id+'" type="button" title="'+esc(n.name)+'・'+n.typeName+'・'+(n.depth+1)+' 階・'+esc(nodeEff(n,false))+'（滑鼠移上去看右邊屬性・左鍵加點・右鍵退點）">'+
       '<span class="n1"><span class="shape '+n.type+'">'+shape+'</span>'+esc(n.name)+'</span>'+
       '<span class="n2"><span class="dots">'+dots+'</span><span>'+pts+'／'+n.maxPoints+(nodeStatusText(n)?'・'+nodeStatusText(n):'')+'</span></span></button>';
   }
@@ -7036,7 +7060,7 @@ var skillTree=ensureSkillTree(state);
     '<div class="muted">往下 '+childText+'</div>'+
     '<div class="row">'+(selStatus==="available"?'<button class="primary" data-action="learnSkill" data-id="'+selNode.id+'" type="button">'+(selLearned?"再投入 1 點":"學習 1 點")+'</button>':selStatus==="maxed"?'<span class="tag">已點滿</span>':'<button class="primary" type="button" disabled>'+(nodeStatusText(selNode)||"不可投入")+'</button>')+
       (selLearned&&selNode.type==="active"?'<button class="primary" data-action="configSkill" data-id="'+selNode.id+'" type="button">'+(selInConfig?"卸下配置":"配置到主動格")+'</button>':selLearned&&selNode.type==="support"?'<span class="tag">已學輔助・自動施放・不佔格</span>':selLearned?'<span class="tag">已生效</span>':"")+
-      (selLearned?'<button data-action="unlearnSkill" data-id="'+selNode.id+'" type="button">退 1 點（'+(skillRefundCost(state)?skillRefundCost(state)+" 魂米":"免費")+'）</button>':"")+'</div><div class="muted">左鍵點節點加點・右鍵退點</div></aside>';
+      (selLearned?'<button data-action="unlearnSkill" data-id="'+selNode.id+'" type="button">退 1 點（'+(skillRefundCost(state)?skillRefundCost(state)+" 魂米":"免費")+'）</button>':"")+'</div><div class="muted">滑鼠移到技能上就看屬性（不用點、不用先加點）；左鍵加點・右鍵退點</div></aside>';
   var configSlots=[0,1,2,3].map(function(i){
     var node=SKILL_NODE_BY_ID[skillTree.config[i]];
     var branch=node?supportBranchOf(state,i):null, sTier=node?supportTierFor(state,node.name):0;
@@ -7345,7 +7369,7 @@ var skillTree=ensureSkillTree(state);
     ''+
     '<h3>郵箱（'+(state.mailbox||[]).filter(function(m){return !m.claimed;}).length+' 封未領取）</h3>'+mailHtml;
   var refreshLeft=Math.max(0,(state.candidateRefreshAt||0)-state.worldTimeSec);
-  var recruitHtml='<h3>冒險者公會（招募登塔者）</h3>'+
+  var recruitHtml='<h3>冒險者公會（招募登塔者）</h3>'+(uiState.recruitMsg?'<div class="warn">'+esc(uiState.recruitMsg)+'（可連續按請客，每次扣錢；失敗可能跑掉 12 小時）</div>':"")+
       '<p class="muted">名單每 12 小時自動免費刷新，下次約 '+Math.floor(refreshLeft/3600)+' 小時 '+Math.floor(refreshLeft%3600/60)+' 分後；'+
       '直接刷新依樓層收費（目前 '+p.floor+'F：'+fmtNum(recruitRefreshCost(state))+' 魂米）。'+
       ' <button data-action="refreshCand" type="button">直接刷新 '+fmtNum(recruitRefreshCost(state))+' 魂米</button></p>'+
@@ -7356,7 +7380,7 @@ var skillTree=ensureSkillTree(state);
       '<select id="customQuality" aria-label="自創品質">'+NPC_QUALITY.map(function(q,i){return '<option value="'+i+'">'+q.name+'品質（能力 x'+q.mult+'）登錄費 '+fmtNum(customNpcCost(state,i))+' 魂米</option>';}).join("")+'</select>'+
       '<button data-action="registerNpc" type="button">登錄</button></div>'+
       '<p class="muted">請客招募，失敗累積好感。攻略組成員不可招募。隊友會真死，可再補招。'+
-      '請客價依等級與品質計算（品質越好越貴、成功率越低）。品質出現率：普通 62%／優良 25%／稀有 9.5%／史詩 3%／傳說 0.5%，高品質也較少進名單；三檔基礎成功率 12%／28%／48%，再扣品質與等級差、加好感（最高 +18%）。失敗可能直接跑掉，12 小時不回名單；沒跑掉則好感 +6%、10 分鐘後再試。品質倍率：普通 x0.9／優良 x1.0／稀有 x1.12／史詩 x1.28／傳說 x1.5。生活＝平時做生活技能、休息＝城鎮待命，兩者都可招募；戰鬥中者招募成功後需趕來才加入。140 人會真死：攻略組推層最危險、生活探索次之、休息最低，樓層越高越危險；死者立刻離開招募名單，空缺 6–18 小時後才有 Lv1–3 新人抵達 1F，下次名單刷新才可能出現，所以招募池會真的變小、也會補進低等級新人。攻略組缺員會從高等生活者遞補，招募名單再少一人。</p>'+candHtml;
+      '請客價依等級與品質計算（品質越好越貴、成功率越低）。品質出現率：普通 62%／優良 25%／稀有 9.5%／史詩 3%／傳說 0.5%，高品質也較少進名單；三檔基礎成功率 12%／28%／48%，再扣品質與等級差、加好感（最高 +18%）。失敗可能直接跑掉，12 小時不回名單；沒跑掉好感 +6%，可馬上連續再按請客（每次扣錢）。品質倍率：普通 x0.9／優良 x1.0／稀有 x1.12／史詩 x1.28／傳說 x1.5。生活＝平時做生活技能、休息＝城鎮待命，兩者都可招募；戰鬥中者招募成功後需趕來才加入。140 人會真死：攻略組推層最危險、生活探索次之、休息最低，樓層越高越危險；死者立刻離開招募名單，空缺 6–18 小時後才有 Lv1–3 新人抵達 1F，下次名單刷新才可能出現，所以招募池會真的變小、也會補進低等級新人。攻略組缺員會從高等生活者遞補，招募名單再少一人。</p>'+candHtml;
   var centerTabs=[["town","城鎮"],["arena","競技"],["market","市集"],["life","生活"],["recruit","招募"],["manual","手冊"]];
   var centerTabBody="";
   if(uiState.centerTab==="arena"){ window.__recruitHtmlCache=recruitHtml; centerTabBody=plazaHtml(); }
@@ -7398,18 +7422,20 @@ var skillTree=ensureSkillTree(state);
         var active=state.supportBuff&&state.worldTimeSec<state.supportBuff.untilSec&&
           (state.supportBuff.slot===i||(state.supportBuff.slot===undefined&&i===0));
         var label=!nd?"未配置主動":tier<1?"輔助未解鎖（母熟練 Lv3）":br?(br.side==="left"?"左護持・全隊盾回":"右破勢・全隊增傷")+" "+tier+" 階":"輔助未選左右";
+        var remainB=active?Math.max(0,Math.ceil(state.supportBuff.untilSec-state.worldTimeSec)):30;
         return '<div class="support-slot'+(active?" active":"")+'"><b>分支輔助 '+(i+1)+'</b><div class="muted">'+label+'</div>'+
-          (br&&tier>=1?'<span class="support-duration muted">（持續 30 秒'+(active?"・生效中":"")+'）</span>':"")+'</div>';
+          (br&&tier>=1?'<span class="support-duration muted">（持續 '+remainB+' 秒'+(active?"・生效中":"")+'）</span>':"")+'</div>';
       }).join("");
       var learnedSlots=learned.map(function(n){
         var pts=ensureSkillTree(state).learned[n.id]||1, eff=supportSkillEffect(n,pts);
         var remain=Math.max(0,Math.ceil((ensureSkillTree(state).cooldowns[n.id]||0)-state.worldTimeSec));
-        var active=buffs.some(function(b){return b.nodeId===n.id;});
+        var buff=buffs.filter(function(b){return b.nodeId===n.id;})[0], active=!!buff;
+        var remainD=active?Math.max(0,Math.ceil(buff.untilSec-state.worldTimeSec)):eff.duration;
         var kind=eff.kind==="heal"?"全隊回復":eff.kind==="shield"?"全隊護盾":"全隊增傷";
         return '<div class="support-slot'+(active?" active":"")+'"><b>'+esc(n.name)+'</b><div class="muted">'+kind+'・'+pts+' 點・'+(remain>0?"冷卻剩 "+remain+" 秒":"就緒")+'</div>'+
-          '<span class="support-duration muted">（持續 '+eff.duration+' 秒'+(active?"・生效中":"")+'）</span></div>';
+          '<span class="support-duration muted">（持續 '+remainD+' 秒'+(active?"・生效中":"")+'）</span></div>';
       }).join("");
-      return '<div class="muted">輔助技能（自己技能下面那排）：分支 4 組＋已學輔助 '+learned.length+' 隻全部自動施放，不限 4 隻</div>'+
+      return '<div class="muted">輔助技能（自己技能下面那排）：分支輔助 4 組綁主動技能＋已學輔助技能 '+learned.length+' 個全部自動施放，不限 4 個'+(learned.length===0?"（分支輔助生效不算已學輔助技能）":"")+'；生效中的持續秒數會真實倒數</div>'+
         '<div class="support-row" aria-label="輔助技能">'+branchSlots+learnedSlots+'</div>';
     })()+quickBarHtml()+
     '<div class="battle-controls">'+
@@ -7580,6 +7606,7 @@ function markSyncTrackers(){
 function renderIfIdle(){
   if(isEditingForm()) return;
   if(Date.now()-(uiState.lastPointerAt||0)<450) return; /* 避免每秒重繪吞掉點擊 */
+  if(Date.now()-(uiState.lastScrollAt||0)<900) return; /* v6.5 正在捲背包/頁面時不重繪，避免往下拉自動往上跳 */
   render();
 }
 function serverFail(e){
@@ -7773,6 +7800,17 @@ function handleServerAction(action){
   }
 }
 document.addEventListener("pointerdown",function(){uiState.lastPointerAt=Date.now();},true);
+/* v6.5 技能不用點就看屬性：滑鼠移上／鍵盤焦點只切換右邊說明，不加點 */
+document.addEventListener("mouseover",function(ev){
+  var btn=ev.target.closest&&ev.target.closest('[data-action="selectSkill"]'); if(!btn) return;
+  var id=btn.getAttribute("data-id");
+  if(uiState.skillSel!==id){ uiState.skillSel=id; render(); }
+},true);
+document.addEventListener("focusin",function(ev){
+  var btn=ev.target.closest&&ev.target.closest('[data-action="selectSkill"]'); if(!btn) return;
+  var id=btn.getAttribute("data-id");
+  if(uiState.skillSel!==id){ uiState.skillSel=id; render(); }
+},true);
 document.addEventListener("contextmenu",function(ev){
   var btn=ev.target.closest('[data-action="selectSkill"]'); if(!btn) return;
   ev.preventDefault(); if(!state||!state.player) return;
@@ -7789,7 +7827,11 @@ document.addEventListener("keydown",function(ev){
   }
 });
 var _eqScrollTimer=null;
-document.addEventListener("scroll",function(){
+document.addEventListener("scroll",function(ev){
+  uiState.lastScrollAt=Date.now();
+  var t=ev.target;
+  if(t&&t.id) uiState.scrollPos[t.id]=t.scrollTop;
+  if(t&&t.getAttribute&&t.getAttribute("data-scroll-key")) uiState.scrollPos["key:"+t.getAttribute("data-scroll-key")]=t.scrollTop;
   document.documentElement.classList.add("eq-scrolling");
   clearTimeout(_eqScrollTimer);
   _eqScrollTimer=setTimeout(function(){document.documentElement.classList.remove("eq-scrolling");},250);
@@ -7996,7 +8038,7 @@ document.addEventListener("click",function(ev){
       result=registerCustomNpc(state,cn?cn.value:"",cs?cs.value:"swordsman",cq?cq.value:0);
       if(result.ok){ uiState.centerTab="recruit"; clearFormDraft("customName"); }
     }
-    else result=recruit(state,parseInt(btn.getAttribute("data-id"),10),parseInt(btn.getAttribute("data-tier"),10));
+    else { result=recruit(state,parseInt(btn.getAttribute("data-id"),10),parseInt(btn.getAttribute("data-tier"),10)); if(result) uiState.recruitMsg=result.msg; }
   }
   else if(action==="chatSend"){ sendChat(); return; }
   else if(action==="inviteShadow"){
