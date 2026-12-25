@@ -1148,7 +1148,7 @@ details.stat-detail summary{cursor:pointer;font-size:12.5px;color:var(--accent2)
 .top-chip.sync-warn{font-size:13px;padding:3px 8px}
 @media(max-width:900px){.arena-grid{grid-template-columns:minmax(0,1fr)}}
 
-/* v5.6 出城自動狩獵/裝備浮窗不消失背包右側/取消紅點/黑白完全/技能階數一致；主架構固定不偷改 */
+/* v5.7 裝備點擊面板/攻擊顯示/圖鑑全開隱藏/黑白圖示；v5.6 出城自動狩獵/裝備浮窗不消失背包右側/取消紅點/黑白完全/技能階數一致；主架構固定不偷改 */
 /* 紅點白字提醒取消：導航與待處理不再顯示數字徽章，聊天稱號改一般標籤 */
 .badge{display:none!important}
 .dot{display:none!important}
@@ -1183,11 +1183,38 @@ html[data-theme="bw"] .boss-pop button:disabled{background:#333!important;color:
 html[data-theme="bw"] .compare-up,html[data-theme="bw"] .compare-down{color:var(--text)!important}
 html[data-theme="bw"] .quick-bar .zero-count{color:var(--text)!important;border-color:var(--border)!important;text-decoration:underline}
 html[data-theme="bw"] .codex-item.unknown{background:var(--panel2)}
+
+/* v5.7 裝備：hover 小預覽（唯讀不擋）＋點擊固定詳細面板；背包右側、身上置中不去最右 */
+.equip-card{cursor:pointer;position:relative}
+.equip-card.eq-selected{outline:2px solid var(--accent);outline-offset:1px}
+.eq-mini{position:absolute;left:0;top:calc(100% + 4px);z-index:290;width:230px;max-width:80vw;pointer-events:none;
+  background:var(--panel);border:1px solid var(--accent);border-radius:8px;padding:6px 8px;font-size:12px;line-height:17px;
+  box-shadow:0 8px 24px rgba(0,0,0,.45);visibility:hidden;opacity:0;transition:opacity .12s ease .15s,visibility 0s linear .27s}
+.equip-card:hover .eq-mini,.equip-card:focus-visible .eq-mini{visibility:visible;opacity:1;transition-delay:.15s,0s}
+html.eq-scrolling .eq-mini{display:none!important}
+.eq-mini .eq-mini-diff{font-weight:800}
+.eq-panel{position:fixed;top:96px;z-index:320;width:min(500px,30vw);max-height:calc(100dvh - 112px);overflow-y:auto;
+  background:var(--panel);border:2px solid var(--accent);border-radius:10px;padding:8px 10px;box-shadow:0 12px 36px rgba(0,0,0,.55)}
+.eq-panel.bag{right:10px}
+.eq-panel.worn{left:50%;transform:translateX(-50%);width:min(560px,94vw)}
+.eq-panel .eq-tip{position:static;visibility:visible;opacity:1;pointer-events:auto;width:auto;max-height:none;transform:none}
+.eq-panel-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.eq-panel-head b{font-size:14px}
+@media(max-width:1200px){.eq-panel.bag{right:4vw;left:4vw;width:auto;top:auto;bottom:8px;max-height:calc(100dvh - 24px)}}
+/* v5.7 攻擊顯示：怪卡受擊行加粗、戰鬥紀錄攻防行左框標示 */
+.monster .mhit{font-weight:800;color:var(--text)}
+ul.feed li.combat{border-left:3px solid var(--accent);padding-left:5px}
+ul.feed li.hurt{border-left:3px solid var(--danger);padding-left:5px}
+/* v5.7 黑白圖示：導航/按鈕/標籤/紀錄/聊天 emoji 灰階，版面不動 */
+html[data-theme="bw"] header,html[data-theme="bw"] .top-nav,html[data-theme="bw"] .quick-bar,
+html[data-theme="bw"] .slot-tag,html[data-theme="bw"] .tag,html[data-theme="bw"] .locktag,
+html[data-theme="bw"] ul.feed,html[data-theme="bw"] .chat-msg,html[data-theme="bw"] .equip-card .eq-slim,
+html[data-theme="bw"] .monster-zone h3,html[data-theme="bw"] .page-title{filter:grayscale(1)}
 </style>
 </head>
 <body>
 <header>
-  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v5.6（1–100F）</span></div>
+  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v5.7（1–100F）</span></div>
   <div id="topStatus" class="top-status" aria-live="polite"></div>
   <div class="row">
     <span id="clock" class="tag"></span>
@@ -3222,23 +3249,25 @@ function combatRound(state){
     if(cast.kind==="damage") dmg*=cast.mult;
     else dmg*=0.5;
     castNote=cast.note;
-    pushLog(state,p.name+" "+castNote+"（熟練 Lv"+skillMasteryOf(state,cast.node.name)+"／10）");
   }
   var crit=rand(state)<st.critRate;
   if(crit) dmg*=st.critDmg;
   dmg*=1+(st.armorPen||0)+(st.dmgUp||0)+((st.atkSpeed||100)-100)/500;
   var hitLabel=(castNote?castNote.split("回復")[0].split("獲得")[0]:"普通攻擊");
   var targets=cast?enc.monsters.filter(function(m){return m.alive;}).slice(0,cast.maxTargets||1):[target];
-  var totalDealt=0;
+  var totalDealt=0, hitParts=[];
   targets.forEach(function(m,ti){
     var md=ti===0?dmg:dmg*(ti<=3?0.24:0.12); /* v5.2 範圍技波及遞減：次目標20%、第5隻起10% */
     md*=100/(100+(m.def||0)); /* 怪物防禦減傷，等級越高越硬 */
     if(rand(state)>(st.hitRate||0.95)) md*=0.5;
     m.hp-=md; totalDealt+=md;
-    m.lastHit=hitLabel+(cast&&ti>0?"（範圍）":"")+" -"+Math.round(md)+(crit&&ti===0?"（暴擊）":"");
+    m.lastHit="受到 "+p.name+"「"+(cast?cast.node.name:"普通攻擊")+"」-"+Math.round(md)+(crit&&ti===0?"（暴擊）":"");
+    hitParts.push("「"+m.name+"」-"+Math.round(md));
     if(m.hp<=0&&m.alive){ m.hp=0; m.alive=false; m.deadAt=state.worldTimeSec; settleKill(state,m); }
   });
-  if(cast&&targets.length>1) pushLog(state,"範圍技波及 "+targets.length+"／上限 "+(cast.maxTargets||1)+" 隻魔物。");
+  pushLog(state,"⚔ "+p.name+" "+(cast?castNote+"（熟練 Lv"+skillMasteryOf(state,cast.node.name)+"／10）":"普通攻擊")+
+    " → "+hitParts.join("、")+(crit?"（暴擊）":"")+
+    (cast&&targets.length>1?"（範圍 "+targets.length+"／上限 "+(cast.maxTargets||1)+" 隻）":""));
   if(st.lifesteal>0) p.hp=Math.min(st.maxHp,p.hp+totalDealt*st.lifesteal);
   if(st.regenPerSec>0) p.hp=Math.min(st.maxHp,p.hp+st.regenPerSec);
   var alive=enc.monsters.filter(function(m){return m.alive;});
@@ -3270,6 +3299,8 @@ function combatRound(state){
     if(m.hp<=0&&m.alive){m.hp=0;m.alive=false;m.deadAt=state.worldTimeSec;settleKill(state,m);}});
   alive=enc.monsters.filter(function(m){return m.alive;});
   if(p.shield>0){ var absorbed=Math.min(p.shield,dmgTaken); p.shield-=absorbed; dmgTaken-=absorbed; }
+  if(dmgTaken>0&&alive.length) pushLog(state,"🩸 「"+alive[0].name+"」"+(alive.length>1?"等 "+alive.length+" 隻":"")+
+    " 反擊 → "+p.name+" -"+Math.round(dmgTaken));
   p.hp-=dmgTaken;
   if(p.hp<=0){
     var killer=alive[0]||target;
@@ -3367,7 +3398,7 @@ function challengeArena(state,opponent){
     }else if(acast){ lines.push(p.name+" "+acast.note+"。"); }
     if(rand(state)<st.critRate){ myDmg*=st.critDmg; lines.push("暴擊！"); }
     oppHp-=myDmg;
-    lines.push(p.name+" 造成 "+Math.round(myDmg)+" 傷害。");
+    lines.push("⚔ "+p.name+" → 「"+opponent.characterName+"」-"+Math.round(myDmg)+"。");
     lastHit=(lastHit?lastHit+" ":"")+"-"+Math.round(myDmg);
     if(oppHp>0){
       var oppDmg=Math.max(2,((opponent.atk||40)-st.def*0.45))*2.0*(0.85+rand(state)*0.4);
@@ -3378,7 +3409,7 @@ function challengeArena(state,opponent){
         lines.push(opponent.characterName+" 施放「"+osk+"」！");
       }
       myHp-=oppDmg;
-      lines.push(opponent.characterName+" 反擊，造成 "+Math.round(oppDmg)+" 傷害。");
+      lines.push("🩸 "+opponent.characterName+" 反擊 → "+p.name+" -"+Math.round(oppDmg)+"。");
     }
     frame(lines,lastHit,rounds%6===0?"狂暴":"常態");
   }
@@ -3607,7 +3638,7 @@ function challengeBoss(state){
     }
     var dealt=roundDps*(0.85+rand(state)*0.4);
     bossHp-=dealt;
-    roundLines.push("我方 "+arenaParty.length+" 人合擊，造成 "+Math.round(dealt)+" 傷害。");
+    roundLines.push("⚔ 我方 "+arenaParty.length+" 人合擊 → 「"+bossName(floor)+"」-"+Math.round(dealt)+"。");
     if(!lastHit) lastHit="合擊 -"+Math.round(dealt); else lastHit+=" -"+Math.round(dealt);
     var dmg=(Math.max(2,(bossAtk-st.def*0.5))+st.maxHp*Math.min(0.035,0.012+blv*0.00012))*(teammateCount(state)?0.75:1)*(1+guards*0.25)*(0.8+rand(state)*0.5); /* v5.4 首領傷害含生命比例 */
     if(rounds%5===0){ dmg*=1.6; pushLog(state,"首領進入狂暴階段，重擊全隊！");
@@ -3615,7 +3646,7 @@ function challengeBoss(state){
     if(hpRatio<=0.15&&rounds%2===0){ var combo=dmg*0.7; dmg+=combo;
       roundLines.push("【連擊】首領殘血連擊，追加 "+Math.round(combo)+" 傷害！"); }
     p.hp-=dmg;
-    roundLines.push("「"+bossName(floor)+"」反擊，"+p.name+" 受到 "+Math.round(dmg)+" 傷害。");
+    roundLines.push("🩸 「"+bossName(floor)+"」反擊 → "+p.name+" -"+Math.round(dmg)+"。");
     state.party.forEach(function(id){ var n=npcById(state,id);
       if(n&&n.alive) n.hpPct=Math.max(5,(n.hpPct===undefined?100:n.hpPct)-dmg/st.maxHp*60); });
     (state.shadowParty||[]).forEach(function(sh){
@@ -5122,7 +5153,7 @@ if(typeof module!=="undefined"&&module.exports){
 if(typeof document!=="undefined"){
 var state=null;
 var uiState={infoTab:"chat",leftTab:"party",centerTab:"town",page:"action",manualTab:"boss",plazaTab:"progress",equipTab:"bag",settingsTab:"automation",equipSlotFilter:"all",weaponSubFilter:"all",floorPickerOpen:false,floorChapter:0,equipQuality:0,lastPointerAt:0,open:{town:true,equip:true},logExpanded:false,serverStatus:"",serverWorld:null,serverPlayers:null,serverBusy:false,bossReplay:null,
-  chatChannel:"world",gemUseOpen:false,gemUse:null,skillShowAll:false,codexQuery:"",codexFilter:"all",syncHash:"",syncLastMs:0,syncInFlight:false,syncHold:false,lastPortal:1,lastDeadSig:"",formDrafts:{},drawerOpen:false,pendingOpen:false,skillAxis:null,listLimits:{},listQuery:{},equipSort:"power",equipReplaceOnly:false,deleteArmed:false,groupPage:{},survivalOpen:false,storyModalOpen:false,storyModalIdx:-1,storyModalClosedIdx:-1,storyReviewOpen:false,mateOpen:{},statDetailOpen:false};
+  chatChannel:"world",gemUseOpen:false,gemUse:null,skillShowAll:false,codexQuery:"",codexFilter:"all",syncHash:"",syncLastMs:0,syncInFlight:false,syncHold:false,lastPortal:1,lastDeadSig:"",formDrafts:{},drawerOpen:false,pendingOpen:false,skillAxis:null,listLimits:{},listQuery:{},equipSort:"power",equipReplaceOnly:false,deleteArmed:false,groupPage:{},survivalOpen:false,storyModalOpen:false,storyModalIdx:-1,storyModalClosedIdx:-1,storyReviewOpen:false,mateOpen:{},statDetailOpen:false,eqSel:null};
 var INVITE_KEY="xing_huan_zhi_ta_invite";
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function save(){ if(state){state.lastSeenMs=Date.now(); Storage.save(state);} }
@@ -5318,7 +5349,8 @@ function renderDeath(app){
 }
 function feedHtml(list){
   return '<ul class="feed">'+list.map(function(e){
-    return "<li><span class='muted'>"+fmtTime(e.t)+"</span><span>"+esc(e.msg)+"</span></li>";
+    var cls=e.msg.indexOf("⚔")===0?"combat":e.msg.indexOf("🩸")===0?"hurt":"";
+    return "<li"+(cls?" class='"+cls+"'":"")+"><span class='muted'>"+fmtTime(e.t)+"</span><span>"+esc(e.msg)+"</span></li>";
   }).join("")+"</ul>";
 }
 
@@ -5618,7 +5650,7 @@ function marketHtml(){
   var listings=listingsAll.slice(0,listLimit("market")).map(function(l){
     var aff=(l.item.affixes||[]).map(function(a){return a.name;}).join("、");
     return equipCardHtml(l.item,l.item.slot,'<button data-action="buyListing" data-id="'+l.id+'" type="button">買入 '+fmtNum(l.price)+' 魂米</button>',
-      '<div class="eq-meta">賣家 '+esc(l.sellerName)+'｜詞綴：'+esc(aff||"無")+'</div>');
+      '<div class="eq-meta">賣家 '+esc(l.sellerName)+'｜詞綴：'+esc(aff||"無")+'</div>',"market");
   }).join("")||'<p class="muted">目前沒有符合條件的上架商品；清除搜尋或等市場刷新。</p>';
   var wants=mk.wants.map(function(w){
     return '<div class="kv"><span>'+esc(w.npcName)+' 求購 '+materialName(state,w.kind)+' x'+w.amount+
@@ -5627,7 +5659,7 @@ function marketHtml(){
   }).join("")||'<p class="muted">目前沒有求購委託；市場刷新後會再出現。</p>';
   var sellable=p.inventory.slice(0,listLimit("marketSell")).map(function(eq){
     var price=marketPrice(Math.max(10,Math.round(equipScore(eq)*7)),state.market.factor);
-    return equipCardHtml(eq,eq.slot,'<button data-action="sellItem" data-id="'+eq.id+'" type="button">賣出 '+fmtNum(price)+' 魂米</button>');
+    return equipCardHtml(eq,eq.slot,'<button data-action="sellItem" data-id="'+eq.id+'" type="button">賣出 '+fmtNum(price)+' 魂米</button>',"","sell");
   }).join("")||'<p class="muted">背包目前沒有可出售裝備；狩獵取得後會列在這裡。</p>';
   return '<div class="market-grid">'+
     '<section class="market-section"><h3>上架裝備</h3><div class="market-cards">'+listings+'</div>'+moreBtnHtml("market",listingsAll.length)+'</section>'+
@@ -5890,21 +5922,25 @@ function manualPageHtml(){
     return (!q||name.indexOf(q)>=0)&&codexFilterMatch(filter,stateName);
   }
   function stateLabel(st){return {undiscovered:"未發現・灰剪影未知",discovered:"已發現未取得",obtained:"已取得完整",revealed:"隱藏揭露",hidden:"隱藏未揭露・灰剪影未知"}[st];}
+  /* v5.7 圖鑑：到哪章開放到哪章（傳送門／已攻略／目前樓層取最大），未到章節不顯示 */
+  var progressFloor=Math.max(state.portalFloor||1,state.clearedFloor||0,state.player?state.player.floor||1:1);
+  var openChapter=Math.min(9,Math.floor((progressFloor-1)/10));
+  var openFloorMax=(openChapter+1)*10;
   if(uiState.manualTab==="monster"){
     var seen=Object.keys(codex.monsters).length, allNames={};
     for(var f=1;f<=100;f++){ monsterNamesForFloor(f).forEach(function(n){allNames[n]=f;});
       secretMonsterNamesForFloor(f).forEach(function(n){allNames[n]=f;}); }
     function monState(n){var hidden=secretMonsterNamesForFloor(allNames[n]).indexOf(n)>=0;
       return codexStateOf(!!codex.discoveredMonsters[n],!!codex.killedMonsters[n],hidden);}
-    var rows=Object.keys(allNames).sort(function(a,b){return allNames[a]-allNames[b];})
+    var rows=Object.keys(allNames).filter(function(n){return allNames[n]<=openFloorMax;})
+      .sort(function(a,b){return allNames[a]-allNames[b];})
       .filter(function(n){return match(n,!!codex.killedMonsters[n],monState(n));});
-    html+='<p class="muted">已擊倒完整 '+Object.keys(codex.killedMonsters).length+'／'+Object.keys(allNames).length+
-      ' 種；已發現 '+Object.keys(codex.discoveredMonsters).length+' 種。四狀態：未發現灰剪影未知／已發現未取得／已取得完整／隱藏揭露（秘境怪）。</p>'+tools("搜尋怪物名")+
-      '<div class="codex-grid">'+rows.slice(0,listLimit("codexMonster")).map(function(n){
+    html+='<p class="muted">開放至第 '+(openChapter+1)+' 章（'+openFloorMax+'F），未到章節不顯示。已擊倒完整 '+Object.keys(codex.killedMonsters).length+
+      ' 種；已發現 '+Object.keys(codex.discoveredMonsters).length+' 種。未碰到不開啟：只顯示剪影與樓層。</p>'+tools("搜尋怪物名")+
+      '<div class="codex-grid">'+rows.map(function(n){
         var st=monState(n), known=st!=="undiscovered"&&st!=="hidden";
         return '<div class="codex-item '+(st==="undiscovered"||st==="hidden"?"unknown":st==="discovered"?"discovered":st==="revealed"?"hidden-entry":"")+'"><b>'+
-          (known?esc(n):"？？？ 未知剪影")+'</b><div class="muted">'+allNames[n]+'F・'+floorTheme(allNames[n])+'・'+stateLabel(st)+'</div></div>';}).join("")+'</div>'+
-      moreBtnHtml("codexMonster",rows.length);
+          (known?esc(n):"？？？ 未知剪影")+'</b><div class="muted">'+allNames[n]+'F'+(known?'・'+floorTheme(allNames[n]):"")+'・'+stateLabel(st)+'</div></div>';}).join("")+'</div>';
   }else if(uiState.manualTab==="equip"){
     var got=Object.keys(codex.equipment).length, all=[];
     Object.keys(EQUIP_NAMES).forEach(function(sub){
@@ -5912,12 +5948,11 @@ function manualPageHtml(){
     function eqState(e){return codexStateOf(!!codex.discoveredEquipment[e.name],!!codex.equipment[e.name],e.q>=7);}
     var erows=all.filter(function(e){return match(e.name,!!codex.equipment[e.name],eqState(e));});
     html+='<p class="muted">已取得完整 '+got+'／'+all.length+' 件；已發現 '+Object.keys(codex.discoveredEquipment).length+
-      ' 件。四狀態：未發現灰剪影未知／已發現未取得／已取得完整／隱藏揭露（Q7 唯一）。</p>'+tools("搜尋裝備名")+
-      '<div class="codex-grid">'+erows.slice(0,listLimit("codexEquip")).map(function(e){
+      ' 件。未取得不開啟：只顯示剪影，不公開種類與品質。</p>'+tools("搜尋裝備名")+
+      '<div class="codex-grid">'+erows.map(function(e){
         var st=eqState(e), known=st!=="undiscovered"&&st!=="hidden";
         return '<div class="codex-item '+(st==="obtained"?"q"+e.q:st==="undiscovered"||st==="hidden"?"unknown":st==="discovered"?"discovered":"hidden-entry")+'"><b>'+
-          (known?esc(e.name):"？？？ 未知剪影")+'</b><div class="muted">'+e.sub+'・Q'+e.q+" "+QUALITY[e.q-1].name+'・'+stateLabel(st)+'</div></div>';}).join("")+'</div>'+
-      moreBtnHtml("codexEquip",erows.length);
+          (known?esc(e.name):"？？？ 未知剪影")+'</b><div class="muted">'+(known?e.sub+'・Q'+e.q+" "+QUALITY[e.q-1].name+'・':"")+stateLabel(st)+'</div></div>';}).join("")+'</div>';
   }else if(uiState.manualTab==="ledger"){
     var days=ledgerSummary(state);
     html+='<p class="muted">近 '+days.length+' 天魂米收支（世界日）。</p>'+
@@ -5934,12 +5969,11 @@ function manualPageHtml(){
       return codexStateOf(discovered,obtained,r.f>=99);}
     var brows=FLOORS.map(function(fl,i){return {f:i+1,theme:fl[0],boss:fl[1]};})
       .filter(function(r){return match(r.boss+" "+r.theme+" "+r.f+"F",bossState(r)==="obtained",bossState(r));});
-    html+=tools("搜尋頭目／樓層／主題");
-    var bossShown=0;
+    html+='<p class="muted">開放至第 '+(openChapter+1)+' 章（目前進度 '+progressFloor+'F），未到章節不顯示；掉落擊敗後才揭露。</p>'+tools("搜尋頭目／樓層／主題");
     CHAPTERS.forEach(function(ch,ci){
+      if(ci>openChapter) return;
       var rows=brows.filter(function(r){return Math.floor((r.f-1)/10)===ci;});
-      if(!rows.length||bossShown>=listLimit("codexBoss")) return;
-      rows=rows.slice(0,listLimit("codexBoss")-bossShown); bossShown+=rows.length;
+      if(!rows.length) return;
       html+='<details class="group"'+(ci===Math.floor((state.portalFloor-1)/10)?' open':'')+'><summary><b>第 '+(ci+1)+' 章・'+ch+'（'+(ci*10+1)+'–'+(ci*10+10)+'F）</b></summary>'+
         '<table class="codex-table"><colgroup><col><col><col><col><col><col></colgroup><tr><th>樓層</th><th>守層首領</th><th>主題</th><th>等級</th><th>狀態／首通</th><th>掉落</th></tr>'+
         rows.map(function(r){
@@ -5947,10 +5981,9 @@ function manualPageHtml(){
           return '<tr'+(bst==="undiscovered"||bst==="hidden"?' class="unknown"':"")+'><td>'+r.f+'F</td><td><b>'+(known?esc(r.boss):"？？？ 未知剪影")+'</b></td>'+
             '<td>'+esc(r.theme)+'</td><td>Lv'+bossLevel(r.f)+'</td>'+
             '<td>'+stateLabel(bst)+(h?'<br>首通：'+esc(h.winner):"")+'</td>'+
-            '<td>裝備 Q2 起、強化石、賞金'+(r.f%5===0?"、祝福卷軸":"")+'</td></tr>';}).join("")+
+            '<td>'+(bst==="obtained"?'裝備 Q2 起、強化石、賞金'+(r.f%5===0?"、祝福卷軸":""):"？？？（擊敗後揭露）")+'</td></tr>';}).join("")+
         '</table></details>';
     });
-    html+=moreBtnHtml("codexBoss",brows.length);
   }
   return html;
 }
@@ -6029,7 +6062,7 @@ function equipContribution(eq){
 function equipAffixText(eq){
   return (dedupeAffixes(eq).affixes||[]).map(function(a){return a.name+" +"+Math.round(a.val*1000)/10+"%";}).join("、")||"無";
 }
-function equipCompareTipHtml(eq,actionsHtml){
+function equipCompareTipHtml(eq,actionsHtml,opts){
   var worn=state&&state.player?state.player.equipment[eq.slot]:null;
   var a=equipContribution(eq), b=equipContribution(worn);
   var rows=[["威力","power",""],["攻擊貢獻","atk",""],["防禦貢獻","def",""],["生命貢獻","hp",""],["詞綴總和","affix","%"],["鑲嵌寶石","gems"," 顆"]];
@@ -6058,15 +6091,42 @@ function equipCompareTipHtml(eq,actionsHtml){
       return '<span class="eq-total-cell"><span>'+r[0]+'</span><b>'+fmtNum(r[2])+(r[3]||"")+' <span class="arrow">→</span> <span class="'+cls+'">'+fmtNum(r[1])+(r[3]||"")+' '+(d>0?"▲":d<0?"▼":"—")+'</span></b></span>';
     }).join("")+'</div></div>';
   }
+  if(opts&&opts.self){ /* 身上裝備：不自我比較、不全零漲跌 */
+    return '<div class="eq-tip" role="tooltip"><div class="eq-compare eq-compare-self">'+col("目前穿戴",eq,a)+'</div>'+
+      (actionsHtml?'<div class="eq-actions">'+actionsHtml+'</div>':"")+'</div>';
+  }
   return '<div class="eq-tip" role="tooltip"><div class="eq-compare">'+col("候選裝備",eq,a)+col("目前穿戴",worn,b)+diff+'</div>'+preview+
     (actionsHtml?'<div class="eq-actions">'+actionsHtml+'</div>':"")+'</div>';
 }
+var EQ_REGISTRY={};
 function equipCardHtml(eq,slot,actionsHtml,extraHtml,source){
   if(!eq) return '<div class="equip-card empty" data-slot="'+slot+'" tabindex="0" title="點此篩選背包同部位"><div class="eq-slim"><span class="slot-tag">'+(SLOT_ICON[slot]||"")+" "+SLOT_LABELS[slot]+'</span><span class="eq-meta">尚未穿戴</span></div></div>';
-  return '<div class="equip-card q'+eq.quality+'" data-eq-source="'+(source||"bag")+'" data-slot="'+eq.slot+'" data-eq-id="'+eq.id+'" tabindex="0" aria-label="'+esc(eq.name)+'，滑鼠移上或聚焦看比較與操作"><div class="eq-slim">'+
+  var src=source||"bag";
+  EQ_REGISTRY[src+":"+eq.id]={eq:eq,actionsHtml:actionsHtml||"",source:src};
+  var worn=state&&state.player?state.player.equipment[eq.slot]:null;
+  var isWorn=worn&&worn.id===eq.id;
+  var diff=Math.round(equipScore(eq)-(worn?equipScore(worn):0));
+  var diffHtml=isWorn?'<span class="eq-mini-diff">穿戴中</span>':
+    '<span class="eq-mini-diff '+(diff>0?"compare-up":diff<0?"compare-down":"compare-same")+'">與穿戴 '+(diff>0?"▲ +":diff<0?"▼ ":"— ")+diff+'</span>';
+  var mini='<div class="eq-mini" aria-hidden="true"><b class="eq-name">'+esc(eq.name)+(eq.enhance?' +'+eq.enhance:"")+'</b>'+
+    '<div class="muted">'+esc(eq.sub||SLOT_LABELS[eq.slot])+'・'+QUALITY[eq.quality-1].name+'・Lv'+equipLevel(eq)+'・威力 '+Math.round(equipScore(eq))+'</div>'+
+    '<div>'+diffHtml+'<span class="muted">・點擊看詳細比較與操作</span></div></div>';
+  var sel=uiState.eqSel&&uiState.eqSel.id===eq.id&&uiState.eqSel.source===src;
+  return '<div class="equip-card q'+eq.quality+(sel?" eq-selected":"")+'" data-action="eqSelect" data-eq-source="'+src+'" data-slot="'+eq.slot+'" data-eq-id="'+eq.id+'" data-id="'+eq.id+'" data-source="'+src+'" tabindex="0" role="button" aria-label="'+esc(eq.name)+'，點擊看詳細比較與操作"><div class="eq-slim">'+
     '<span class="eq-name">'+esc(eq.name)+(eq.enhance?' +'+eq.enhance:"")+(eq._stackCount>1?' <span class="stack-count">×'+eq._stackCount+'</span>':"")+'</span>'+
     '<span class="eq-meta">'+esc(eq.sub||SLOT_LABELS[eq.slot])+'・'+QUALITY[eq.quality-1].name+'・Lv'+equipLevel(eq)+'・'+eq.quality+'階</span>'+
-    (eq.locked?'<span class="tag">🔒</span>':"")+'</div>'+(extraHtml||"")+equipCompareTipHtml(eq,actionsHtml)+'</div>';
+    (eq.locked?'<span class="tag">🔒</span>':"")+'</div>'+(extraHtml||"")+mini+'</div>';
+}
+function eqDetailHtml(){
+  if(!uiState.eqSel||uiState.gemUseOpen) return "";
+  var reg=EQ_REGISTRY[uiState.eqSel.source+":"+uiState.eqSel.id];
+  if(!reg){ uiState.eqSel=null; return ""; }
+  var self=reg.source==="worn";
+  return '<div class="eq-panel '+(self?"worn":"bag")+'" role="dialog" aria-label="裝備詳細">'+
+    '<div class="eq-panel-head"><b>裝備詳細'+(self?"（身上）":"")+'</b>'+
+    '<button data-action="eqClose" type="button" aria-label="關閉裝備詳細">✕ 關閉</button></div>'+
+    equipCompareTipHtml(reg.eq,reg.actionsHtml,{self:self})+
+    '<p class="muted">點另一件直接切換・Esc 或點空白處關閉・滑過其他裝備不會切換。</p></div>';
 }
 function stackEquipment(list){
   var groups={}, order=[];
@@ -6297,7 +6357,7 @@ function enhanceV3(){
       clearTimeout(inp._v3t); inp._v3t=setTimeout(render,350);
     };
   });
-  document.querySelectorAll(".worn-grid .equip-card[data-slot]").forEach(function(card){
+  document.querySelectorAll(".worn-grid .equip-card.empty[data-slot]").forEach(function(card){
     card.onclick=function(ev){
       if(ev.target.closest&&ev.target.closest("button")) return;
       var sl=card.getAttribute("data-slot");
@@ -6309,6 +6369,7 @@ function enhanceV3(){
   if(sortSel) sortSel.onchange=function(){uiState.equipSort=sortSel.value;render();};
 }
 function renderGame(app){
+  EQ_REGISTRY={};
   if(uiState.page==="equip"||uiState.page==="story") uiState.page=uiState.page==="equip"?"char":"action";
   var p=state.player, st=playerStats(state);
   var hpPct=clamp(p.hp/st.maxHp*100,0,100), expPct=clamp(p.exp/expNeed(p.level)*100,0,100);
@@ -6582,7 +6643,7 @@ var skillTree=ensureSkillTree(state);
       if(uiState.equipSort==="floor") return (b.floor||1)-(a.floor||1)||equipScore(b)-equipScore(a);
       return equipScore(b)-equipScore(a);});
     var whStacked=stackEquipment(whFiltered); var whItems=whStacked.map(function(eq){
-      return equipCardHtml(eq,eq.slot,'<button data-action="withdrawItem" data-id="'+eq.id+'" type="button"'+(p.inventory.length>=bagCapacity(state)?' disabled data-reason="背包已滿，先清出空間再取出。"':"")+'>取出</button>');
+      return equipCardHtml(eq,eq.slot,'<button data-action="withdrawItem" data-id="'+eq.id+'" type="button"'+(p.inventory.length>=bagCapacity(state)?' disabled data-reason="背包已滿，先清出空間再取出。"':"")+'>取出</button>',"","warehouse");
     }).join("")||'<p class="muted">'+(queryOf("warehouse")?"找不到符合搜尋的倉庫裝備。":"倉庫目前沒有裝備；可從背包存入裝備保管。")+'</p>';
     var whMats=Object.keys(MATERIAL_NAMES).filter(function(k){return wh.materials[k]>0;})
       .map(function(k){return materialName(state,k)+" x"+wh.materials[k];}).join("、")||"無";
@@ -6884,7 +6945,7 @@ var skillTree=ensureSkillTree(state);
     '<div class="col" id="colLeft">'+leftHtml+'</div>'+
     '<div class="col" id="colCenter">'+centerHtml+'</div>'+
     '<div class="col" id="colRight">'+rightHtml+'</div>'+
-    '</main>'+storyModalHtml();
+    '</main>'+eqDetailHtml()+storyModalHtml();
   var al2=document.getElementById("arenaLog"); if(al2) al2.scrollTop=al2.scrollHeight;
   var chatList=document.getElementById("chatList"); if(chatList) chatList.scrollTop=chatList.scrollHeight;
   var feedEl=document.querySelector(".right-log .feed"); if(feedEl) feedEl.scrollTop=0;
@@ -7167,8 +7228,30 @@ document.addEventListener("contextmenu",function(ev){
   var ur=unlearnSkill(state,btn.getAttribute("data-id")); if(ur&&!ur.ok) pushLog(state,ur.msg);
   save(); render();
 });
+document.addEventListener("keydown",function(ev){
+  if(ev.key==="Escape"&&uiState.eqSel){ uiState.eqSel=null; render(); return; }
+  if((ev.key==="Enter"||ev.key===" ")&&ev.target&&ev.target.closest){
+    var card=ev.target.closest('.equip-card[data-action="eqSelect"]');
+    if(card&&ev.target===card){ ev.preventDefault();
+      uiState.eqSel={id:card.getAttribute("data-id"),source:card.getAttribute("data-source")}; render(); }
+  }
+});
+var _eqScrollTimer=null;
+document.addEventListener("scroll",function(){
+  document.documentElement.classList.add("eq-scrolling");
+  clearTimeout(_eqScrollTimer);
+  _eqScrollTimer=setTimeout(function(){document.documentElement.classList.remove("eq-scrolling");},250);
+},true);
 document.addEventListener("click",function(ev){
-  var btn=ev.target.closest("[data-action]"); if(!btn) return;
+  var btn=ev.target.closest("[data-action]");
+  if(!btn){
+    if(uiState.eqSel&&!(ev.target.closest&&ev.target.closest(".eq-panel"))){ uiState.eqSel=null; render(); }
+    return;
+  }
+  if(btn.getAttribute("data-action")==="eqSelect"){
+    uiState.eqSel={id:btn.getAttribute("data-id"),source:btn.getAttribute("data-source")}; render(); return;
+  }
+  if(btn.getAttribute("data-action")==="eqClose"){ uiState.eqSel=null; render(); return; }
   var action=btn.getAttribute("data-action");
   if(action==="theme"){
     var cur=document.documentElement.getAttribute("data-theme");
