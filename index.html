@@ -1070,11 +1070,23 @@ details.stat-detail summary{cursor:pointer;font-size:12.5px;color:var(--accent2)
 .monster{height:96px;min-height:96px;max-height:96px;overflow:visible;padding:6px 8px;box-sizing:border-box}
 .monster .mname,.monster .mhp,.monster .mhit,.monster .muted{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:17px;max-height:none}
 @media(max-width:900px){.monsters{grid-template-rows:repeat(2,96px);height:198px}.monsters.rows-3{grid-template-rows:repeat(3,96px);height:300px}.monsters.rows-4{grid-template-rows:repeat(4,96px);height:402px}}
+
+/* v5.0 首殺完整／鐵鋪標價／市集雙欄／待處理獨立亮橘；主架構不變 */
+.char-stats .stat-row{white-space:normal}
+.char-stats .stat-row span,.char-stats .stat-row b{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;word-break:break-word}
+.char-stats .stat-row b{text-align:right}
+.top-nav .nav-groups .pending-btn.active{background:#f59e0b!important;color:#141414!important;border-color:#f59e0b!important;font-weight:900}
+.pending-panel{margin:0}
+.market-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-items:start}
+.market-wants{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-items:start}
+.market-cards .eq-meta,.market-cards .eq-name{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.market-wants .kv{grid-template-columns:minmax(0,1fr);gap:4px}
+@media(max-width:900px){.market-cards,.market-wants{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
 <header>
-  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v4.9（1–100F）</span></div>
+  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v5.0（1–100F）</span></div>
   <div id="topStatus" class="top-status" aria-live="polite"></div>
   <div class="row">
     <span id="clock" class="tag"></span>
@@ -2527,6 +2539,8 @@ function unequipTeammate(state,npcId,slot){
   pushLog(state,"卸下隊友 "+n.name+" 的「"+eq.name+"」，放回背包。");
   return {ok:true,msg:"已卸下"};
 }
+function styleWeapons(style){var st=STYLES[style];return st?(st.weapons||[st.weapon]):[];}
+function weaponFitsStyle(eq,style){return !eq||eq.slot!=="weapon"||styleWeapons(style).indexOf(eq.sub)>=0;}
 function autoEquipParty(state){
   var p=state.player; if(!p||!state.party.length) return 0;
   var changed=0,guard=0;
@@ -2534,6 +2548,7 @@ function autoEquipParty(state){
     var best=null;
     state.party.forEach(function(id){ var n=npcById(state,id); if(!n||!n.alive) return; ensureNpcEquipment(state,n);
       p.inventory.forEach(function(eq){ if(eq.locked) return;
+        if(!weaponFitsStyle(eq,n.style)) return;
         if(eq.slot==="shield"&&isTwoHanded(n.equipment.weapon)) return;
         var gain=equipScore(eq)-equipScore(n.equipment[eq.slot]);
         if(gain>0&&(!best||gain>best.gain)) best={gain:gain,npcId:id,itemId:eq.id,name:n.name,eqName:eq.name};
@@ -3752,19 +3767,23 @@ function buyPotions(state,count){
   pushLog(state,"買入"+townGrade(state)+"階回復藥水 x"+count+"，花費 "+cost+" 魂米（市場浮動價 "+potionPrice(state)+"／瓶，回復 "+Math.round(potionHealPct(state)*100)+"%）。");
   return {ok:true,msg:"已買入"};
 }
-function enhanceEquipment(state,eq,ownerName){
-  var p=state.player; if(!p||!eq) return {ok:false,msg:"該部位沒有裝備。"};
-  if(eq.enhance>=CONFIG.enhanceMax) return {ok:false,msg:"已達強化上限 +"+CONFIG.enhanceMax+"。"};
+function enhanceQuote(state,eq){
+  var p=state.player; if(!p||!eq) return {cost:0,useStone:false,rate:0,maxed:false};
   var eqGrade=gradeForFloor(eq.floor||p.floor||1);
-  /* 強化費用依裝備階級與品質成長；石頭購買有等級門檻 */
   var useStone=(p.enhanceStones||0)>0;
   var gradeMult=gradePriceMult(eqGrade)*(1+((eq.quality||1)-1)*0.25);
   var cost=useStone?Math.round((60+eq.enhance*70)*gradeMult*state.market.factor)
                    :Math.round((150+eq.enhance*180)*gradeMult*state.market.factor);
+  return {cost:cost,useStone:useStone,maxed:eq.enhance>=CONFIG.enhanceMax,
+    rate:eq.enhance<5?1:clamp(0.85-(eq.enhance-4)*0.12,0.25,0.85)};
+}
+function enhanceEquipment(state,eq,ownerName){
+  var p=state.player; if(!p||!eq) return {ok:false,msg:"該部位沒有裝備。"};
+  if(eq.enhance>=CONFIG.enhanceMax) return {ok:false,msg:"已達強化上限 +"+CONFIG.enhanceMax+"。"};
+  var q=enhanceQuote(state,eq), useStone=q.useStone, cost=q.cost;
   if(p.gold<cost) return {ok:false,msg:"魂米不足，強化需要 "+cost+" 魂米"+(useStone?"＋強化石 1 顆":"（無強化石，鐵匠鋪代購價）")+"。"};
   addGold(state,-cost,"強化"); if(useStone) p.enhanceStones--;
-  var rate=eq.enhance<5?1:clamp(0.85-(eq.enhance-4)*0.12,0.25,0.85);
-  if(rand(state)<rate){
+  if(rand(state)<q.rate){
     eq.enhance++;
     pushLog(state,"鐵匠鋪強化成功："+(ownerName?ownerName+" 的":"")+eq.name+" → +"+eq.enhance+(useStone?"（消耗強化石 1 顆）":""));
     return {ok:true,msg:"強化成功 +"+eq.enhance};
@@ -3899,7 +3918,21 @@ function buyWarehouseExpansion(state){
 }
 function recordMissedLoot(state,eq,reason,guaranteed){
   state.missedLoot=[];
-  if(eq) pushLog(state,"背包已滿，掉落消失：「"+eq.name+"」（"+QUALITY[(eq.quality||1)-1].name+"）。");
+  if(!eq) return null;
+  var p=state.player;
+  /* 背包滿：高品質（Q5+）不直接消失，換出背包最弱未鎖定裝備轉魂米；一般掉落維持當下沒有就沒有 */
+  if(p&&p.inventory.length>=bagCapacity(state)&&(eq.quality||1)>=5){
+    var worst=null,worstIdx=-1;
+    p.inventory.forEach(function(x,i){if(!x.locked&&(!worst||equipScore(x)<equipScore(worst))){worst=x;worstIdx=i;}});
+    if(worst&&equipScore(eq)>equipScore(worst)){
+      var conv=Math.max(3,Math.round(equipScore(worst)*3));
+      p.inventory.splice(worstIdx,1); p.inventory.push(eq); recordCodexEquip(state,eq);
+      addGold(state,conv,"掉落轉換");
+      pushLog(state,"背包已滿，高品質掉落「"+eq.name+"」（"+QUALITY[(eq.quality||1)-1].name+"）已入包；換出最弱裝備「"+worst.name+"」轉魂米 +"+conv+"。");
+      return eq;
+    }
+  }
+  pushLog(state,"背包已滿，掉落消失：「"+eq.name+"」（"+QUALITY[(eq.quality||1)-1].name+"）。");
   return null;
 }
 function claimMissedLoot(state,id){ state.missedLoot=[]; return {ok:false,msg:"掉落當下未入包即消失。"}; }
@@ -4775,7 +4808,7 @@ if(typeof module!=="undefined"&&module.exports){
     tick:tick,recruit:recruit,buyPotions:buyPotions,enhance:enhance,challengeBoss:challengeBoss,
     killPlayer:killPlayer,offlineSeconds:offlineSeconds,settleOffline:settleOffline,
     playerStats:playerStats,expNeed:expNeed,npcById:npcById,refreshCandidates:refreshCandidates,
-    partyCapFor:partyCapFor,npcStats:npcStats,npcQualityOf:npcQualityOf,ensureNpcEquipment:ensureNpcEquipment,recruitCost:recruitCost,equipTeammate:equipTeammate,unequipTeammate:unequipTeammate,enhanceTeammate:enhanceTeammate,autoEquipParty:autoEquipParty,ensureShopStock:ensureShopStock,refillPartyPotions:refillPartyPotions,encounterCapFor:encounterCapFor,spawnEncounter:spawnEncounter,combatRound:combatRound,
+    partyCapFor:partyCapFor,npcStats:npcStats,npcQualityOf:npcQualityOf,ensureNpcEquipment:ensureNpcEquipment,recruitCost:recruitCost,equipTeammate:equipTeammate,unequipTeammate:unequipTeammate,enhanceTeammate:enhanceTeammate,enhanceQuote:enhanceQuote,recordMissedLoot:recordMissedLoot,bagCapacity:bagCapacity,styleWeapons:styleWeapons,weaponFitsStyle:weaponFitsStyle,autoEquipParty:autoEquipParty,ensureShopStock:ensureShopStock,refillPartyPotions:refillPartyPotions,encounterCapFor:encounterCapFor,spawnEncounter:spawnEncounter,combatRound:combatRound,
     checkPartyCap:checkPartyCap,migrateSave:migrateSave,bossName:bossName,floorTheme:floorTheme,
     monsterName:monsterName,bossLevel:bossLevel,monsterLevel:monsterLevel,raidNeeded:raidNeeded,
     LIFE_SKILLS:LIFE_SKILLS,startLife:startLife,stopLife:stopLife,sellMaterials:sellMaterials,
@@ -5354,7 +5387,7 @@ function marketHtml(){
     return equipCardHtml(eq,eq.slot,'<button data-action="sellItem" data-id="'+eq.id+'" type="button">賣出 '+fmtNum(price)+' 魂米</button>');
   }).join("")||'<p class="muted">背包目前沒有可出售裝備；狩獵取得後會列在這裡。</p>';
   return ''+
-    '<div class="market-grid"><div><h3>上架裝備</h3>'+listings+moreBtnHtml("market",listingsAll.length)+'</div><div><h3>求購素材</h3>'+wants+'<h3>出售背包裝備</h3>'+sellable+moreBtnHtml("marketSell",p.inventory.length)+'</div></div>';
+    '<div class="market-grid"><div><h3>上架裝備</h3><div class="market-cards">'+listings+'</div>'+moreBtnHtml("market",listingsAll.length)+'</div><div><h3>求購素材</h3><div class="market-wants">'+wants+'</div><h3>出售背包裝備</h3><div class="market-cards">'+sellable+'</div>'+moreBtnHtml("marketSell",p.inventory.length)+'</div></div>';
 }
 function storyHtml(){
   var flat=storyFlat(), cur=state.story?state.story.idx:0;
@@ -5842,7 +5875,8 @@ function pendingItems(){
   var p=state.player; if(!p) return items;
   if(p.zone!=="town"&&p.potions===0) add("potion",1,"回復藥水用完了","回城補給，或用逃生卷軸撤退，避免真死。","action");
   else if(p.potions<=2) add("potion-low",1,"回復藥水偏低（剩 "+p.potions+" 瓶）","建議回城補滿再深入。","action");
-  if(p.inventory.length>=bagCapacity(state)) add("bag-full",1,"背包已滿（"+p.inventory.length+"／"+bagCapacity(state)+"）","整理、存倉庫或擴充背包；新掉落會直接消失。","char");
+  if(p.inventory.length>=bagCapacity(state)) add("bag-full",1,"背包已滿（"+p.inventory.length+"／"+bagCapacity(state)+"）","整理、存倉庫或擴充背包；一般掉落會消失，高品質會換出最弱裝備入包。","char");
+  else if(p.inventory.length>=Math.ceil(bagCapacity(state)*0.9)) add("bag-near",1,"背包接近滿（"+p.inventory.length+"／"+bagCapacity(state)+"）","先整理、存倉庫或擴充，避免掉落消失。","char");
   var wh=ensureWarehouse(state);
   if(wh.items.length>=wh.capacity) add("wh-full",1,"倉庫已滿（"+wh.items.length+"／"+wh.capacity+"）","取出、出售或擴充倉庫。","char");
   var mail=(state.mailbox||[]).filter(function(m){return !m.claimed;}).length;
@@ -5882,17 +5916,17 @@ function navHtml(part){
   var groups=NAV_GROUPS.map(function(g){
     var n=items.filter(function(it){return groupOfPage(it.page)===g.key;}).length;
     return '<button data-action="group" data-group="'+g.key+'" type="button"'+
-      (curGroup===g.key?' class="active" aria-current="page"':"")+'>'+g.label+badgeHtml(n)+'</button>';
+      (!uiState.pendingOpen&&curGroup===g.key?' class="active" aria-current="page"':"")+'>'+g.label+badgeHtml(n)+'</button>';
   }).join("");
   var cur=NAV_GROUPS.filter(function(g){return g.key===curGroup;})[0];
-  var subs=cur.pages.map(function(pg){
+  var subs=uiState.pendingOpen?"":cur.pages.map(function(pg){
     var m=items.filter(function(it){return it.page===pg[0];}).length;
     return '<button class="sub-btn'+(uiState.page===pg[0]?" active":"")+'" data-action="page" data-page="'+pg[0]+'" type="button"'+
       (uiState.page===pg[0]?' aria-current="page"':"")+'>'+pg[1]+badgeHtml(m)+'</button>';
   }).join("");
   return '<nav class="top-nav" aria-label="主要導航"><div class="nav-groups">'+groups+
-    '<button class="pending-btn" data-action="pendingToggle" type="button">待處理'+badgeHtml(items.length)+'</button></div>'+
-    (cur.pages.length>1?'<div class="nav-subs" aria-label="子導航">'+subs+'</div>':"")+'</nav>';
+    '<button class="pending-btn'+(uiState.pendingOpen?" active":"")+'" data-action="pendingToggle" type="button"'+(uiState.pendingOpen?' aria-current="page"':"")+'>待處理'+badgeHtml(items.length)+'</button></div>'+
+    (!uiState.pendingOpen&&cur.pages.length>1?'<div class="nav-subs" aria-label="子導航">'+subs+'</div>':"")+'</nav>';
 }
 function pendingHtml(){
   if(!uiState.pendingOpen) return "";
@@ -6043,15 +6077,15 @@ function renderGame(app){
         return '<div><span>'+r[0]+'</span><b>'+esc(String(r[1]))+'</b></div>';}).join("")+'</div>'+
       '<div class="muted">詞綴合計：'+esc(affixText)+'</div>';
     var mateGear=SLOTS.map(function(slot){ var eq=n.equipment[slot];
-      var cands=p.inventory.filter(function(x){return x.slot===slot;}).sort(function(a,b){return equipScore(b)-equipScore(a);});
+      var cands=p.inventory.filter(function(x){return x.slot===slot&&weaponFitsStyle(x,n.style);}).sort(function(a,b){return equipScore(b)-equipScore(a);});
       var opts=cands.map(function(x){ var d=Math.round(equipScore(x)-equipScore(eq));
         return '<option value="'+x.id+'">'+esc(x.name)+(x.enhance?" +"+x.enhance:"")+"・"+QUALITY[x.quality-1].name+"・分 "+Math.round(equipScore(x))+"（"+(d>=0?"+":"")+d+"）</option>";}).join("");
       var aff=eq&&(eq.affixes||[]).length?eq.affixes.map(function(a){return a.name+" +"+pct(a.val);}).join("、"):"無詞綴";
       return '<div class="mate-gear"><b>'+SLOT_LABELS[slot]+'</b> '+(eq?esc(eq.name)+(eq.enhance?' +'+eq.enhance:"")+
         ' <span class="muted">'+esc(eq.sub||SLOT_LABELS[slot])+'・'+QUALITY[eq.quality-1].name+'・Lv'+equipLevel(eq)+'・'+eq.quality+'階・威力 '+eq.power+'・分 '+Math.round(equipScore(eq))+'<br>詞綴：'+esc(aff)+'</span>':'<span class="muted">未穿戴</span>')+
-        '<div class="row"><select id="mateEquip-'+n.id+'-'+slot+'" aria-label="'+esc(n.name)+SLOT_LABELS[slot]+'候選裝備">'+(opts||'<option value="">背包無同部位裝備</option>')+'</select>'+
+        '<div class="row"><select id="mateEquip-'+n.id+'-'+slot+'" aria-label="'+esc(n.name)+SLOT_LABELS[slot]+'候選裝備">'+(opts||'<option value="">背包無同部位'+(slot==="weapon"?"（限"+styleWeapons(n.style).join("／")+"）":"")+'裝備</option>')+'</select>'+
         '<button data-action="equipMate" data-id="'+n.id+'" data-slot="'+slot+'" type="button"'+(cands.length?"":" disabled")+'>手動換上</button>'+
-        (eq?'<button data-action="enhanceMate" data-id="'+n.id+'" data-slot="'+slot+'" type="button"'+(p.zone==="town"?"":" disabled")+'>強化 +'+eq.enhance+'</button>'+
+        (eq?'<button data-action="enhanceMate" data-id="'+n.id+'" data-slot="'+slot+'" type="button"'+(p.zone==="town"&&!enhanceQuote(state,eq).maxed?"":" disabled")+'>'+(enhanceQuote(state,eq).maxed?"強化已滿 +"+eq.enhance:"強化 +"+eq.enhance+"（"+fmtNum(enhanceQuote(state,eq).cost)+" 魂米"+(enhanceQuote(state,eq).useStone?"＋強化石1":"・代購")+"・成功 "+Math.round(enhanceQuote(state,eq).rate*100)+"%）")+'</button>'+
         '<button data-action="unequipMate" data-id="'+n.id+'" data-slot="'+slot+'" type="button">卸下</button>':"")+'</div></div>';
     }).join("");
     return '<div class="party-member"><b class="q'+npcQualityOf(n)+'">'+esc(n.name)+'・'+ns.quality.name+'</b> Lv'+n.level+' '+STYLES[n.style].name+
@@ -6455,8 +6489,9 @@ var skillTree=ensureSkillTree(state);
       '<button data-action="buyReturn" data-count="1" type="button">回城卷軸（'+fmtNum(scrollPrice(state,"return"))+' 魂米）</button>'+
       '<button data-action="buyEscape" data-count="1" type="button">逃生卷軸（'+fmtNum(scrollPrice(state,"escape"))+' 魂米）</button>'+
       '<span class="muted">回城卷軸便宜、一般場域用；逃生卷軸貴、秘境／禁域可用並清異常；首領房兩者皆不可。</span>'],
-    ["鐵匠鋪","強化・洗鍊・鑲嵌在裝備分頁",SLOTS.filter(function(slot){return p.equipment[slot];}).map(function(slot){
-      return '<button data-action="enhance" data-slot="'+slot+'" type="button">強化'+SLOT_LABELS[slot]+' +'+p.equipment[slot].enhance+'</button>';}).join("")],
+    ["鐵匠鋪","強化標價（洗鍊・鑲嵌在裝備分頁）",SLOTS.filter(function(slot){return p.equipment[slot];}).map(function(slot){
+      var eq=p.equipment[slot],q=enhanceQuote(state,eq);
+      return '<button data-action="enhance" data-slot="'+slot+'" type="button"'+(q.maxed?" disabled":"")+'>'+(q.maxed?"強化"+SLOT_LABELS[slot]+"已滿 +"+eq.enhance:"強化"+SLOT_LABELS[slot]+" +"+eq.enhance+"（"+fmtNum(q.cost)+" 魂米"+(q.useStone?"＋強化石1":"・代購")+"・成功 "+Math.round(q.rate*100)+"%）")+'</button>';}).join("")],
     ["旅店","立即休整回滿全隊",'<button class="primary" data-action="rest" type="button">立即休整（'+restCost(state)+' 魂米）</button>'],
     ["冒險者公會","任務與招募",'<button data-action="page" data-page="action" type="button">左欄任務追蹤</button><button data-action="centerTab" data-tab="recruit" type="button">招募登塔者</button>'],
     ["拍賣場","NPC 上架裝備競價",'<button data-action="centerTab" data-tab="market" type="button">前往拍賣場</button>'],
@@ -6519,7 +6554,8 @@ var skillTree=ensureSkillTree(state);
     ledger:"角色・帳本",server:"系統・私服帳號",data:"系統・資料存檔",
     settings:"系統・偏好自動化"}[uiState.page]||"冒險・戰鬥";
   var pageBody="";
-  if(uiState.page==="action") pageBody=battleHtml;
+  if(uiState.pendingOpen){pageTitle="待處理中心";pageBody=pendingHtml();}
+  else if(uiState.page==="action") pageBody=battleHtml;
   else if(uiState.page==="char") pageBody=leftTabBody;
   else if(uiState.page==="ledger") pageBody=ledgerHtml();
   else if(uiState.page==="data") pageBody=dataHtml();
@@ -6537,7 +6573,7 @@ var skillTree=ensureSkillTree(state);
   else pageBody=centerTabBody;
   var centerHtml='<section class="panel" id="secBattle" data-page="'+uiState.page+'">'+summaryHtml+
     (state.storyToast?'<div class="story-toast">'+esc(state.storyToast)+' <button data-action="storyToastGo" type="button">開啟劇情視窗</button> <button data-action="storyToastClose" type="button">知道了</button></div>':"")+
-    pendingHtml()+'<div class="page-title">'+pageTitle+'</div>'+pageBody+'</section>';
+    '<div class="page-title">'+pageTitle+'</div>'+pageBody+'</section>';
   var topFill=state.npcs.filter(function(n){return n.alive;}).sort(function(a,b){return b.level-a.level;}).slice(0,5)
     .map(function(n){return '<div class="kv"><span>'+esc(n.name)+' <span class="tag">'+n.role+'</span></span><b>Lv'+n.level+'・'+n.floor+'F</b></div>';}).join("");
   var infoFill='<div class="info-fill"><h3>世界狀態</h3>'+
@@ -6917,6 +6953,7 @@ document.addEventListener("click",function(ev){
     if(uiState.page==="equip") uiState.page="char"; if(uiState.page==="story"){uiState.page="action";uiState.storyModalOpen=true;uiState.storyModalClosedIdx=-1;}
     if(!uiState.groupPage) uiState.groupPage={};
     uiState.groupPage[groupOfPage(uiState.page)]=uiState.page;
+    uiState.pendingOpen=false;
     uiState.deleteArmed=false; render();
     var cc=document.getElementById("colCenter"); if(cc) cc.scrollTop=0;
     return;
