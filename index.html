@@ -67,7 +67,7 @@ a{color:var(--accent2)}
 </head>
 <body>
 <header>
-  <div><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界（v0.2，開放 1–30F）</span></div>
+  <div><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界（v0.3，開放完整 1–100F）</span></div>
   <div class="row">
     <span id="clock" class="muted"></span>
     <button data-action="theme" type="button">切換黑白／彩色</button>
@@ -89,8 +89,9 @@ a{color:var(--accent2)}
 
 /* ---------- 資料表（欄位結構對齊星環資料庫，首版抽 1–10F 子集） ---------- */
 var CONFIG = {
-  schemaVersion: 2,
-  maxFloorPrototype: 30,        // v0.2 開放 1–30F；公式預留到 100F
+  schemaVersion: 3,
+  maxFloorPrototype: 100,       // v0.3 開放完整 1–100F
+  customNpcCost: 30000,         // 自訂 NPC 隊友登錄費（我方補入設定）
   maxFloorDesign: 100,
   npcTotal: 140,
   raidSize: 24,                 // 攻略組人數
@@ -110,9 +111,9 @@ var STYLES = {
   staff:  {name:"環杖流", desc:"法術爆發", hp:430, atk:64, def:10},
   fist:   {name:"拳甲流", desc:"攻守兼備", hp:560, atk:50, def:17}
 };
-var FLOOR_THEMES = ["初環草原","霧燈街區","沉鐘礦坑","鹽風海岸","鏡湖濕地","燼火工坊","懸空花園","黑曜峽谷","星塵圖書館","環心前哨"];
-var MONSTERS = ["環尾鼠","燈籠蛾","石殼蟹","霧行者","鹽晶獸","燼犬","鏡面蛛","峽谷蝠","書頁妖","前哨傀儡"];
-var BOSS_NAMES = ["草原守門者・阿環","霧燈之主","沉鐘巨像","鹽風海巫","鏡湖女王","燼火工頭","花園看守人","黑曜龍裔","禁書管理員","環心哨兵長"];
+var FLOOR_THEMES = ["初環草原","霧燈街區","沉鐘礦坑","鹽風海岸","鏡湖濕地","燼火工坊","懸空花園","黑曜峽谷","星塵圖書館","環心前哨","霜紋雪原","雷鳴天橋","幽光洞窟","赤砂競技場","潮汐神殿","機械迴廊","夢境苗圃","虛空棧道","星核熔爐","終環門前"];
+var MONSTERS = ["環尾鼠","燈籠蛾","石殼蟹","霧行者","鹽晶獸","燼犬","鏡面蛛","峽谷蝠","書頁妖","前哨傀儡","霜角鹿","雷羽鷹","幽光菇","赤砂蠍","潮汐蛇","齒輪兵","夢魘苗","虛空鰻","星核蟲","終環衛兵"];
+var BOSS_NAMES = ["草原守門者・阿環","霧燈之主","沉鐘巨像","鹽風海巫","鏡湖女王","燼火工頭","花園看守人","黑曜龍裔","禁書管理員","環心哨兵長","霜原狼王","雷橋守望者","幽光母巢","赤砂冠軍","潮汐祭司","迴廊總工程師","夢境園丁","虛空擺渡人","星核鍛造者","終環門衛長"];
 var EQUIP_NAMES = {
   weapon:["諧音劍・劍來","星環菜刀","一刀兩斷續集","槍槍入魂","弓長弓長","杖著不走","拳拳到肉包","斧斧生威","錘錘樂","刃刃有餘"],
   armor:["環保外套","甲甲如也","盾盾相連","衣衣不捨","鎧鎧而談","袍袍相惜","背心背心","斗篷斗篷"],
@@ -126,6 +127,19 @@ var TREATS = [
   {name:"家常好菜", costPerLevel:500, rate:0.60},
   {name:"星環大餐", costPerLevel:1100, rate:0.90}
 ];
+
+var LIFE_SKILLS = {
+  gather:{name:"採集", cycleSec:60, desc:"採藥草與木材"},
+  fish:{name:"釣魚", cycleSec:75, desc:"釣魚獲"},
+  cook:{name:"烹飪", cycleSec:90, desc:"藥草+魚獲 → 星環便當（攻擊/經驗 +10%，30 分鐘）"}
+};
+var MATERIAL_PRICES = {herb:15, wood:12, fish:25};
+var MATERIAL_NAMES = {herb:"藥草", wood:"木材", fish:"魚獲"};
+function defaultLife(){
+  return {gather:{level:1,exp:0}, fish:{level:1,exp:0}, cook:{level:1,exp:0},
+    materials:{herb:0,wood:0,fish:0}, foods:0, active:null,
+    buff:{atkPct:0,expPct:0,untilSec:0}};
+}
 
 /* ---------- 工具 ---------- */
 function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
@@ -143,9 +157,9 @@ function expNeed(level){return Math.round(400*Math.pow(level,1.55));} // Lv1→2
 function bossLevel(floor){return 5 + floor*3;}
 function dungeonKillsNeed(floor){return 40 + floor*5;}
 function monsterLevel(floor,zone){return Math.max(1, floor*2 + (zone==="secret"?6:0) + (zone==="dungeon"?2:0));}
-function floorTheme(f){return FLOOR_THEMES[(f-1)%FLOOR_THEMES.length]+(f>10?"・"+Math.ceil(f/10)+"環":"");}
-function monsterName(f){return MONSTERS[(f-1)%MONSTERS.length]+(f>10?"（"+Math.ceil(f/10)+"環）":"");}
-function bossName(f){return BOSS_NAMES[(f-1)%BOSS_NAMES.length]+(f>10?"・"+Math.ceil(f/10)+"環":"");}
+function floorTheme(f){if(f>=100)return "終環之巔";return FLOOR_THEMES[(f-1)%FLOOR_THEMES.length]+(f>20?"・"+Math.ceil(f/10)+"環":"");}
+function monsterName(f){if(f>=100)return "終環星獸";return MONSTERS[(f-1)%MONSTERS.length]+(f>20?"（"+Math.ceil(f/10)+"環）":"");}
+function bossName(f){if(f>=100)return "星環之塔主・終環守望者";return BOSS_NAMES[(f-1)%BOSS_NAMES.length]+(f>20?"・"+Math.ceil(f/10)+"環":"");}
 function partyCapFor(portalFloor){
   var cap=5;
   CONFIG.partyCapMilestones.forEach(function(m){ if(portalFloor>=m[0]) cap=m[1]; });
@@ -179,6 +193,7 @@ function newWorld(seed){
     market: {factor:1.0, lastUpdateSec:0},
     settings: {potionPct:60, retreatPct:25, autoEquip:true, autoReturn:true, paused:false},
     candidates: [], deadInfo: null, offlineSummary: null,
+    life: defaultLife(), battleReports: [],
     stats: {kills:0, deaths:0, firstKills:0}
   };
   for(var i=0;i<CONFIG.npcTotal;i++){ state.npcs.push(makeNpc(state, state.nextNpcId++)); }
@@ -197,6 +212,12 @@ function pushNews(state,msg){
 function pushLog(state,msg){
   state.log.unshift({t:state.worldTimeSec, msg:msg});
   if(state.log.length>200) state.log.length=200;
+}
+function pushBattleReport(state,rep){
+  if(!state.battleReports) state.battleReports=[];
+  state.battleReports.unshift({t:state.worldTimeSec,floor:rep.floor,boss:rep.boss,
+    result:rep.result,participants:rep.participants,reward:rep.reward||"—"});
+  if(state.battleReports.length>50) state.battleReports.length=50;
 }
 function refreshCandidates(state){
   var pool = state.npcs.filter(function(n){return n.alive && n.role!=="攻略組" && !n.party;});
@@ -246,6 +267,7 @@ function playerStats(state){
   var def = p.baseDef + lv*2.5 + equipScore(p.equipment.armor);
   var maxHp = p.baseHp + lv*55;
   atk *= (1+p.permBonus.atk); def *= (1+p.permBonus.def); maxHp *= (1+p.permBonus.hp);
+  if(state.life&&state.life.buff&&state.worldTimeSec<state.life.buff.untilSec) atk*=(1+state.life.buff.atkPct);
   var partyAtk = 0;
   state.party.forEach(function(id){
     var n = npcById(state,id);
@@ -260,6 +282,7 @@ function npcById(state,id){
 function gainExp(state,amount){
   var p=state.player; if(!p) return;
   var bonus = 1 + state.party.length*CONFIG.expPerTeammate;
+  if(state.life&&state.life.buff&&state.worldTimeSec<state.life.buff.untilSec) bonus+=state.life.buff.expPct;
   p.exp += Math.round(amount*bonus);
   while(p.exp >= expNeed(p.level)){
     p.exp -= expNeed(p.level); p.level++;
@@ -366,6 +389,7 @@ function challengeBoss(state){
   var floor=p.floor;
   if(!p.bossReady[floor]) return {ok:false,msg:"首領房尚未開啟（迷宮擊倒 "+(p.dungeonKills[floor]||0)+"／"+dungeonKillsNeed(floor)+"）。"};
   var st=playerStats(state), blv=bossLevel(floor);
+  var participants=[p.name].concat(state.party.map(function(id){var n=npcById(state,id);return n?n.name:"?";}));
   var guards=(state.partyCap||5)>=12?2:(state.partyCap||5)>=8?1:0;
   var guardHpEach=300+blv*80;
   var bossHp=900+blv*260+guards*guardHpEach, bossAtk=26+blv*5.5;
@@ -390,7 +414,17 @@ function challengeBoss(state){
         "在第 "+floor+" 層首領戰中戰死");
     }
   }
-  if(p.hp<=0){ killPlayer(state,"在第 "+floor+" 層首領戰中被「"+bossName(floor)+"」擊倒"); return {ok:true,msg:"戰死"}; }
+  if(p.hp<=0){
+    pushBattleReport(state,{floor:floor,boss:bossName(floor),result:"戰死",participants:participants.join("、"),reward:"無"});
+    killPlayer(state,"在第 "+floor+" 層首領戰中被「"+bossName(floor)+"」擊倒");
+    return {ok:true,msg:"戰死"};
+  }
+  if(bossHp>0){
+    pushBattleReport(state,{floor:floor,boss:bossName(floor),result:"撤退（久戰未下）",participants:participants.join("、"),reward:"無"});
+    pushLog(state,"與首領久戰未下，全隊被迫撤出首領房。");
+    p.zone="town"; p.encounter=null;
+    return {ok:true,msg:"撤退"};
+  }
   encMonsters.forEach(function(m){m.hp=0;m.alive=false;});
   p.bossReady[floor]=false; p.dungeonKills[floor]=0;
   var firstKill = floor>state.clearedFloor;
@@ -400,13 +434,16 @@ function challengeBoss(state){
   var drop=makeEquipment(state,pick(state,["weapon","armor","trinket"]),floor+1);
   p.inventory.push(drop);
   pushLog(state,"擊敗首領！賞金 "+bounty+" 金幣，掉落 "+drop.name+"。");
+  pushBattleReport(state,{floor:floor,boss:bossName(floor),result:firstKill?"勝利（首殺）":"勝利",
+    participants:participants.join("、"),reward:"賞金 "+bounty+" 金幣、"+drop.name});
   if(firstKill){
     state.clearedFloor=floor;
     state.portalFloor=Math.min(CONFIG.maxFloorPrototype,floor+1);
     state.stats.firstKills++;
     var kinds=["atk","hp","def"], kind=kinds[floor%3];
     p.permBonus[kind]+=0.005;
-    pushNews(state,"【首殺】"+p.name+" 親手擊敗第 "+floor+" 層首領「"+bossName(floor)+"」，傳送門開啟至第 "+state.portalFloor+" 層！永久加成 +0.5%。");
+    if(floor>=100) pushNews(state,"【世界公告】"+p.name+" 首通第 100 層，擊敗「"+bossName(100)+"」！星環之塔已被登頂，140 名登塔者共同見證。");
+    else pushNews(state,"【首殺】"+p.name+" 親手擊敗第 "+floor+" 層首領「"+bossName(floor)+"」，傳送門開啟至第 "+state.portalFloor+" 層！永久加成 +0.5%。");
     checkPartyCap(state);
     if(state.raid.targetFloor<=floor){ state.raid.targetFloor=floor+1; state.raid.progress=0; state.raid.needed=raidNeeded(floor+1); }
   }else{
@@ -414,7 +451,7 @@ function challengeBoss(state){
   }
   return {ok:true,msg:"勝利"};
 }
-function raidNeeded(floor){return 9000 + floor*4500;} // 攻略組推層逐層變慢，離線 1 天約推進數層、不推滿 30F
+function raidNeeded(floor){return 14400 + floor*1800;} // v0.3 校準：離線 1 天約推到 4F 上下；估計約 45 天推到 50F、約 170 天推到 100F（世界時間）
 
 /* ---------- 死亡與繼承 ---------- */
 function killNpc(state,n,cause){
@@ -424,11 +461,17 @@ function killNpc(state,n,cause){
   state.deathList.unshift({name:n.name,level:n.level,cause:cause,t:state.worldTimeSec});
   if(state.deathList.length>60) state.deathList.length=60;
   pushNews(state,"【訃聞】"+n.name+"（Lv"+n.level+"）"+cause+"。");
+  var wasRaid=n.role==="攻略組";
   // 補員維持 140 人社會
   var newcomer=makeNpc(state,state.nextNpcId++);
   newcomer.level=Math.max(1,(state.player?state.player.level:1)+randInt(state,-2,3));
   state.npcs.push(newcomer);
   pushNews(state,"新登塔者 "+newcomer.name+" 加入，登塔者維持 140 人。");
+  if(wasRaid){
+    var cand=state.npcs.filter(function(x){return x.alive&&x.role!=="攻略組"&&!x.party;})
+      .sort(function(a,b){return b.level-a.level;})[0];
+    if(cand){ cand.role="攻略組"; pushNews(state,cand.name+" 遞補加入攻略組。"); }
+  }
 }
 function killPlayer(state,cause){
   var p=state.player; if(!p) return;
@@ -447,6 +490,99 @@ function killPlayer(state,cause){
   state.party.forEach(function(id){ var n=npcById(state,id); if(n) n.party=false; });
   state.party=[];
   state.player=null;
+}
+
+/* ---------- 生活技能（城鎮，我方補入設定） ---------- */
+function lifeExpNeed(level){return 50*level;}
+function startLife(state,skill){
+  var p=state.player;
+  if(!p) return {ok:false,msg:"尚無角色"};
+  if(!LIFE_SKILLS[skill]) return {ok:false,msg:"未知技能"};
+  if(p.zone!=="town") return {ok:false,msg:"生活技能要在城鎮進行，先回城吧。"};
+  state.life.active={skill:skill,progressSec:0};
+  pushLog(state,"開始"+LIFE_SKILLS[skill].name+"（"+LIFE_SKILLS[skill].desc+"），在城鎮掛機產出。");
+  return {ok:true,msg:"開始"+LIFE_SKILLS[skill].name};
+}
+function stopLife(state){
+  if(state.life.active) pushLog(state,"停止"+LIFE_SKILLS[state.life.active.skill].name+"。");
+  state.life.active=null;
+  return {ok:true,msg:"已停止"};
+}
+function lifeTick(state,step){
+  var life=state.life, p=state.player;
+  if(!life||!life.active||!p||p.zone!=="town") return;
+  var skill=life.active.skill, def=LIFE_SKILLS[skill], sk=life[skill];
+  life.active.progressSec+=step;
+  while(life.active.progressSec>=def.cycleSec){
+    life.active.progressSec-=def.cycleSec;
+    var yieldN=1+Math.floor((sk.level-1)/3);
+    if(skill==="gather"){
+      var mat=rand(state)<0.6?"herb":"wood";
+      life.materials[mat]+=yieldN;
+      pushLog(state,"採集獲得 "+MATERIAL_NAMES[mat]+" x"+yieldN+"。");
+    }else if(skill==="fish"){
+      life.materials.fish+=yieldN;
+      pushLog(state,"釣魚獲得 魚獲 x"+yieldN+"。");
+    }else if(skill==="cook"){
+      if(life.materials.herb>=1&&life.materials.fish>=1){
+        life.materials.herb--; life.materials.fish--; life.foods++;
+        pushLog(state,"烹飪完成：星環便當 x1（目前 "+life.foods+" 份）。");
+      }else{
+        pushLog(state,"烹飪材料不足（需藥草+魚獲），先採集與釣魚吧。");
+        life.active=null; return;
+      }
+    }
+    sk.exp+=10;
+    while(sk.exp>=lifeExpNeed(sk.level)){
+      sk.exp-=lifeExpNeed(sk.level); sk.level++;
+      pushLog(state,def.name+"熟練度提升至 Lv"+sk.level+"！");
+    }
+  }
+}
+function sellMaterials(state){
+  var p=state.player; if(!p) return {ok:false,msg:"尚無角色"};
+  var total=0, sold=[];
+  Object.keys(MATERIAL_PRICES).forEach(function(k){
+    var n=state.life.materials[k]||0;
+    if(n>0){ total+=Math.round(n*MATERIAL_PRICES[k]*state.market.factor); sold.push(MATERIAL_NAMES[k]+" x"+n); state.life.materials[k]=0; }
+  });
+  if(!sold.length) return {ok:false,msg:"沒有素材可賣。"};
+  p.gold+=total;
+  pushLog(state,"出售素材（"+sold.join("、")+"），獲得 "+total+" 金幣。");
+  return {ok:true,msg:"獲得 "+total+" 金幣"};
+}
+function eatFood(state){
+  var p=state.player; if(!p) return {ok:false,msg:"尚無角色"};
+  if(state.life.foods<=0) return {ok:false,msg:"沒有星環便當，先烹飪吧。"};
+  state.life.foods--;
+  state.life.buff={atkPct:0.10,expPct:0.10,untilSec:state.worldTimeSec+1800};
+  pushLog(state,"吃下星環便當：攻擊與經驗 +10%，持續 30 分鐘（我方補入設定）。");
+  return {ok:true,msg:"增益生效"};
+}
+
+/* ---------- 自訂 NPC 隊友登錄（我方補入設定） ---------- */
+function registerCustomNpc(state,name,styleKey){
+  var p=state.player;
+  if(!p) return {ok:false,msg:"尚無角色"};
+  name=(name||"").trim();
+  if(!name) return {ok:false,msg:"請輸入自訂 NPC 名字。"};
+  if(!STYLES[styleKey]) return {ok:false,msg:"請選擇流派。"};
+  if(p.gold<CONFIG.customNpcCost) return {ok:false,msg:"金幣不足，登錄需要 "+CONFIG.customNpcCost+" 金幣。"};
+  var target=null;
+  for(var i=0;i<state.npcs.length;i++){
+    var n=state.npcs[i];
+    if(n.alive&&n.role==="生活"&&!n.party&&!n.custom){ target=n; break; }
+  }
+  if(!target) return {ok:false,msg:"目前沒有可取代的普通登塔者名額。"};
+  p.gold-=CONFIG.customNpcCost;
+  target.name=name.slice(0,12);
+  target.style=styleKey; target.custom=true;
+  target.level=Math.max(1,p.level-2);
+  target.floor=p.floor; target.affection=50; target.role="生活";
+  state.candidates=[target.id].concat(state.candidates.filter(function(id){return id!==target.id;})).slice(0,10);
+  pushNews(state,"登塔者「"+target.name+"」（"+STYLES[styleKey].name+"，Lv"+target.level+"）完成登錄，加入星環之塔。");
+  pushLog(state,"自訂 NPC 登錄成功："+target.name+" 已出現在招募名單（總人數維持 140）。");
+  return {ok:true,msg:"登錄成功",npcId:target.id};
 }
 
 /* ---------- 招募 / 商店 / 鍛造 ---------- */
@@ -536,15 +672,21 @@ function stepWorld(state,step){
   if(state.clearedFloor<CONFIG.maxFloorPrototype){
     var raidMembers=state.npcs.filter(function(n){return n.alive&&n.role==="攻略組";});
     var avgLv=raidMembers.length?raidMembers.reduce(function(s,n){return s+n.level;},0)/raidMembers.length:1;
-    var rate=clamp(avgLv/Math.max(1,bossLevel(state.raid.targetFloor)),0.35,1.6);
+    var rate=clamp(avgLv/Math.max(1,bossLevel(state.raid.targetFloor)),0.5,1.6);
     state.raid.progress+=step*rate;
     if(state.raid.progress>=state.raid.needed){
       var f=state.raid.targetFloor;
       state.clearedFloor=Math.max(state.clearedFloor,f);
       state.portalFloor=Math.min(CONFIG.maxFloorPrototype,f+1);
-      pushNews(state,"【攻略組】擊敗第 "+f+" 層首領「"+bossName(f)+"」，傳送門開啟至第 "+state.portalFloor+" 層！");
+      if(f>=100) pushNews(state,"【世界公告】攻略組首通第 100 層，擊敗「"+bossName(100)+"」！星環之塔已被登頂，140 名登塔者共同見證。");
+      else pushNews(state,"【攻略組】擊敗第 "+f+" 層首領「"+bossName(f)+"」，傳送門開啟至第 "+state.portalFloor+" 層！");
+      var reps=raidMembers.slice().sort(function(a,b){return b.level-a.level;}).slice(0,3)
+        .map(function(n){return n.name;}).join("、");
+      pushBattleReport(state,{floor:f,boss:bossName(f),result:"攻略組勝利",
+        participants:"攻略組 "+raidMembers.length+" 人（代表："+reps+"）",
+        reward:f>=100?"百層登頂":"傳送門開啟至 "+state.portalFloor+"F"});
       checkPartyCap(state);
-      raidMembers.forEach(function(n){ if(rand(state)<0.5) n.level++; n.floor=state.portalFloor; });
+      raidMembers.forEach(function(n){ n.level+=rand(state)<0.5?3:1; n.floor=state.portalFloor; });
       state.raid.targetFloor=f+1; state.raid.progress=0; state.raid.needed=raidNeeded(f+1);
     }
   }
@@ -557,12 +699,13 @@ function stepWorld(state,step){
     else if(r<step*0.001){ n.floor=randInt(state,1,Math.max(1,state.portalFloor)); }
     else if(r<step*0.0004 && n.role!=="攻略組"){ n.role=n.role==="休息"?"生活":"休息"; }
   }
+  lifeTick(state,step);
   // 城鎮休整
   var p=state.player;
   if(p&&p.zone==="town"){
     var st=playerStats(state);
     p.hp=Math.min(st.maxHp,p.hp+st.maxHp*step*0.02);
-    if(state.settings.autoReturn && p.hp>=st.maxHp*0.98 && p.lastZone && p.lastZone!=="town"){
+    if(state.settings.autoReturn && !(state.life&&state.life.active) && p.hp>=st.maxHp*0.98 && p.lastZone && p.lastZone!=="town"){
       p.zone=p.lastZone; p.encounterAt=1;
       pushLog(state,"休整完畢，自動返回第 "+p.floor+" 層繼續狩獵。");
     }
@@ -594,20 +737,19 @@ function settleOffline(state,nowMs){
   return state.offlineSummary;
 }
 
-/* ---------- 存檔遷移（v0.1 schemaVersion 1 → v0.2 schemaVersion 2） ---------- */
+/* ---------- 存檔遷移（v0.1 schema1 → v0.2 schema2 → v0.3 schema3） ---------- */
+function ensureV3(data){
+  data.schemaVersion=3;
+  if(!data.partyCap) data.partyCap=partyCapFor(data.portalFloor||1);
+  if(!data.life) data.life=defaultLife();
+  if(!data.battleReports) data.battleReports=[];
+  if(data.player&&!data.player.encounter) data.player.encounter=null;
+  if(!data.settings) data.settings={potionPct:60,retreatPct:25,autoEquip:true,autoReturn:true,paused:false};
+  return data;
+}
 function migrateSave(data){
   if(!data||typeof data!=="object") return null;
-  if(data.schemaVersion===1){
-    data.schemaVersion=2;
-    data.partyCap=partyCapFor(data.portalFloor||1);
-    if(data.player&&!data.player.encounter) data.player.encounter=null;
-    if(!data.settings) data.settings={potionPct:60,retreatPct:25,autoEquip:true,autoReturn:true,paused:false};
-    return data;
-  }
-  if(data.schemaVersion===CONFIG.schemaVersion){
-    if(!data.partyCap) data.partyCap=partyCapFor(data.portalFloor||1);
-    return data;
-  }
+  if(data.schemaVersion===1||data.schemaVersion===2||data.schemaVersion===3) return ensureV3(data);
   return null;
 }
 
@@ -635,7 +777,10 @@ if(typeof module!=="undefined"&&module.exports){
     killPlayer:killPlayer,offlineSeconds:offlineSeconds,settleOffline:settleOffline,
     playerStats:playerStats,expNeed:expNeed,npcById:npcById,refreshCandidates:refreshCandidates,
     partyCapFor:partyCapFor,encounterCapFor:encounterCapFor,spawnEncounter:spawnEncounter,combatRound:combatRound,
-    checkPartyCap:checkPartyCap,migrateSave:migrateSave,bossName:bossName,floorTheme:floorTheme};
+    checkPartyCap:checkPartyCap,migrateSave:migrateSave,bossName:bossName,floorTheme:floorTheme,
+    monsterName:monsterName,bossLevel:bossLevel,monsterLevel:monsterLevel,raidNeeded:raidNeeded,
+    LIFE_SKILLS:LIFE_SKILLS,startLife:startLife,stopLife:stopLife,sellMaterials:sellMaterials,
+    eatFood:eatFood,registerCustomNpc:registerCustomNpc,pushBattleReport:pushBattleReport};
 }
 
 /* ============================================================
@@ -710,6 +855,26 @@ function collapsible(key,title,inner){
   return '<h3><button data-action="toggle" data-key="'+key+'" type="button">'+(open?"▾ ":"▸ ")+title+'</button></h3>'+
     (open?inner:"");
 }
+function lifeHtml(){
+  var life=state.life;
+  var rows=Object.keys(LIFE_SKILLS).map(function(k){
+    var def=LIFE_SKILLS[k], sk=life[k];
+    var active=life.active&&life.active.skill===k;
+    return '<div class="kv"><span>'+def.name+' Lv'+sk.level+'（'+sk.exp+'／'+lifeExpNeed(sk.level)+'）</span>'+
+      (active?'<b>進行中 '+Math.floor(life.active.progressSec)+'／'+def.cycleSec+' 秒</b>':
+        '<button data-action="lifeStart" data-skill="'+k+'" type="button">開始'+def.name+'</button>')+'</div>'+
+      '<div class="muted">'+def.desc+'，每 '+def.cycleSec+' 秒產出一次。</div>';
+  }).join("");
+  var mats=Object.keys(MATERIAL_NAMES).map(function(k){
+    return MATERIAL_NAMES[k]+' x'+(life.materials[k]||0);
+  }).join("、");
+  return '<p class="muted">在城鎮掛機進行，離開城鎮暫停；進行中不會自動返回狩獵。</p>'+rows+
+    '<div class="kv"><span>素材</span><b>'+mats+'</b></div>'+
+    '<div class="kv"><span>星環便當</span><b>'+life.foods+' 份</b></div>'+
+    '<div class="row">'+(life.active?'<button data-action="lifeStop" type="button">停止生活技能</button>':"")+
+    '<button data-action="sellMats" type="button">出售素材</button>'+
+    '<button data-action="eatFood" type="button">吃便當（攻擊/經驗 +10%，30 分）</button></div>';
+}
 function renderGame(app){
   var p=state.player, st=playerStats(state);
   var hpPct=clamp(p.hp/st.maxHp*100,0,100), expPct=clamp(p.exp/expNeed(p.level)*100,0,100);
@@ -736,7 +901,7 @@ function renderGame(app){
       var rate=Math.round(clamp(t.rate+n.affection/100,0,0.98)*100);
       return '<button data-action="recruit" data-id="'+n.id+'" data-tier="'+i+'" type="button">'+t.name+' '+cost+'金（'+rate+'%）</button>';
     }).join("");
-    return '<div class="card"><b>'+esc(n.name)+'</b> <span class="tag">Lv'+n.level+'</span><span class="tag">'+n.floor+'F</span><span class="tag">'+n.role+'</span>'+
+    return '<div class="card"><b>'+esc(n.name)+'</b>'+(n.custom?' <span class="tag">自訂</span>':"")+' <span class="tag">Lv'+n.level+'</span><span class="tag">'+n.floor+'F</span><span class="tag">'+n.role+'</span>'+
       (n.affection?' <span class="tag">好感 +'+n.affection+'%</span>':"")+'<div class="row">'+btns+'</div></div>';
   }).join("");
   var aliveCount=state.npcs.filter(function(n){return n.alive;}).length;
@@ -756,11 +921,16 @@ function renderGame(app){
     warnHtml='<div class="warn danger">⚠ 生命偏低（'+Math.round(hpPct)+'%），接近回城門檻 '+state.settings.retreatPct+'%。</div>';
   else if(p.potions===0&&p.zone!=="town")
     warnHtml='<div class="warn danger">⚠ 藥水用完了，回城補給吧。</div>';
-  var infoTabs=[["news","世界新聞"],["society","社會"],["deaths","死亡名單"]].map(function(t){
+  var infoTabs=[["news","世界新聞"],["reports","戰報"],["society","社會"],["deaths","死亡名單"]].map(function(t){
     return '<button data-action="infoTab" data-tab="'+t[0]+'" type="button"'+(uiState.infoTab===t[0]?' class="active"':"")+'>'+t[1]+'</button>';
   }).join("");
   var infoBody="";
   if(uiState.infoTab==="news") infoBody=feedHtml(state.news.slice(0,40));
+  else if(uiState.infoTab==="reports")
+    infoBody=(state.battleReports||[]).slice(0,50).map(function(r){
+      return '<div class="card"><b>'+r.floor+'F「'+esc(r.boss)+'」</b> <span class="tag">'+esc(r.result)+'</span>'+
+        '<div class="muted">'+fmtTime(r.t)+'｜參與：'+esc(r.participants)+'<br>獎勵：'+esc(r.reward)+'</div></div>';
+    }).join("")||'<p class="muted">尚無首領戰報。親手挑戰首領或等攻略組推層後會記錄在這裡。</p>';
   else if(uiState.infoTab==="society")
     infoBody='<p class="muted">存活 '+aliveCount+'／140，攻略組 '+raidCount+' 人</p>'+topNpc;
   else infoBody=state.deathList.slice(0,15).map(function(d){
@@ -774,6 +944,8 @@ function renderGame(app){
     '<div class="kv"><span>攻擊／防禦</span><b>'+st.atk+'（隊友 +'+st.partyAtk+'）／'+st.def+'</b></div>'+
     '<div class="kv"><span>金幣／藥水</span><b>'+p.gold+'／'+p.potions+' 瓶</b></div>'+
     '<div class="kv"><span>擊倒</span><b>'+p.kills+' 隻</b></div>'+
+    (state.life&&state.worldTimeSec<state.life.buff.untilSec?
+      '<div class="kv"><span>便當增益</span><b>攻擊/經驗 +10%（剩 '+Math.ceil((state.life.buff.untilSec-state.worldTimeSec)/60)+' 分）</b></div>':"")+
     '<h3>隊伍（'+(state.party.length+1)+'／'+(state.partyCap||5)+'）</h3>'+partyHtml+
     '<h3>任務摘要</h3>'+
     '<div class="kv"><span>攻略組推進</span><b>'+state.raid.targetFloor+'F 首領</b></div>'+
@@ -814,7 +986,13 @@ function renderGame(app){
       '<div class="row"><button data-action="enhance" data-slot="weapon" type="button">強化武器</button>'+
       '<button data-action="enhance" data-slot="armor" type="button">強化防具</button></div>'+
       '<p class="muted">強化 +1～+5 必成；+6 起有機率失敗降級、不爆裝，上限 +10。商店、鍛造、招募限城鎮進行。</p>')+
+    collapsible("life","生活技能（採集／釣魚／烹飪）",lifeHtml())+
     collapsible("recruit","招募登塔者",
+      '<h3>自訂 NPC 登錄（'+CONFIG.customNpcCost+' 金幣）</h3>'+
+      '<p class="muted">登錄一名自訂名字與流派的登塔者，等級為主角 -2，取代一名普通登塔者（總數維持 140），可招募入隊、會真死。</p>'+
+      '<div class="row"><input id="customName" maxlength="12" placeholder="自訂 NPC 名字">'+
+      '<select id="customStyle">'+Object.keys(STYLES).map(function(k){return '<option value="'+k+'">'+STYLES[k].name+'</option>';}).join("")+'</select>'+
+      '<button data-action="registerNpc" type="button">登錄</button></div>'+
       '<p class="muted">請客招募，失敗累積好感。攻略組成員不可招募。隊友會真死，可再補招。'+
       ' <button data-action="refreshCand" type="button">換一批</button></p>'+candHtml)+
     '<h3>戰鬥紀錄 <button data-action="logExpand" type="button">'+(uiState.logExpanded?"收合":"展開")+'</button></h3>'+
@@ -924,12 +1102,21 @@ document.addEventListener("click",function(ev){
     pushLog(state,"前往 "+p.floor+"F "+zoneName(p.zone)+"。");
   }
   else if(action==="boss"){ if(confirm("挑戰首領無法自動逃跑，戰死即真死刪角。確定挑戰？")) result=challengeBoss(state); }
-  else if(action==="buyPotion"||action==="enhance"||action==="recruit"){
-    if(p.zone!=="town") result={ok:false,msg:"商店、鍛造與招募要在城鎮進行，先回城吧。"};
+  else if(action==="buyPotion"||action==="enhance"||action==="recruit"||action==="lifeStart"||action==="registerNpc"){
+    if(p.zone!=="town") result={ok:false,msg:"商店、鍛造、招募與生活技能要在城鎮進行，先回城吧。"};
     else if(action==="buyPotion") result=buyPotions(state,parseInt(btn.getAttribute("data-count"),10)||1);
     else if(action==="enhance") result=enhance(state,btn.getAttribute("data-slot"));
+    else if(action==="lifeStart") result=startLife(state,btn.getAttribute("data-skill"));
+    else if(action==="registerNpc"){
+      var cn=document.getElementById("customName"), cs=document.getElementById("customStyle");
+      result=registerCustomNpc(state,cn?cn.value:"",cs?cs.value:"blade");
+      if(result.ok) uiState.open.recruit=true;
+    }
     else result=recruit(state,parseInt(btn.getAttribute("data-id"),10),parseInt(btn.getAttribute("data-tier"),10));
   }
+  else if(action==="lifeStop") result=stopLife(state);
+  else if(action==="sellMats") result=sellMaterials(state);
+  else if(action==="eatFood") result=eatFood(state);
   else if(action==="refreshCand") refreshCandidates(state);
   else if(action==="dismiss"){
     var id=parseInt(btn.getAttribute("data-id"),10), n=npcById(state,id);
