@@ -945,11 +945,23 @@ section.panel,.group,.card,.facility,.life-cell,.skill-slot,.config-slot,.axis-c
 .settings-grid .setrow input[type=number],.settings-grid .setrow select{margin-left:0}
 .settings-grid .group h3,.settings-grid .group .muted{text-align:left}
 @media(max-width:900px){.worn-grid,.equip-main .bag-list{grid-template-columns:repeat(auto-fill,minmax(min(172px,100%),172px))!important}}
+
+/* v4.3 記錄五點 */
+.monsters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,74px);height:154px;gap:6px;overflow:hidden;align-content:start}
+.monsters.rows-3{grid-template-rows:repeat(3,74px);height:234px}
+.monster{height:74px;min-height:74px;max-height:74px;overflow:hidden}
+.monster.empty-slot{border:1px dashed var(--border);border-radius:6px;opacity:.25;background:transparent}
+.quick-bar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));flex-wrap:nowrap;gap:5px}
+.quick-bar .quick-wide{white-space:nowrap;overflow:hidden;text-overflow:clip;min-width:0;padding:3px 4px;font-size:12.5px}
+.quick-bar .survival-pop{grid-column:1/-1}
+.worn-grid,.equip-main .bag-list{grid-template-columns:repeat(2,minmax(0,1fr))!important;justify-content:stretch}
+.worn-grid .equip-card,.equip-main .bag-list .equip-card{width:auto}
+@media(max-width:900px){.worn-grid,.equip-main .bag-list{grid-template-columns:repeat(2,minmax(0,1fr))!important}.quick-bar{grid-template-columns:repeat(5,minmax(0,1fr))}.quick-bar .quick-wide{font-size:11px}}
 </style>
 </head>
 <body>
 <header>
-  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v4.2（1–100F）</span></div>
+  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v4.3（1–100F）</span></div>
   <div id="topStatus" class="top-status" aria-live="polite"></div>
   <div class="row">
     <span id="clock" class="tag"></span>
@@ -4687,7 +4699,7 @@ function monsterCardsHtml(){
     return '<div class="monster-zone compact"><h3>敵人 0 隻（'+p.floor+'F '+zoneName(p.zone)+'）</h3><p class="muted">正在尋找敵人……</p></div>';
   var visible=enc.monsters.filter(function(m){return m.alive||state.worldTimeSec-(m.deadAt||0)<1;});
   var alive=enc.monsters.filter(function(m){return m.alive;}).length;
-  var shown=visible.slice(0,6), queued=Math.max(0,visible.length-shown.length);
+  var shown=visible.slice(0,12), queued=Math.max(0,visible.length-shown.length); var slots=visible.length>8?12:8;
   var cards=shown.map(function(m){var i=enc.monsters.indexOf(m);
     var pct=clamp(m.hp/m.maxHp*100,0,100);
     var locked=m.alive&&i===enc.targetIdx;
@@ -4698,7 +4710,8 @@ function monsterCardsHtml(){
        '<div class="mhp"><span>HP</span><span>'+Math.ceil(m.hp).toLocaleString('zh-TW')+'／'+m.maxHp.toLocaleString('zh-TW')+'</span></div><div class="muted">攻擊 '+Math.round(m.atk||0).toLocaleString('zh-TW')+'・異常 '+(m.status?esc(m.status):locked?"鎖定中":m.alive?"無":"擊倒")+'</div>'+
       (m.lastHit?'<div class="muted mhit" title="'+esc(m.lastHit)+'">'+esc(m.lastHit)+'</div>':"")+'</div>';
   }).join("");
-  return '<div class="monster-zone"><h3>敵人 '+alive+' 隻（'+p.floor+'F '+zoneName(p.zone)+'，3 欄 x 2 排'+(queued?'，其餘 '+queued+' 隻在後方':'')+'）</h3><div class="monsters">'+cards+'</div></div>';
+  var pads=""; for(var pi=shown.length;pi<slots;pi++) pads+='<div class="monster empty-slot" aria-hidden="true"></div>';
+  return '<div class="monster-zone"><h3>敵人 '+alive+' 隻（'+p.floor+'F '+zoneName(p.zone)+'，4 欄 x '+(slots/4)+' 排'+(queued?'，其餘 '+queued+' 隻在後方':'')+'）</h3><div class="monsters'+(slots>8?' rows-3':'')+'">'+cards+pads+'</div></div>';
 }
 var EXPLORE_SHAPES=[
  {name:"十字",pts:[[12,52],[34,52],[56,52],[56,22],[56,82],[86,52]]},
@@ -5787,7 +5800,7 @@ var skillTree=ensureSkillTree(state);
     whFiltered.sort(function(a,b){ if(uiState.equipSort==="quality") return b.quality-a.quality||equipScore(b)-equipScore(a);
       if(uiState.equipSort==="floor") return (b.floor||1)-(a.floor||1)||equipScore(b)-equipScore(a);
       return equipScore(b)-equipScore(a);});
-    var whStacked=stackEquipment(whFiltered); var whItems=whStacked.slice(0,listLimit("warehouse")).map(function(eq){
+    var whStacked=stackEquipment(whFiltered); var whItems=whStacked.map(function(eq){
       return equipCardHtml(eq,eq.slot,'<button data-action="withdrawItem" data-id="'+eq.id+'" type="button"'+(p.inventory.length>=bagCapacity(state)?' disabled data-reason="背包已滿，先清出空間再取出。"':"")+'>取出</button>');
     }).join("")||'<p class="muted">'+(queryOf("warehouse")?"找不到符合搜尋的倉庫裝備。":"倉庫目前沒有裝備；可從背包存入裝備保管。")+'</p>';
     var whMats=Object.keys(MATERIAL_NAMES).filter(function(k){return wh.materials[k]>0;})
@@ -5827,7 +5840,7 @@ var skillTree=ensureSkillTree(state);
         if(uiState.equipSort==="quality") return b.quality-a.quality||equipScore(b)-equipScore(a);
         if(uiState.equipSort==="floor") return (b.floor||1)-(a.floor||1)||equipScore(b)-equipScore(a);
         return equipScore(b)-equipScore(a);});
-      var filteredStacked=stackEquipment(filtered); var filteredHtml=filteredStacked.slice(0,listLimit("bag")).map(function(eq){
+      var filteredStacked=stackEquipment(filtered); var filteredHtml=filteredStacked.map(function(eq){
         var worn=p.equipment[eq.slot], diff=Math.round(equipScore(eq)-(worn?equipScore(worn):0));
         var cmp="";
         return equipCardHtml(eq,eq.slot,bagActionsHtml(eq),cmp);}).join("")||'<p class="muted">此篩選分類目前沒有裝備；清除搜尋／篩選可看全部，未取得裝備只在手冊圖鑑。</p>';
@@ -5835,11 +5848,11 @@ var skillTree=ensureSkillTree(state);
         '<button data-action="equipReplaceOnly" type="button"'+(uiState.equipReplaceOnly?' class="primary"':"")+'>'+
         (uiState.equipReplaceOnly?"✓ 只看可替換":"只看可替換")+'</button></div>'+
         '<div class="equip-slot-btns">'+slotFilters+'</div>'+weaponSubHtml+'<div class="filter-tabs quality-tabs">'+qFilters+'</div>'+
-        '<p class="muted count-line">背包 '+p.inventory.length+' 件（篩選 '+filtered.length+' 件・堆疊 '+filteredStacked.length+' 組）</p><div class="bag-list">'+filteredHtml+'</div>'+moreBtnHtml("bag",filteredStacked.length)+
+        '<p class="muted count-line">背包 '+p.inventory.length+' 件（篩選 '+filtered.length+' 件・堆疊 '+filteredStacked.length+' 組）</p><div class="bag-list">'+filteredHtml+'</div>'+
         '<button data-action="sell" type="button">出售背包裝備（保護清單保留）</button>';
     }else if(curTab==="warehouse"){
       equipBody='<div class="bag-tools">'+searchBoxHtml("warehouse","搜尋倉庫裝備")+sortTools+'</div>'+
-        '<div class="equip-slot-btns">'+slotFilters+'</div>'+weaponSubHtml+'<div class="filter-tabs quality-tabs">'+qFilters+'</div>'+'<p class="muted count-line">倉庫 '+wh.items.length+' 件（篩選 '+whFiltered.length+' 件・堆疊 '+whStacked.length+' 組）</p><div class="bag-list">'+whItems+'</div>'+moreBtnHtml("warehouse",whStacked.length)+
+        '<div class="equip-slot-btns">'+slotFilters+'</div>'+weaponSubHtml+'<div class="filter-tabs quality-tabs">'+qFilters+'</div>'+'<p class="muted count-line">倉庫 '+wh.items.length+' 件（篩選 '+whFiltered.length+' 件・堆疊 '+whStacked.length+' 組）</p><div class="bag-list">'+whItems+'</div>'+
         '<div class="kv"><span>倉庫素材</span><b>'+whMats+'</b></div>'+
         '<div class="row"><button data-action="depositMats" type="button">素材存入倉庫</button>'+
         '<button data-action="withdrawMats" type="button">素材取出</button>'+
@@ -6488,14 +6501,15 @@ document.addEventListener("click",function(ev){
       result={ok:false,msg:"首領房尚未開啟：迷宮／禁域擊倒 "+(p.dungeonKills[p.floor]||0)+"／"+dungeonKillsNeed(p.floor)+"，已帶你到迷宮累計，開啟後點頭目房節點進入再開打。"};
       pushLog(state,result.msg); }
   }
-  else if(action==="boss"){ if(confirm("挑戰首領無法自動逃跑，戰死即真死刪角。確定挑戰？")){
+  else if(action==="boss"){
     if(p.bossReady[p.floor]&&p.zone!=="boss"){
       p.zone="boss"; p.encounter=null;
       pushLog(state,"進入第 "+p.floor+" 層首領房。");
     }
     result=challengeBoss(state);
     if(result&&result.arena) uiState.bossReplay={arena:result.arena,idx:0};
-  } }
+    else if(result&&!result.ok) pushLog(state,"首領挑戰未開始："+result.msg);
+  }
   else if(action==="setTitle") result=setTitle(state,btn.getAttribute("data-id"));
   else if(action==="claimQuest"||action==="buyListing"||action==="sellItem"||action==="sellWant"){
     if(p.zone!=="town") result={ok:false,msg:"任務領獎與市集交易要在城鎮進行，先回城吧。"};
