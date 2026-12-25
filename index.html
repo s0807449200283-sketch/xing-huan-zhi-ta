@@ -1055,11 +1055,26 @@ details.stat-detail summary{cursor:pointer;font-size:12.5px;color:var(--accent2)
 .mate-gear select{max-width:100%;min-width:0;flex:1 1 150px}
 .mate-gear button{white-space:nowrap}
 @media(max-width:900px){.recruit-table{font-size:12px}.recruit-table th,.recruit-table td{padding:3px}}
+
+/* v4.9 全面成長曲線：隊友數據不切／怪物欄加高固定96px最多4行16隻；主架構不變（任務左隊伍下／背包右2欄／倉庫城鎮／系統靠左） */
+.mate-detail,.mate-stats,.mate-gear{min-width:0;max-width:100%;overflow:visible}
+.mate-stats{grid-template-columns:minmax(0,1fr)}
+.mate-stats div{display:grid;grid-template-columns:minmax(72px,auto) minmax(0,1fr);gap:8px;white-space:normal;overflow:visible}
+.mate-stats span,.mate-stats b{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;word-break:break-word}
+.mate-stats b{text-align:left}
+.mate-gear,.mate-gear .muted,.party-member .muted{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;word-break:break-word}
+.mate-gear select{flex:1 1 100%;width:100%}
+.monsters{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,96px);height:198px;overflow:visible}
+.monsters.rows-3{grid-template-rows:repeat(3,96px);height:300px}
+.monsters.rows-4{grid-template-rows:repeat(4,96px);height:402px}
+.monster{height:96px;min-height:96px;max-height:96px;overflow:visible;padding:6px 8px;box-sizing:border-box}
+.monster .mname,.monster .mhp,.monster .mhit,.monster .muted{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:17px;max-height:none}
+@media(max-width:900px){.monsters{grid-template-rows:repeat(2,96px);height:198px}.monsters.rows-3{grid-template-rows:repeat(3,96px);height:300px}.monsters.rows-4{grid-template-rows:repeat(4,96px);height:402px}}
 </style>
 </head>
 <body>
 <header>
-  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v4.8（1–100F）</span></div>
+  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v4.9（1–100F）</span></div>
   <div id="topStatus" class="top-status" aria-live="polite"></div>
   <div class="row">
     <span id="clock" class="tag"></span>
@@ -1085,7 +1100,7 @@ details.stat-detail summary{cursor:pointer;font-size:12.5px;color:var(--accent2)
 
 /* ---------- 資料表（名稱對齊文字遊戲設計資料：7 流派／14 技能／51 詞綴／100 層／784 裝備名） ---------- */
 var CONFIG = {
-  schemaVersion: 15,
+  schemaVersion: 16,
   maxFloorPrototype: 100,       // v0.3 開放完整 1–100F
   customNpcCost: 30000,         // 自訂 NPC 隊友登錄費（我方補入設定）
   maxFloorDesign: 100,
@@ -1243,7 +1258,7 @@ function learnSkill(state,nodeId){
   pushLog(state,"技能「"+node.name+"」投入至 "+t.learned[nodeId]+"／"+node.maxPoints+" 點（"+node.axisName+"・"+node.sideName+"・路徑 "+node.path+"・"+node.typeName+"），剩餘技能點 "+skillPointsLeft(state)+"。");
   return {ok:true,msg:"「"+node.name+"」"+t.learned[nodeId]+"／"+node.maxPoints+" 點"};
 }
-function skillRefundCost(state){var p=state.player;return !p||p.level<10?0:p.level*10;}
+function skillRefundCost(state){var p=state.player;return !p||p.level<10?0:Math.round(p.level*10*townScale(state));}
 function unlearnSkill(state,nodeId){
   var p=state.player; if(!p) return {ok:false,msg:"尚無角色"};
   var node=SKILL_NODE_BY_ID[nodeId]; if(!node) return {ok:false,msg:"未知技能節點"};
@@ -1286,7 +1301,7 @@ function moveSkillConfig(state,nodeId,dir){
   var tmp=list[at]; list[at]=list[to]; list[to]=tmp;
   return {ok:true,msg:"優先序已調整"};
 }
-function skillResetCost(state){var p=state.player;return !p||p.level<10?0:p.level*100;} /* Lv10前免費，之後等級x100魂米 */
+function skillResetCost(state){var p=state.player;return !p||p.level<10?0:Math.round(p.level*100*townScale(state));} /* Lv10前免費，之後等級x100x城鎮倍率 */
 function resetSkillTree(state){
   var p=state.player; if(!p) return {ok:false,msg:"尚無角色"};
   if(p.zone!=="town") return {ok:false,msg:"技能重置只能在安全區（城鎮）進行"};
@@ -1785,7 +1800,7 @@ function autoSellTick(state){
 function foodCount(state){return state.life?state.life.foods||0:0;}
 function buyFood(state,count){
   var p=state.player; if(!p) return {ok:false,msg:"尚無角色"};
-  var cost=Math.round(120*state.market.factor)*count;
+  var cost=Math.round(120*townScale(state)*state.market.factor)*count;
   if(p.gold<cost) return {ok:false,msg:"魂米不足，料理需要 "+cost+" 魂米。"};
   addGold(state,-cost,"料理補給");
   state.life.foods=foodCount(state)+count;
@@ -2296,7 +2311,7 @@ function refreshMarket(state,force){
   for(var i=0;i<4&&sellers.length;i++){
     var buyer=sellers[Math.floor(rand(state)*sellers.length)];
     var kind=kinds[Math.floor(rand(state)*kinds.length)];
-    var unitBase=MATERIAL_PRICES[kind]*2;
+    var unitBase=Math.round(MATERIAL_PRICES[kind]*2*townScale(state));
     mk.wants.push({id:mk.nextId++,npcId:buyer.id,npcName:buyer.name,kind:kind,
       amount:randInt(state,3,12),unitBase:unitBase,
       unitPrice:marketPrice(unitBase,state.market.factor*(0.9+rand(state)*0.4))});
@@ -2356,7 +2371,23 @@ function fmtTime(sec){
   var d=Math.floor(sec/86400), h=Math.floor(sec%86400/3600), m=Math.floor(sec%3600/60);
   return "第 "+(d+1)+" 天 "+String(h).padStart(2,"0")+":"+String(m).padStart(2,"0");
 }
-function expNeed(level){return Math.round(400*Math.pow(level,1.55));} // Lv1→2 約 80 隻怪、數分鐘
+function expNeed(level){return Math.round(140*Math.pow(level,1.38)+60*level);} /* v4.9 成長曲線：Lv1 200／Lv10 3,960／Lv50 33,940／Lv100 86,500 */
+function monsterExpGain(mlv,zone){return Math.round((8+mlv*2.2+Math.pow(mlv,1.28))*zoneInfo(zone).exp);}
+function monsterGoldGain(state,mlv,zone){return Math.round((10+mlv*3.2+Math.pow(mlv,1.22))*zoneInfo(zone).gold*(0.8+rand(state)*0.6)*(1+playerStats(state).goldPct));}
+function gradeForFloor(floor){return clamp(Math.ceil(clamp(floor||1,1,100)/10),1,10);} /* 每10層一階 */
+function gradeUnlockLevel(grade){return 1+(clamp(grade,1,10)-1)*12;} /* 一階Lv1、二階Lv13…十階Lv109 */
+function gradePriceMult(grade){return 1+(clamp(grade,1,10)-1)*0.85;}
+function townScale(state){var f=state&&state.player?state.player.floor:1;return 1+(clamp(f,1,100)-1)*0.045;} /* 城鎮費用隨樓層：1F x1／50F x3.21／100F x5.46 */
+function townGrade(state){return gradeForFloor(state&&state.player?state.player.floor:1);}
+function gradeGateMsg(state,what){var g=townGrade(state),need=gradeUnlockLevel(g),lv=state.player?state.player.level:1;
+  return lv>=need?null:what+"為"+g+"階，需角色 Lv"+need+" 才能購買／使用（目前 Lv"+lv+"，可回低樓層城鎮買低階）。";}
+function potionHealPct(state){var g=clamp((state.player&&state.player.potionGrade)||1,1,10);return 0.36+g*0.02;} /* 一階38%…十階56%，買高階藥水自動升級 */
+function customNpcCost(state){return Math.round(30000*townScale(state));}
+function gemPrice(state){return Math.round(1200*gradePriceMult(townGrade(state))*state.market.factor);}
+function washPrice(state){return Math.round(900*gradePriceMult(townGrade(state))*state.market.factor);}
+function enhanceStonePrice(state){return Math.round(250*gradePriceMult(townGrade(state))*state.market.factor);}
+function scrollPrice(state,kind){return Math.round((kind==="escape"?300:120)*townScale(state)*state.market.factor);}
+function giftCost(state){return Math.round(500*townScale(state));}
 function bossLevel(floor){return 5 + floor*3;}
 function dungeonKillsNeed(floor){return 40 + floor*5;}
 function monsterLevel(floor,zone){return Math.max(1, floor*2 + zoneInfo(zone).lvAdd);}
@@ -2389,19 +2420,26 @@ function partyCapFor(portalFloor){
   return cap;
 }
 function encounterCapFor(stateOrCap,level){
-  var partyCap=6, lv=level||1;
+  var partyCap=6, lv=level||1, actual=null;
   if(stateOrCap&&typeof stateOrCap==="object"){partyCap=stateOrCap.partyCap||6;
-    if(stateOrCap.player) lv=stateOrCap.player.level||1;}
+    if(stateOrCap.player) lv=stateOrCap.player.level||1;
+    if(stateOrCap.party) actual=partySize(stateOrCap);}
   else if(typeof stateOrCap==="number") partyCap=stateOrCap;
-  if(lv<5) return 3;                 /* 前期最多3隻 */
-  if(lv<=10) return 6;               /* Lv5-10最多6隻 */
-  return 6+Math.max(0,partyCap-5);   /* 之後隨隊伍上限：8→9、12→13、16→17 */
+  /* v4.9 數量隨隊伍增加、最多4行16隻：上限6人→10隻、8→12、10→14、12→15、16→16 */
+  var capByPartyCap=partyCap>=16?16:partyCap>=12?15:partyCap>=10?14:partyCap>=8?12:10;
+  var cap=capByPartyCap;
+  if(actual!==null) cap=Math.min(cap,4+actual); /* 實際人數：1人5隻、3人7隻、6人10隻、10人14隻、12人以上16隻封頂 */
+  if(lv<5) cap=Math.min(cap,6);
+  else if(lv<=10) cap=Math.min(cap,10);
+  return clamp(cap,1,16);
 }
+function encounterStrengthMult(state){var actual=partySize(state);
+  return {hp:1+(actual-1)*0.12, atk:1+(actual-1)*0.09, actual:actual};} /* 強度也隨實際隊伍增加 */
 function checkPartyCap(state){
   var cap=partyCapFor(state.portalFloor);
   if(cap>(state.partyCap||0)){
     state.partyCap=cap;
-    pushNews(state,"【隊伍擴充】傳送門開啟至 "+state.portalFloor+"F，隊伍上限自動擴充為含主角 "+cap+" 人，可持續補招；遭遇怪物上限同步提升（Lv11後 "+encounterCapFor(cap,11)+" 隻）。");
+    pushNews(state,"【隊伍擴充】傳送門開啟至 "+state.portalFloor+"F，隊伍上限自動擴充為含主角 "+cap+" 人，可持續補招；遭遇怪物數量與強度隨隊伍增加（上限 "+encounterCapFor(cap,11)+" 隻）。");
   }else if(!state.partyCap){ state.partyCap=cap; }
   return state.partyCap;
 }
@@ -2464,7 +2502,7 @@ function npcGearText(n){
 function recruitCost(state,n,tierIdx){
   var treat=TREATS[tierIdx]; if(!treat||!n) return 0;
   var qualityMult=[0.9,1,1.25,1.6,2.2][npcQualityOf(n)]||1;
-  return Math.round(treat.costPerLevel*n.level*qualityMult*state.market.factor);
+  return Math.round(treat.costPerLevel*n.level*qualityMult*(1+((state.player?state.player.floor:1)-1)*0.02)*state.market.factor);
 }
 function equipTeammate(state,npcId,itemId){
   var p=state.player,n=npcById(state,npcId); if(!p||!n||!n.party) return {ok:false,msg:"隊友不存在。"};
@@ -2511,6 +2549,7 @@ function npcAbilityText(n){
 }
 function refillPartyPotions(state){
   var p=state.player; if(!p||p.zone!=="town") return 0;
+  if(!gradeGateMsg(state,"回復藥水")) p.potionGrade=Math.max(p.potionGrade||1,townGrade(state));
   var bought=0, price=potionPrice(state);
   (state.party||[]).forEach(function(id){ var n=npcById(state,id); if(!n||!n.alive) return;
     ensureNpcQuality(n);
@@ -2588,6 +2627,7 @@ function rollQuality(state,floor,zone,boss){
   var weights=[62,24,9,3.5,1.1,0.35,0.05];
   var total=0, ws=weights.map(function(w,i){
     var v=w*(1+(floor/100)*i*0.9);
+    if(zone==="shop") v*=1+i*0.45; /* 商店有機率買到好品質 */
     if(zone==="secret") v*=1+i*0.35;
     if(zone==="dungeon") v*=1+i*0.15;
     if(zone==="forbidden") v*=1+i*0.6;
@@ -2662,7 +2702,7 @@ function socketGem(state,slot,gemType){
 function unsocketGem(state,slot){
   var p=state.player, eq=p&&p.equipment[slot];
   if(!eq||!eq.gems||!eq.gems.length) return {ok:false,msg:"該裝備沒有鑲嵌寶石。"};
-  var cost=Math.round(200*state.market.factor);
+  var cost=Math.round(200*townScale(state)*state.market.factor);
   if(p.gold<cost) return {ok:false,msg:"魂米不足，取下寶石需要 "+cost+"。"};
   addGold(state,-cost,"購物支出");
   var gem=eq.gems.pop();
@@ -2683,16 +2723,27 @@ function washAffixes(state,slot){
 function buyGem(state,gemType){
   var p=state.player, def=GEM_TYPES[gemType];
   if(!p||!def) return {ok:false,msg:"無效的寶石。"};
-  var cost=Math.round(1200*state.market.factor);
+  var gate=gradeGateMsg(state,def.name); if(gate) return {ok:false,msg:gate};
+  var cost=gemPrice(state);
   if(p.gold<cost) return {ok:false,msg:"魂米不足，"+def.name+"需要 "+cost+"。"};
   addGold(state,-cost,"購物支出"); if(!p.gemBag) p.gemBag=defaultGemBag();
   p.gemBag[gemType]=(p.gemBag[gemType]||0)+1;
   pushLog(state,"在雜貨店買入"+def.name+"，花費 "+cost+" 魂米。");
   return {ok:true,msg:"已買入"+def.name};
 }
+function buyEnhanceStone(state){
+  var p=state.player; if(!p) return {ok:false,msg:"尚無角色"};
+  var gate=gradeGateMsg(state,"強化石"); if(gate) return {ok:false,msg:gate};
+  var cost=enhanceStonePrice(state);
+  if(p.gold<cost) return {ok:false,msg:"魂米不足，"+townGrade(state)+"階強化石需要 "+cost+"。"}; 
+  addGold(state,-cost,"購物支出"); p.enhanceStones=(p.enhanceStones||0)+1;
+  pushLog(state,"在雜貨店買入"+townGrade(state)+"階強化石，花費 "+cost+" 魂米。");
+  return {ok:true,msg:"已買入強化石"};
+}
 function buyWashStone(state){
   var p=state.player; if(!p) return {ok:false,msg:"尚無角色"};
-  var cost=Math.round(900*state.market.factor);
+  var gate=gradeGateMsg(state,"洗鍊石"); if(gate) return {ok:false,msg:gate};
+  var cost=washPrice(state);
   if(p.gold<cost) return {ok:false,msg:"魂米不足，洗鍊石需要 "+cost+"。"};
   addGold(state,-cost,"購物支出"); p.washStones=(p.washStones||0)+1;
   pushLog(state,"在雜貨店買入洗鍊石，花費 "+cost+" 魂米。");
@@ -2706,8 +2757,8 @@ function ensureShopStock(state){
     var cur=state.shopStock[kind];
     if(!cur||cur.floor!==(p?p.floor:1)){
       var slot=kind==="weapon"?"weapon":pick(state,["shield","helmet","earring","necklace","ring","ring2","shoes"]);
-      var eq=makeEquipment(state,slot,Math.max(1,p?p.floor:1),{});
-      state.shopStock[kind]={eq:eq,floor:p?p.floor:1,cost:Math.round(Math.max(60,equipScore(eq)*12)*state.market.factor)};
+      var eq=makeEquipment(state,slot,Math.max(1,p?p.floor:1),{zone:"shop"});
+      state.shopStock[kind]={eq:eq,floor:p?p.floor:1,cost:Math.round(Math.max(60,equipScore(eq)*12)*(1+((p?p.floor:1)-1)*0.03)*state.market.factor)};
     }
   });
   return state.shopStock;
@@ -2763,7 +2814,7 @@ function createPlayer(state,name,styleKey,inherit){
   var p = {
     name:name||"無名登塔者", style:styleKey, level:1, exp:0,
     baseHp:st.hp, baseAtk:st.atk, baseDef:st.def, hp:st.hp,
-    gold:2000, potions:10, enhanceStones:3, escapeScrolls:1, returnScrolls:3, washStones:1, gemBag:defaultGemBag(), shield:0, skillMastery:{}, bonusSkillPoints:0, potionReadyAt:0,
+    gold:2000, potions:10, potionGrade:1, enhanceStones:3, escapeScrolls:1, returnScrolls:3, washStones:1, gemBag:defaultGemBag(), shield:0, skillMastery:{}, bonusSkillPoints:0, potionReadyAt:0,
     floor:1, zone:"town", lastZone:"field",
     equipment:{weapon:null,shield:null,helmet:null,earring:null,necklace:null,ring:null,ring2:null,shoes:null}, inventory:[], inventoryCap:bagCapacity(state),
     permBonus:{atk:0,hp:0,def:0}, kills:0, dungeonKills:{}, bossReady:{},
@@ -2818,7 +2869,7 @@ function playerStats(state){
   var partyAtk = 0;
   state.party.forEach(function(id){
     var n = npcById(state,id);
-    if(n && n.alive) partyAtk += Math.round(npcStats(n,state).atk*0.35); /* v4.8 依品質與真裝備數據 */
+    if(n && n.alive) partyAtk += Math.round(npcStats(n,state).atk*0.25); /* v4.9 隊友貢獻下修，避免低等隊友秒高怪 */
   });
   (state.shadowParty||[]).forEach(function(sh){ partyAtk += shadowAtk(sh); });
   return {atk:Math.round(atk), def:Math.round(def), maxHp:Math.round(maxHp),
@@ -2874,21 +2925,21 @@ function expPerHour(state){
 function spawnEncounter(state){
   var p=state.player, zone=p.zone, floor=p.floor;
   var cap=encounterCapFor(state);
-  var actual=partySize(state);
-  var maxByActual=clamp(Math.ceil(cap*(0.8+0.2*actual/(state.partyCap||6))),1,cap);
-  if(zone==="secret"||zone==="forbidden") maxByActual=Math.min(cap,maxByActual+1);
-  var count=clamp(1+Math.floor(Math.pow(rand(state),0.55)*maxByActual),1,cap);
+  var actual=partySize(state), sm=encounterStrengthMult(state);
+  var maxByActual=cap;
+  if(zone==="secret"||zone==="forbidden") maxByActual=Math.min(16,cap+1);
+  var count=clamp(Math.round(maxByActual*(0.55+rand(state)*0.45)),1,16);
   if(rand(state)<0.18) count=maxByActual; /* 確保上限實際會發生 */
   var mlv=monsterLevel(floor,zone);
   var monsters=[], nameList=((zone==="secret"||zone==="forbidden")?secretMonsterNamesForFloor(floor):monsterNamesForFloor(floor));
   for(var i=0;i<count;i++){
-    var hp=Math.round((90+mlv*38)*(0.85+rand(state)*0.35));
+    var hp=Math.round((120+mlv*36+Math.pow(mlv,1.25)*4)*sm.hp*(0.85+rand(state)*0.35));
     monsters.push({name:pick(state,nameList),label:String.fromCharCode(65+i),level:mlv,
-      hp:hp,maxHp:hp,atk:14+mlv*4.2,alive:true,lastHit:""});
+      hp:hp,maxHp:hp,atk:(14+mlv*4.2)*sm.atk,alive:true,lastHit:""});
   }
   p.encounter={zone:zone,floor:floor,monsters:monsters,targetIdx:0};
   monsters.forEach(function(m){ recordCodexMonster(state,m.name); });
-  pushLog(state,"遭遇 "+count+" 隻 Lv"+mlv+" 魔物（"+floorTheme(floor)+"）！");
+  pushLog(state,"遭遇 "+count+" 隻 Lv"+mlv+" 魔物（"+floorTheme(floor)+"，隊伍 "+actual+" 人、怪物強度 x"+sm.hp.toFixed(2)+"）！");
   return p.encounter;
 }
 function settleKill(state,m){
@@ -2907,8 +2958,8 @@ function settleKill(state,m){
     }
   }
   var zi=zoneInfo(zone); var sqk=ensureSystemQuest(state); if(sqk.accepted&&m.name===sqk.monster&&floor===sqk.floor) sqk.progress++;
-  var expGain=Math.round((4+mlv*0.7)*zi.exp);
-  var goldGain=Math.round((6+mlv*2.2)*zi.gold*(0.8+rand(state)*0.6)*(1+playerStats(state).goldPct));
+  var expGain=monsterExpGain(mlv,zone);
+  var goldGain=monsterGoldGain(state,mlv,zone);
   addGold(state,goldGain,"狩獵");
   gainExp(state,expGain);
   pushLog(state,"擊倒 "+m.name+" "+m.label+"（經驗 +"+expGain+"、魂米 +"+goldGain+"）");
@@ -2966,7 +3017,7 @@ function combatRound(state){
   var enc=p.encounter;
   // v4.6 不鎖定：普攻打第一隻存活怪，範圍技波及全體
   var target=enc.monsters.find(function(m){return m.alive;});
-  var dmg=(st.atk+st.partyAtk)*0.9*2.5*(0.85+rand(state)*0.4);
+  var dmg=(st.atk+st.partyAtk)*0.9*1.45*(0.85+rand(state)*0.4); /* v4.9 下修秒殺 */
   var castNote="";
   var cast=castConfiguredSkill(state);
   if(cast){
@@ -2982,7 +3033,7 @@ function combatRound(state){
   var targets=cast?enc.monsters.filter(function(m){return m.alive;}):[target];
   var totalDealt=0;
   targets.forEach(function(m,ti){
-    var md=ti===0?dmg:dmg*0.45; /* 範圍技：主目標全額，其餘45% */
+    var md=ti===0?dmg:dmg*0.35; /* 範圍技：主目標全額，其餘35% */
     if(rand(state)>(st.hitRate||0.95)) md*=0.5;
     m.hp-=md; totalDealt+=md;
     m.lastHit=hitLabel+(cast&&ti>0?"（範圍）":"")+" -"+Math.round(md)+(crit&&ti===0?"（暴擊）":"");
@@ -3003,7 +3054,7 @@ function combatRound(state){
     dmgTaken*=0.72;
     state.party.forEach(function(id){ var n=npcById(state,id);
       if(n&&n.alive){ ensureNpcQuality(n); n.hpPct=Math.max(5,(n.hpPct===undefined?100:n.hpPct)-alive.length*0.6);
-        if(n.hpPct<60&&(n.potions||0)>0){ n.potions--; n.hpPct=Math.min(100,n.hpPct+40);
+        if(n.hpPct<60&&(n.potions||0)>0){ n.potions--; n.hpPct=Math.min(100,n.hpPct+potionHealPct(state)*100);
           pushLog(state,n.name+" 喝下自己的回復藥水（剩 "+n.potions+"／10 瓶）。"); } } });
     (state.shadowParty||[]).forEach(function(sh){
       sh.hpPct=Math.max(5,(sh.hpPct===undefined?100:sh.hpPct)-alive.length*0.6); });
@@ -3142,7 +3193,7 @@ function challengeArena(state,opponent){
   if(!win&&!draw&&delta>-8) delta=-8;
   arena.rating=Math.max(100,arena.rating+delta);
   if(win) arena.wins++; else if(draw) arena.draws++; else arena.losses++;
-  var rewardGold=win?Math.round(300+(opponent.level||1)*45):Math.round(60+(opponent.level||1)*8);
+  var rewardGold=win?Math.round((300+(opponent.level||1)*45)*townScale(state)):Math.round((60+(opponent.level||1)*8)*townScale(state));
   var rewardStones=win&&rand(state)<0.45?1:0;
   addGold(state,rewardGold,"競技獎勵");
   if(rewardStones) p.enhanceStones=(p.enhanceStones||0)+rewardStones;
@@ -3293,7 +3344,7 @@ function challengeBoss(state){
   state.quests.counters.bossRuns++; ensureWeekly(state).social++;
   var guards=(state.partyCap||6)>=12?2:(state.partyCap||6)>=8?1:0;
   var guardHpEach=300+blv*80;
-  var scale=1;
+  var scale=1+(partySize(state)-1)*0.12; /* 首領強度隨隊伍人數 */
   var bossHp=(900+blv*260+guards*guardHpEach)*scale, bossAtk=(26+blv*5.5)*scale;
   var dps=(st.atk+st.partyAtk)*0.9*(1+st.bossPct);
   var rounds=0;
@@ -3400,9 +3451,9 @@ function challengeBoss(state){
   p.anomaly=null; p.encounter=null; /* 結算後清戰鬥狀態，留在首領房顯示下一步，不卡殘留 encounter */
   p.bossReady[floor]=true; /* 首領房第一次開啟後永久開放，不重刷擊倒數 */
   var firstKill = floor>state.clearedFloor;
-  var bounty=Math.round((800+floor*600)*(firstKill?4:1));
+  var bounty=Math.round((600+floor*450+Math.pow(floor,1.6)*18)*(firstKill?4:1));
   addGold(state,bounty,"首領賞金");
-  gainExp(state,300+floor*160);
+  gainExp(state,Math.round(250+floor*220+Math.pow(floor,1.5)*12));
   p.enhanceStones=(p.enhanceStones||0)+2;
   var drop=makeEquipment(state,pick(state,["weapon","weapon","shield","helmet","earring","necklace","ring","ring2","shoes"]),floor+1,{boss:true});
   discoverCodexEquip(state,drop);
@@ -3593,7 +3644,7 @@ function sellMaterials(state){
   var total=0, sold=[];
   Object.keys(MATERIAL_PRICES).forEach(function(k){
     var n=state.life.materials[k]||0;
-    if(n>0){ total+=Math.round(n*MATERIAL_PRICES[k]*state.market.factor); sold.push(materialName(state,k)+" x"+n); state.life.materials[k]=0; }
+    if(n>0){ total+=Math.round(n*MATERIAL_PRICES[k]*townScale(state)*state.market.factor); sold.push(materialName(state,k)+" x"+n); state.life.materials[k]=0; }
   });
   if(!sold.length) return {ok:false,msg:"沒有素材可賣。"};
   addGold(state,total,"素材販售");
@@ -3616,14 +3667,14 @@ function registerCustomNpc(state,name,styleKey){
   name=(name||"").trim();
   if(!name) return {ok:false,msg:"請輸入自訂 NPC 名字。"};
   if(!STYLES[styleKey]) return {ok:false,msg:"請選擇流派。"};
-  if(p.gold<CONFIG.customNpcCost) return {ok:false,msg:"魂米不足，登錄需要 "+CONFIG.customNpcCost+" 魂米。"};
+  if(p.gold<customNpcCost(state)) return {ok:false,msg:"魂米不足，登錄需要 "+customNpcCost(state)+" 魂米。"};
   var target=null;
   for(var i=0;i<state.npcs.length;i++){
     var n=state.npcs[i];
     if(n.alive&&n.role==="生活"&&!n.party&&!n.custom){ target=n; break; }
   }
   if(!target) return {ok:false,msg:"目前沒有可取代的普通登塔者名額。"};
-  addGold(state,-CONFIG.customNpcCost,"自訂NPC登錄");
+  addGold(state,-customNpcCost(state),"自訂NPC登錄");
   target.name=name.slice(0,12);
   target.style=styleKey; target.custom=true;
   target.level=Math.max(1,p.level-2);
@@ -3657,20 +3708,20 @@ function recruit(state,npcId,tierIdx){
   pushLog(state,n.name+" 婉拒了邀請，但好感提升（目前 +"+n.affection+"%）。");
   return {ok:true,msg:"招募失敗，好感提升"};
 }
-function potionPrice(state){return Math.max(5,Math.round(20*state.market.factor));}
+function potionPrice(state){return Math.max(5,Math.round(20*townScale(state)*state.market.factor));}
 function useHealthPotion(state,auto){
   var p=state.player; if(!p) return {ok:false,msg:"尚無角色"};
   var st=playerStats(state);
   if(p.potions<=0) return {ok:false,msg:"沒有回復藥水。"};
   if(state.worldTimeSec<(p.potionReadyAt||0)) return {ok:false,msg:"回復藥水冷卻中（獨立 CD，剩 "+Math.ceil(p.potionReadyAt-state.worldTimeSec)+" 秒）。"};
-  p.potions--; p.hp=Math.min(st.maxHp,p.hp+st.maxHp*CONFIG.potionHealPct);
+  p.potions--; p.hp=Math.min(st.maxHp,p.hp+st.maxHp*potionHealPct(state));
   p.potionReadyAt=state.worldTimeSec+5; /* 雙藥水各5秒獨立CD */
-  pushLog(state,"喝下回復藥水，回復生命。（剩 "+p.potions+" 瓶，回復 CD 5 秒）");
+  pushLog(state,"喝下"+(p.potionGrade||1)+"階回復藥水，回復 "+Math.round(potionHealPct(state)*100)+"% 生命。（剩 "+p.potions+" 瓶，回復 CD 5 秒）");
   return {ok:true,msg:"已喝回復藥水"};
 }
 function buyReturnScrolls(state,count){
   var p=state.player; if(!p) return {ok:false,msg:"尚無角色"};
-  var cost=Math.round(120*state.market.factor)*count;
+  var cost=scrollPrice(state,"return")*count;
   if(p.gold<cost) return {ok:false,msg:"魂米不足，回城卷軸需要 "+cost+"。"};
   addGold(state,-cost,"藥水補給"); p.returnScrolls=(p.returnScrolls||0)+count;
   pushLog(state,"買入回城卷軸 x"+count+"（便宜、一般場域回城；秘境／禁域／首領房不可用），花費 "+cost+" 魂米。");
@@ -3693,18 +3744,23 @@ function useReturnScroll(state){
 }
 function buyPotions(state,count){
   var p=state.player; if(!p) return {ok:false,msg:"尚無角色"};
+  var gate=gradeGateMsg(state,"回復藥水"); if(gate) return {ok:false,msg:gate};
   var cost=potionPrice(state)*count;
   if(p.gold<cost) return {ok:false,msg:"魂米不足，需要 "+cost+"。"};
   addGold(state,-cost,"藥水補給"); p.potions+=count;
-  pushLog(state,"買入回復藥水 x"+count+"，花費 "+cost+" 魂米（市場浮動價 "+potionPrice(state)+"／瓶）。");
+  p.potionGrade=Math.max(p.potionGrade||1,townGrade(state));
+  pushLog(state,"買入"+townGrade(state)+"階回復藥水 x"+count+"，花費 "+cost+" 魂米（市場浮動價 "+potionPrice(state)+"／瓶，回復 "+Math.round(potionHealPct(state)*100)+"%）。");
   return {ok:true,msg:"已買入"};
 }
 function enhanceEquipment(state,eq,ownerName){
   var p=state.player; if(!p||!eq) return {ok:false,msg:"該部位沒有裝備。"};
   if(eq.enhance>=CONFIG.enhanceMax) return {ok:false,msg:"已達強化上限 +"+CONFIG.enhanceMax+"。"};
+  var eqGrade=gradeForFloor(eq.floor||p.floor||1);
+  /* 強化費用依裝備階級與品質成長；石頭購買有等級門檻 */
   var useStone=(p.enhanceStones||0)>0;
-  var cost=useStone?Math.round((60+eq.enhance*70)*state.market.factor)
-                   :Math.round((150+eq.enhance*180)*state.market.factor);
+  var gradeMult=gradePriceMult(eqGrade)*(1+((eq.quality||1)-1)*0.25);
+  var cost=useStone?Math.round((60+eq.enhance*70)*gradeMult*state.market.factor)
+                   :Math.round((150+eq.enhance*180)*gradeMult*state.market.factor);
   if(p.gold<cost) return {ok:false,msg:"魂米不足，強化需要 "+cost+" 魂米"+(useStone?"＋強化石 1 顆":"（無強化石，鐵匠鋪代購價）")+"。"};
   addGold(state,-cost,"強化"); if(useStone) p.enhanceStones--;
   var rate=eq.enhance<5?1:clamp(0.85-(eq.enhance-4)*0.12,0.25,0.85);
@@ -3728,7 +3784,7 @@ function enhanceTeammate(state,npcId,slot){
 }
 function buyEscapeScrolls(state,count){
   var p=state.player; if(!p) return {ok:false,msg:"尚無角色"};
-  var cost=Math.round(300*state.market.factor)*count;
+  var cost=scrollPrice(state,"escape")*count;
   if(p.gold<cost) return {ok:false,msg:"魂米不足，逃生卷軸需要 "+cost+" 魂米。"};
   addGold(state,-cost,"藥水補給"); p.escapeScrolls=(p.escapeScrolls||0)+count;
   pushLog(state,"在藥水店買入逃生卷軸 x"+count+"，花費 "+cost+" 魂米。");
@@ -3736,7 +3792,7 @@ function buyEscapeScrolls(state,count){
 }
 function restCost(state){
   var p=state.player; if(!p) return 0;
-  return Math.round((30+p.level*12)*state.market.factor);
+  return Math.round((30+p.level*10)*(1+(clamp(p.floor,1,100)-1)*0.02)*state.market.factor);
 }
 function townHealEtaSec(state){
   var p=state.player; if(!p||p.zone!=="town") return 0;
@@ -3924,14 +3980,14 @@ function sendGift(state){
   var p=state.player; if(!p) return {ok:false,msg:"尚無角色"};
   var mates=state.party.map(function(id){return npcById(state,id);}).filter(function(n){return n&&n.alive;});
   if(!mates.length) return {ok:false,msg:"先招募隊友，才能寄贈禮給好友。"};
-  var cost=500;
+  var cost=giftCost(state);
   if(p.gold<cost) return {ok:false,msg:"魂米不足，贈禮需要 "+cost+"。"};
   addGold(state,-cost,"購物支出");
   var mate=mates[Math.floor(rand(state)*mates.length)];
   mate.affection=(mate.affection||0)+10;
   pushLog(state,"寄出贈禮給隊友 "+mate.name+"（好感 +10%）。");
   if(rand(state)<0.6)
-    addMail(state,mate.name+" 的回禮","謝謝你的照顧，這是城鎮特產，路上小心。",Math.round(300+mate.level*40),1);
+    addMail(state,mate.name+" 的回禮","謝謝你的照顧，這是城鎮特產，路上小心。",Math.round((300+mate.level*40)*townScale(state)),1);
   return {ok:true,msg:"贈禮已寄出"};
 }
 
@@ -4376,9 +4432,14 @@ function ensureV15(data){
     if(n) ensureNpcEquipment(data,n); });
   return data;
 }
+function ensureV16(data){
+  ensureV15(data); data.schemaVersion=16;
+  if(data.player&&data.player.potionGrade===undefined) data.player.potionGrade=1;
+  return data;
+}
 function migrateSave(data){
   if(!data||typeof data!=="object") return null;
-  if([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15].indexOf(data.schemaVersion)>=0) return ensureV15(data);
+  if([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16].indexOf(data.schemaVersion)>=0) return ensureV16(data);
   return null;
 }
 
@@ -4745,7 +4806,7 @@ if(typeof module!=="undefined"&&module.exports){
     marketIntel:marketIntel,expPerHour:expPerHour,sourceIdFromInvite:sourceIdFromInvite,
     snapshotPower:snapshotPower,defaultArena:defaultArena,
     GEM_TYPES:GEM_TYPES,socketCount:socketCount,setBonuses:setBonuses,socketGem:socketGem,
-    unsocketGem:unsocketGem,washAffixes:washAffixes,buyGem:buyGem,buyWashStone:buyWashStone,
+    unsocketGem:unsocketGem,washAffixes:washAffixes,buyGem:buyGem,buyWashStone:buyWashStone,buyEnhanceStone:buyEnhanceStone,gradeForFloor:gradeForFloor,gradeUnlockLevel:gradeUnlockLevel,gradePriceMult:gradePriceMult,townScale:townScale,townGrade:townGrade,potionPrice:potionPrice,potionHealPct:potionHealPct,gemPrice:gemPrice,washPrice:washPrice,enhanceStonePrice:enhanceStonePrice,scrollPrice:scrollPrice,monsterExpGain:monsterExpGain,monsterGoldGain:monsterGoldGain,encounterStrengthMult:encounterStrengthMult,customNpcCost:customNpcCost,
     buyEquipment:buyEquipment,defaultWarehouse:defaultWarehouse,depositItem:depositItem,
     withdrawItem:withdrawItem,expandWarehouse:expandWarehouse,depositMaterials:depositMaterials,
     withdrawMaterials:withdrawMaterials,addMail:addMail,claimMail:claimMail,sendGift:sendGift,
@@ -5066,7 +5127,7 @@ function monsterCardsHtml(){
   }
   var visible=enc.monsters.filter(function(m){return m.alive||state.worldTimeSec-(m.deadAt||0)<1;});
   var alive=enc.monsters.filter(function(m){return m.alive;}).length;
-  var shown=visible.slice(0,12), queued=Math.max(0,visible.length-shown.length); var slots=visible.length>8?12:8;
+  var shown=visible.slice(0,16), queued=Math.max(0,visible.length-shown.length); var slots=visible.length>12?16:visible.length>8?12:8;
   var cards=shown.map(function(m){
     var pct=clamp(m.hp/m.maxHp*100,0,100);
     return '<div class="monster'+(m.alive?"":" dying")+'">'+
@@ -5077,7 +5138,7 @@ function monsterCardsHtml(){
       (m.lastHit?'<div class="muted mhit" title="'+esc(m.lastHit)+'">'+esc(m.lastHit)+'</div>':"")+'</div>';
   }).join("");
   var pads=""; for(var pi=shown.length;pi<slots;pi++) pads+='<div class="monster empty-slot" aria-hidden="true"></div>';
-  return '<div class="monster-zone"><h3>敵人 '+visible.length+' 隻（存活 '+alive+'・'+p.floor+'F '+zoneName(p.zone)+'，4 欄 x '+(slots/4)+' 排'+(queued?'，其餘 '+queued+' 隻在後方':'')+'）</h3><div class="monsters'+(slots>8?' rows-3':'')+'">'+cards+pads+'</div></div>';
+  return '<div class="monster-zone"><h3>敵人 '+visible.length+' 隻（存活 '+alive+'・'+p.floor+'F '+zoneName(p.zone)+'，4 欄 x '+(slots/4)+' 排'+(queued?'，其餘 '+queued+' 隻在後方':'')+'）</h3><div class="monsters'+(slots>12?' rows-4':slots>8?' rows-3':'')+'">'+cards+pads+'</div></div>';
 }
 var EXPLORE_SHAPES=[
  {name:"十字",pts:[[12,52],[34,52],[56,52],[56,22],[56,82],[86,52]]},
@@ -5403,7 +5464,7 @@ function manualHtml(){
   return ''+
   '<h3>死亡與繼承</h3><ul><li>主角真死刪角，繼承者親自抽籤接手一半魂米、一半裝備與 20% 技能點；稱號成就、劇情進度、榮譽榜保留。</li><li>NPC 隊友會真死，可再招募；真人影子隊友只是影子，倒下不影響對方本體。</li><li>競技場影子對戰不真死，也不扣本體生命。</li></ul>'+
   '<h3>離線與世界推進</h3><ul><li>離線結算上限 1 天，超過凍結不補算。</li><li>攻略組會推層開傳送門；私服任一玩家在線時進度同步共享世界，全員離線雲端世界靜止。</li><li>主線流程：事件→劇情（可略過重讀、不中斷掛機）→接任務→完成→回城報告領獎→下一段劇情送達。目標可用傳送門或個人進度達成。</li></ul>'+
-  '<h3>招募與真人組隊</h3><ul><li>NPC 招募請客三檔，失敗累積好感；攻略組成員不可招募。</li><li>隊伍上限含主角開局 6 人，傳送門 35／50／75／90F 擴充至 8／10／12／16 人；真人影子佔名額。招募隊友有品質分級（普通／優良／稀有／史詩／傳說），請客價依等級與品質計算；隊友全部數據與 8 部位真裝備可看，可手動換裝／卸下、城鎮強化（最高 +10、失敗降級不爆裝），系統設定可勾選隊友自動換裝（只換更強、鎖定不動）。自帶藥水 10 瓶、回城補給扣主角魂米。</li><li>每名隊友（含影子）經驗 +5%；遭遇怪物上限隨隊伍上限提升。</li></ul>'+
+  '<h3>招募與真人組隊</h3><ul><li>NPC 招募請客三檔，失敗累積好感；攻略組成員不可招募。</li><li>隊伍上限含主角開局 6 人，傳送門 35／50／75／90F 擴充至 8／10／12／16 人；真人影子佔名額。招募隊友有品質分級（普通／優良／稀有／史詩／傳說），請客價依等級與品質計算；隊友全部數據與 8 部位真裝備可看，可手動換裝／卸下、城鎮強化（最高 +10、失敗降級不爆裝），系統設定可勾選隊友自動換裝（只換更強、鎖定不動）。自帶藥水 10 瓶、回城補給扣主角魂米。</li><li>每名隊友（含影子）經驗 +5%；遭遇怪物數量與強度隨實際隊伍人數增加（1人最多5隻、3人7隻、6人10隻、10人14隻、12人以上最多4行16隻），怪物生命／攻擊也隨人數放大。經驗、魂米、城鎮費用、石頭／藥水階級（每10層一階，需對應等級）都隨樓層與等級成長；武器／防具店陳列有機率出現好品質。</li></ul>'+
   '<h3>技能樹</h3><ul><li>六軸（劍／弓／杖／盾／藥／通用）自由配點共 99 節點，左右分支節點：根節點往下分左／右，再往下再分支；每層有角色等級門檻（Lv1／5／12／25／45），等級到了且父節點已點才能往下，可往左或往右發展，點左不鎖死右，但技能點總量不足點滿全樹。</li><li>技能頁預設只顯示本職業主軸＋通用軸，跨軸需明確展開；主動配置 4 格依優先序與獨立 CD 施放；輔助 4 組綁主動左右分支；被動不佔欄。</li><li>每級 1 點共用池；安全區重置返還全部點數，Lv10 前免費、之後等級×100 魂米，熟練保留；真死繼承技能點 20%。</li><li>主動 1-5 階、熟練 Lv1-10 每 500 次施放升 1 級、每級技能強度 +5%；輔助 4 組與主動一對一左右分支擇一，母熟練 Lv3/6/10（1000/2500/4500 次）解鎖 1-3 階；被動不佔欄。</li></ul>'+
   '<h3>首領與卷軸藥水</h3><ul><li>首領機制含階段預告、70% 召喚、40% 異常、15% 連擊；點頭目房節點進入首領房後按「開打」，戰死真死；重複挑戰勝利同層冷卻 3 分鐘。</li><li>回復藥水 5 秒 CD；回城卷軸便宜一般場域用，逃生卷軸貴、秘境／禁域可用並清異常，首領房兩者皆不可。</li><li>背包 100→120/150/200、倉庫 20→40/60/100 依通關樓層魂米永久擴充；滿包掉落直接消失；獎勵防重複領取。</li></ul>'+
   '<h3>強化與經濟</h3><ul><li>強化 +1～+5 必成，+6 起失敗降級不爆裝，上限 +10；消耗強化石＋魂米，無石時代購價。</li><li>市價因子 0.7～1.5 倍浮動；市場情報在市集分頁與右欄追蹤顯示。</li></ul>'+
@@ -6386,13 +6447,13 @@ var skillTree=ensureSkillTree(state);
       (m.claimed?"":'<button data-action="claimMail" data-id="'+m.id+'" type="button">領取附件</button>')+'</div>';
   }).join("")||'<p class="muted">郵箱目前沒有信件。系統獎勵、章末揭露與好友回禮會寄到這裡。</p>';
   var facilities=[
-    ["雜貨店","寶石、洗鍊石與日用品",'<button data-action="buyWash" type="button">買洗鍊石（'+fmtNum(Math.round(900*state.market.factor))+' 魂米）</button>'+
-      Object.keys(GEM_TYPES).map(function(k){return '<button data-action="buyGem" data-gem="'+k+'" type="button">'+GEM_TYPES[k].name+'（'+fmtNum(Math.round(1200*state.market.factor))+' 魂米）</button>';}).join("")],
-    ["武器店","陳列："+esc(ensureShopStock(state).weapon.eq.name)+"（"+esc(ensureShopStock(state).weapon.eq.rarity)+"）",'<button data-action="buyEquip" data-kind="weapon" type="button">買武器（'+fmtNum(ensureShopStock(state).weapon.cost)+' 魂米）</button>'],
-    ["防具店","陳列："+esc(ensureShopStock(state).armor.eq.name)+"（"+esc(ensureShopStock(state).armor.eq.rarity)+"）",'<button data-action="buyEquip" data-kind="armor" type="button">買防具（'+fmtNum(ensureShopStock(state).armor.cost)+' 魂米）</button>'],
-    ["藥水店","回復藥水 5 秒 CD",'<button data-action="buyPotion" data-count="1" type="button">回復藥水 x1（'+potionPrice(state)+' 魂米）</button><button data-action="buyPotion" data-count="10" type="button">回復 x10（'+(potionPrice(state)*10)+' 魂米）</button>'+
-      '<button data-action="buyReturn" data-count="1" type="button">回城卷軸（'+fmtNum(Math.round(120*state.market.factor))+' 魂米）</button>'+
-      '<button data-action="buyEscape" data-count="1" type="button">逃生卷軸（'+fmtNum(Math.round(300*state.market.factor))+' 魂米）</button>'+
+    ["雜貨店",townGrade(state)+"階石頭（需 Lv"+gradeUnlockLevel(townGrade(state))+"，價錢隨階級上漲）",'<button data-action="buyEnhanceStone" type="button">買'+townGrade(state)+'階強化石（'+fmtNum(enhanceStonePrice(state))+' 魂米）</button><button data-action="buyWash" type="button">買'+townGrade(state)+'階洗鍊石（'+fmtNum(washPrice(state))+' 魂米）</button>'+
+      Object.keys(GEM_TYPES).map(function(k){return '<button data-action="buyGem" data-gem="'+k+'" type="button">'+townGrade(state)+'階'+GEM_TYPES[k].name+'（'+fmtNum(gemPrice(state))+' 魂米）</button>';}).join("")],
+    ["武器店","陳列："+esc(ensureShopStock(state).weapon.eq.name)+"（"+esc(ensureShopStock(state).weapon.eq.rarity)+"，有機率買到好品質）",'<button data-action="buyEquip" data-kind="weapon" type="button">買武器（'+fmtNum(ensureShopStock(state).weapon.cost)+' 魂米）</button>'],
+    ["防具店","陳列："+esc(ensureShopStock(state).armor.eq.name)+"（"+esc(ensureShopStock(state).armor.eq.rarity)+"，有機率買到好品質）",'<button data-action="buyEquip" data-kind="armor" type="button">買防具（'+fmtNum(ensureShopStock(state).armor.cost)+' 魂米）</button>'],
+    ["藥水店",townGrade(state)+"階回復藥水（需 Lv"+gradeUnlockLevel(townGrade(state))+"，回復 "+Math.round((0.36+townGrade(state)*0.02)*100)+"%，5 秒 CD）",'<button data-action="buyPotion" data-count="1" type="button">'+townGrade(state)+'階回復藥水 x1（'+potionPrice(state)+' 魂米）</button><button data-action="buyPotion" data-count="10" type="button">回復 x10（'+(potionPrice(state)*10)+' 魂米）</button>'+
+      '<button data-action="buyReturn" data-count="1" type="button">回城卷軸（'+fmtNum(scrollPrice(state,"return"))+' 魂米）</button>'+
+      '<button data-action="buyEscape" data-count="1" type="button">逃生卷軸（'+fmtNum(scrollPrice(state,"escape"))+' 魂米）</button>'+
       '<span class="muted">回城卷軸便宜、一般場域用；逃生卷軸貴、秘境／禁域可用並清異常；首領房兩者皆不可。</span>'],
     ["鐵匠鋪","強化・洗鍊・鑲嵌在裝備分頁",SLOTS.filter(function(slot){return p.equipment[slot];}).map(function(slot){
       return '<button data-action="enhance" data-slot="'+slot+'" type="button">強化'+SLOT_LABELS[slot]+' +'+p.equipment[slot].enhance+'</button>';}).join("")],
@@ -6402,7 +6463,7 @@ var skillTree=ensureSkillTree(state);
     ["市集","求購素材與每日情報",'<button data-action="centerTab" data-tab="market" type="button">前往市集</button>'],
     ["傳送門","已開啟至 "+state.portalFloor+"F，中央上方選樓層",'<span class="muted">蹭門練功或親手首殺，皆可。</span>'],
     ["倉庫","裝備與素材保管",'<button data-action="leftTab" data-tab="equip" type="button">開啟倉庫</button>'],
-    ["郵箱","系統獎勵與好友贈禮",'<button data-action="sendGift" type="button">寄贈禮給隊友（500 魂米）</button>']
+    ["郵箱","系統獎勵與好友贈禮",'<button data-action="sendGift" type="button">寄贈禮給隊友（'+fmtNum(giftCost(state))+' 魂米）</button>']
   ];
   var townHtml='<h3>城鎮設施（限城鎮交易）</h3><div class="facility-grid">'+
     facilities.map(function(f){
@@ -6412,7 +6473,7 @@ var skillTree=ensureSkillTree(state);
     ''+
     '<h3>郵箱（'+(state.mailbox||[]).filter(function(m){return !m.claimed;}).length+' 封未領取）</h3>'+mailHtml;
   var recruitHtml='<h3>冒險者公會（招募登塔者）</h3>'+
-      '<h3>自訂 NPC 登錄（'+fmtNum(CONFIG.customNpcCost)+' 魂米）</h3>'+
+      '<h3>自訂 NPC 登錄（'+fmtNum(customNpcCost(state))+' 魂米）</h3>'+
       ''+
       '<div class="row"><input id="customName" maxlength="12" placeholder="自訂 NPC 名字">'+
       '<select id="customStyle">'+Object.keys(STYLES).map(function(k){return '<option value="'+k+'">'+STYLES[k].name+'</option>';}).join("")+'</select>'+
@@ -6976,13 +7037,14 @@ document.addEventListener("click",function(ev){
   }
   else if(action==="storyToastGo"){ state.storyToast=""; uiState.page="action"; uiState.storyModalOpen=true; uiState.storyModalClosedIdx=-1; uiState.storyModalIdx=state.story?state.story.idx:-1; }
   else if(action==="storyToastClose") state.storyToast="";
-  else if(action==="socketGem"||action==="unsocketGem"||action==="wash"||action==="buyGem"||action==="buyWash"||action==="buyEquip"||action==="claimMail"||action==="sendGift"||action==="depositItem"||action==="withdrawItem"||action==="expandWarehouse"||action==="depositMats"||action==="withdrawMats"){
+  else if(action==="socketGem"||action==="unsocketGem"||action==="wash"||action==="buyGem"||action==="buyWash"||action==="buyEnhanceStone"||action==="buyEquip"||action==="claimMail"||action==="sendGift"||action==="depositItem"||action==="withdrawItem"||action==="expandWarehouse"||action==="depositMats"||action==="withdrawMats"){
     if(p.zone!=="town"&&action!=="claimMail") result={ok:false,msg:"城鎮設施要在城鎮使用，先回城吧。"};
     else if(action==="socketGem"){ result=socketGem(state,btn.getAttribute("data-slot"),btn.getAttribute("data-gem")); if(result&&result.ok){uiState.gemUseOpen=false;uiState.gemUse=null;} }
     else if(action==="unsocketGem") result=unsocketGem(state,btn.getAttribute("data-slot"));
     else if(action==="wash") result=washAffixes(state,btn.getAttribute("data-slot"));
     else if(action==="buyGem") result=buyGem(state,btn.getAttribute("data-gem"));
     else if(action==="buyWash") result=buyWashStone(state);
+    else if(action==="buyEnhanceStone") result=buyEnhanceStone(state);
     else if(action==="buyEquip") result=buyEquipment(state,btn.getAttribute("data-kind"));
     else if(action==="claimMail") result=claimMail(state,btn.getAttribute("data-id"));
     else if(action==="sendGift") result=sendGift(state);
