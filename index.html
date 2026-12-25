@@ -986,11 +986,34 @@ section.panel,.group,.card,.facility,.life-cell,.skill-slot,.config-slot,.axis-c
 .talent-node-v4.maxed{border-color:#d4a017;box-shadow:inset 0 0 0 1px #d4a017}
 .settings-grid .setrow,.settings-grid .setrow label{justify-content:flex-start!important;text-align:left!important}
 @media(max-width:900px){.monsters{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,96px);height:198px}.monsters.rows-3{grid-template-rows:repeat(3,96px);height:300px}.eq-total-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ledger-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* v4.5 記錄最近項＋瑕疵同步：主架構不變 */
+.monsters{grid-template-rows:repeat(2,78px);height:162px}
+.monsters.rows-3{grid-template-rows:repeat(3,78px);height:246px}
+.monster{height:78px;min-height:78px;max-height:78px}
+.monster-zone,.monster-zone.compact{min-height:0}
+.monster .mname{white-space:nowrap;flex-wrap:nowrap}
+.monster .mhp{display:block;white-space:nowrap;overflow:hidden;text-overflow:clip;font-size:12px}
+.monster .mhit{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.right-log .feed{max-height:38dvh;overflow-y:auto}
+.eq-slim .eq-meta{white-space:nowrap!important;overflow:hidden;text-overflow:clip;overflow-wrap:normal!important;font-size:11px;letter-spacing:-.2px}
+.eq-slim .eq-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.worn-grid,.equip-main .bag-list{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.skill-top{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch}
+.skill-points{order:-1;flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.config-slots{flex:1 1 100%}
+.talent-node-v4 .n2{white-space:nowrap;flex-wrap:nowrap}
+.talent-node-v4 .dots{white-space:nowrap;letter-spacing:1px}
+.quest-left-row{padding:3px 0}
+.left-track .track-box{font-size:12.5px}
+.ledger th{text-align:right}.ledger th:nth-child(5),.ledger td.ledger-detail{text-align:left}
+.ledger-detail-grid{grid-template-columns:repeat(2,minmax(150px,1fr))}
+@media(max-width:900px){.monsters{grid-template-rows:repeat(2,78px);height:162px}.monsters.rows-3{grid-template-rows:repeat(3,78px);height:246px}.ledger-detail-grid{grid-template-columns:repeat(2,minmax(120px,1fr))}}
 </style>
 </head>
 <body>
 <header>
-  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v4.4（1–100F）</span></div>
+  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v4.5（1–100F）</span></div>
   <div id="topStatus" class="top-status" aria-live="polite"></div>
   <div class="row">
     <span id="clock" class="tag"></span>
@@ -1172,6 +1195,27 @@ function learnSkill(state,nodeId){
   t.learned[nodeId]=(t.learned[nodeId]||0)+1;
   pushLog(state,"技能「"+node.name+"」投入至 "+t.learned[nodeId]+"／"+node.maxPoints+" 點（"+node.axisName+"・"+node.sideName+"・路徑 "+node.path+"・"+node.typeName+"），剩餘技能點 "+skillPointsLeft(state)+"。");
   return {ok:true,msg:"「"+node.name+"」"+t.learned[nodeId]+"／"+node.maxPoints+" 點"};
+}
+function skillRefundCost(state){var p=state.player;return !p||p.level<10?0:p.level*10;}
+function unlearnSkill(state,nodeId){
+  var p=state.player; if(!p) return {ok:false,msg:"尚無角色"};
+  var node=SKILL_NODE_BY_ID[nodeId]; if(!node) return {ok:false,msg:"未知技能節點"};
+  var t=ensureSkillTree(state), pts=t.learned[nodeId]||0;
+  if(pts<=0) return {ok:false,msg:"「"+node.name+"」尚未投入點數"};
+  if(pts-1<=0){
+    var child=node.children.map(function(id){return SKILL_NODE_BY_ID[id];}).filter(function(c){return c&&t.learned[c.id];})[0];
+    if(child) return {ok:false,msg:"「"+child.name+"」需要「"+node.name+"」作父節點，先退子節點才能退到 0"};
+  }
+  var cost=skillRefundCost(state);
+  if(p.gold<cost) return {ok:false,msg:"魂米不足，退 1 點需 "+cost+" 魂米（Lv10 前免費，之後等級×10）"};
+  if(cost) addGold(state,-cost,"技能退點");
+  t.learned[nodeId]=pts-1; if(t.learned[nodeId]<=0) delete t.learned[nodeId];
+  if(!t.learned[nodeId]){
+    t.config=t.config.filter(function(id){return id!==nodeId;});
+    t.supportBranches=(t.supportBranches||[]).map(function(b){return b&&b.activeId===nodeId?null:b;});
+  }
+  pushLog(state,"技能「"+node.name+"」退回 1 點，剩 "+(t.learned[nodeId]||0)+"／"+node.maxPoints+" 點"+(cost?"，花費 "+cost+" 魂米":"（免費）")+"，可用技能點 "+skillPointsLeft(state)+"。");
+  return {ok:true,msg:"「"+node.name+"」退 1 點"+(cost?"，花費 "+cost+" 魂米":"")};
 }
 function configSkill(state,nodeId){
   var p=state.player; if(!p) return {ok:false,msg:"尚無角色"};
@@ -1472,7 +1516,45 @@ var ACHIEVEMENTS=[
  {id:"a_rich3",cat:"財富",name:"市集達人",desc:"NPC 市場交易 30 次",metric:"trades",goal:30,bonus:{gold:0.02}},
  {id:"a_life1",cat:"生活",name:"生活入門",desc:"生活技能等級合計 10",metric:"lifeLevels",goal:10,bonus:{exp:0.01}},
  {id:"a_life2",cat:"生活",name:"百工職人",desc:"生活技能等級合計 40",metric:"lifeLevels",goal:40,bonus:{drop:0.02}},
- {id:"a_life3",cat:"生活",name:"自給自足",desc:"累計取得素材 1000 份",metric:"materials",goal:1000,bonus:{hp:0.03}}
+ {id:"a_life3",cat:"生活",name:"自給自足",desc:"累計取得素材 1000 份",metric:"materials",goal:1000,bonus:{hp:0.03}},
+ {id:"a_kill4",cat:"戰鬥",name:"清場專家",desc:"累計擊倒 50000 隻",metric:"kills",goal:50000,bonus:{atk:0.01}},
+ {id:"a_lv3",cat:"戰鬥",name:"塔中強者",desc:"角色達到 Lv80",metric:"level",goal:80,bonus:{hp:0.01}},
+ {id:"a_lv4",cat:"戰鬥",name:"百級登塔者",desc:"角色達到 Lv100",metric:"level",goal:100,bonus:{atk:0.02}},
+ {id:"a_bossrun1",cat:"首領",name:"首領挑戰者",desc:"挑戰首領 10 次",metric:"bossRuns",goal:10,bonus:{def:0.01}},
+ {id:"a_bossrun2",cat:"首領",name:"首領常客",desc:"挑戰首領 50 次",metric:"bossRuns",goal:50,bonus:{atk:0.01}},
+ {id:"a_bossrun3",cat:"首領",name:"首領剋星",desc:"挑戰首領 200 次",metric:"bossRuns",goal:200,bonus:{atk:0.02}},
+ {id:"a_first1",cat:"首領",name:"親手開門",desc:"親手首殺 1 名首領",metric:"firstKills",goal:1,bonus:{exp:0.01}},
+ {id:"a_first2",cat:"首領",name:"半塔首殺者",desc:"親手首殺 25 名首領",metric:"firstKills",goal:25,bonus:{hp:0.01}},
+ {id:"a_first3",cat:"首領",name:"百層見證人",desc:"親手首殺 50 名首領",metric:"firstKills",goal:50,bonus:{atk:0.02}},
+ {id:"a_visit1",cat:"探索",name:"初探高層",desc:"親自踏入 10F",metric:"visited",goal:10,bonus:{exp:0.01}},
+ {id:"a_visit2",cat:"探索",name:"深入星環",desc:"親自踏入 60F",metric:"visited",goal:60,bonus:{drop:0.01}},
+ {id:"a_visit3",cat:"探索",name:"登頂之路",desc:"親自踏入 90F",metric:"visited",goal:90,bonus:{exp:0.02}},
+ {id:"a_portal1",cat:"探索",name:"傳送門跟隨者",desc:"傳送門開啟至 25F",metric:"portal",goal:25,bonus:{exp:0.01}},
+ {id:"a_portal2",cat:"探索",name:"高層蹭門者",desc:"傳送門開啟至 75F",metric:"portal",goal:75,bonus:{gold:0.01}},
+ {id:"a_clear1",cat:"樓層",name:"攻略見證",desc:"攻略至 25F",metric:"cleared",goal:25,bonus:{exp:0.01}},
+ {id:"a_clear2",cat:"樓層",name:"攻略後援",desc:"攻略至 75F",metric:"cleared",goal:75,bonus:{hp:0.01}},
+ {id:"a_species1",cat:"收集",name:"魔物圖鑑家",desc:"見過 300 種魔物",metric:"species",goal:300,bonus:{drop:0.01}},
+ {id:"a_species2",cat:"收集",name:"百層博物館",desc:"見過 600 種魔物",metric:"species",goal:600,bonus:{drop:0.02}},
+ {id:"a_mat1",cat:"收集",name:"素材大戶",desc:"累計取得素材 5000 份",metric:"materials",goal:5000,bonus:{gold:0.01}},
+ {id:"a_party1",cat:"隊伍",name:"結伴同行",desc:"隊伍達到 3 人",metric:"party",goal:3,bonus:{exp:0.01}},
+ {id:"a_party2",cat:"隊伍",name:"滿編小隊",desc:"隊伍達到 5 人",metric:"party",goal:5,bonus:{hp:0.01}},
+ {id:"a_party3",cat:"隊伍",name:"大隊登塔",desc:"隊伍達到 8 人",metric:"party",goal:8,bonus:{atk:0.01}},
+ {id:"a_recruit1",cat:"社交",name:"人緣登塔者",desc:"累計招募成功 25 人",metric:"recruits",goal:25,bonus:{exp:0.01}},
+ {id:"a_shadow1",cat:"社交",name:"真人同行",desc:"真人影子隊友 1 人",metric:"shadows",goal:1,bonus:{exp:0.01}},
+ {id:"a_shadow2",cat:"社交",name:"五人私服",desc:"真人影子隊友 4 人",metric:"shadows",goal:4,bonus:{hp:0.01}},
+ {id:"a_arena1",cat:"競技",name:"競技初勝",desc:"競技獲勝 1 場",metric:"arenaWins",goal:1,bonus:{atk:0.01}},
+ {id:"a_arena2",cat:"競技",name:"競技高手",desc:"競技獲勝 25 場",metric:"arenaWins",goal:25,bonus:{atk:0.01}},
+ {id:"a_arena3",cat:"競技",name:"競技傳說",desc:"競技獲勝 100 場",metric:"arenaWins",goal:100,bonus:{atk:0.02}},
+ {id:"a_rating1",cat:"競技",name:"評分攀升",desc:"競技評分達到 1200",metric:"arenaRating",goal:1200,bonus:{def:0.01}},
+ {id:"a_rating2",cat:"競技",name:"評分王者",desc:"競技評分達到 1500",metric:"arenaRating",goal:1500,bonus:{atk:0.01}},
+ {id:"a_trade1",cat:"財富",name:"市集老手",desc:"NPC 市場交易 100 次",metric:"trades",goal:100,bonus:{gold:0.01}},
+ {id:"a_gold1",cat:"財富",name:"百萬魂米",desc:"持有 1000000 魂米",metric:"gold",goal:1000000,bonus:{gold:0.02}},
+ {id:"a_life4",cat:"生活",name:"百工大師",desc:"生活技能等級合計 100",metric:"lifeLevels",goal:100,bonus:{drop:0.01}},
+ {id:"a_day1",cat:"世界",name:"塔中一週",desc:"世界時間達到第 7 天",metric:"days",goal:7,bonus:{exp:0.01}},
+ {id:"a_day2",cat:"世界",name:"塔中一月",desc:"世界時間達到第 30 天",metric:"days",goal:30,bonus:{hp:0.01}},
+ {id:"a_honor1",cat:"世界",name:"榮譽見證",desc:"記錄首通榮譽 10 層",metric:"honors",goal:10,bonus:{exp:0.01}},
+ {id:"a_honor2",cat:"世界",name:"榮譽史官",desc:"記錄首通榮譽 50 層",metric:"honors",goal:50,bonus:{gold:0.01}},
+ {id:"a_deathseen1",cat:"世界",name:"悼念者",desc:"見證 100 名登塔者逝去",metric:"deathSeen",goal:100,bonus:{def:0.01}}
 ];
 function defaultAchievements(){return {unlocked:[]};}
 function ensureAchievements(state){
@@ -4424,7 +4506,7 @@ if(typeof module!=="undefined"&&module.exports){
     isProtectedEquip:isProtectedEquip,ensureAutoSell:ensureAutoSell,addGold:addGold,
     ledgerSummary:ledgerSummary,buyFood:buyFood,ensureCodex:ensureCodex,
     SKILL_AXES:SKILL_AXES,SKILL_NODES:SKILL_NODES,SKILL_NODE_BY_ID:SKILL_NODE_BY_ID,
-    ensureSkillTree:ensureSkillTree,learnSkill:learnSkill,configSkill:configSkill,
+    ensureSkillTree:ensureSkillTree,learnSkill:learnSkill,unlearnSkill:unlearnSkill,skillRefundCost:skillRefundCost,configSkill:configSkill,
     moveSkillConfig:moveSkillConfig,resetSkillTree:resetSkillTree,
     skillPointsTotal:skillPointsTotal,skillPointsLeft:skillPointsLeft,skillPointsSpent:skillPointsSpent,skillMasteryOf:skillMasteryOf,
     skillPassiveBonus:skillPassiveBonus,castConfiguredSkill:castConfiguredSkill,
@@ -4739,7 +4821,7 @@ function monsterCardsHtml(){
       '<div class="mname" title="'+esc(m.name)+' '+esc(m.label)+'"><span class="mname-t">'+esc(m.name)+' '+esc(m.label)+'</span><span class="tag">Lv'+m.level+'</span>'+
       (locked?'<span class="locktag">◎ 鎖定</span>':"")+(m.alive?"":'<span class="locktag">擊倒</span>')+'</div>'+
       '<div class="bar hp"><i style="width:'+pct+'%"></i></div>'+
-       '<div class="mhp"><span>HP</span><span>'+Math.ceil(m.hp).toLocaleString('zh-TW')+'／'+m.maxHp.toLocaleString('zh-TW')+'</span></div><div class="muted">攻擊 '+Math.round(m.atk||0).toLocaleString('zh-TW')+'・異常 '+(m.status?esc(m.status):locked?"鎖定中":m.alive?"無":"擊倒")+'</div>'+
+       '<div class="mhp">HP '+Math.ceil(m.hp).toLocaleString('zh-TW')+'／'+m.maxHp.toLocaleString('zh-TW')+((m.status||!m.alive)?'・異常 '+(m.status?esc(m.status):"擊倒"):"")+'</div>'+
       (m.lastHit?'<div class="muted mhit" title="'+esc(m.lastHit)+'">'+esc(m.lastHit)+'</div>':"")+'</div>';
   }).join("");
   var pads=""; for(var pi=shown.length;pi<slots;pi++) pads+='<div class="monster empty-slot" aria-hidden="true"></div>';
@@ -5113,7 +5195,7 @@ function trackingHtml(){
     html+='<div class="quest-left-row"><div><b>系統・討伐「'+esc(offer.monster)+'」</b><div class="muted">到第 '+offer.floor+' 層城鎮接取</div></div><div class="quest-left-actions"><button data-action="trackQuest" data-kind="system" type="button">帶路</button>'+
       '<button data-action="acceptSystemQuest" type="button"'+(state.player.zone==="town"&&state.player.floor===offer.floor?' class="primary"':' disabled title="限第 '+offer.floor+' 層城鎮接取"')+'>接取</button></div></div>';
   }
-  html+='<h3>支線・百層見聞錄</h3>'+SIDE_QUESTS.map(function(q){
+  html+='<h3>支線・百層見聞錄（接近完成）</h3>'+SIDE_QUESTS.filter(function(q){return !state.quests.sideClaimed[q.id];}).sort(function(a,b){return questMetric(state,b.metric)/b.goal-questMetric(state,a.metric)/a.goal;}).slice(0,3).map(function(q){
     var curq=questMetric(state,q.metric), claimed=!!state.quests.sideClaimed[q.id];
     return '<div class="quest-left-row"><div><b>'+esc(q.title)+'</b><div class="muted">'+esc(q.desc)+' '+Math.min(curq,q.goal)+'／'+q.goal+'</div></div><div class="quest-left-actions"><button data-action="trackQuest" data-kind="side" data-id="'+q.id+'" type="button">帶路</button>'+
       (claimed?'<span class="muted">已領</span>':'<button data-action="claimQuest" data-line="side" data-id="'+q.id+'" type="button"'+(curq>=q.goal?' class="primary"':' disabled title="尚未完成"')+'>領獎</button>')+'</div></div>';
@@ -5713,7 +5795,7 @@ var skillTree=ensureSkillTree(state);
     var shape=n.type==="active"?"◆":n.type==="support"?"●":"■";
     var pts=skillNodePoints(state,n), dots=""; for(var di=0;di<n.maxPoints;di++) dots+=di<pts?"●":"○";
     return '<button class="talent-node-v4 '+(pts?"learned":"")+(stt==="maxed"?" maxed":stt==="available"?" available":pts?"":" locked")+(spine?" spine":"")+(selNode&&selNode.id===n.id?" selected":"")+
-      '" data-action="selectSkill" data-id="'+n.id+'" type="button" title="'+esc(n.name)+'・'+n.typeName+'・'+(n.depth+1)+' 階">'+
+      '" data-action="selectSkill" data-id="'+n.id+'" type="button" title="'+esc(n.name)+'・'+n.typeName+'・'+(n.depth+1)+' 階（左鍵加點・右鍵退點）">'+
       '<span class="n1"><span class="shape '+n.type+'">'+shape+'</span>'+esc(n.name)+'</span>'+
       '<span class="n2"><span class="dots">'+dots+'</span><span>'+pts+'／'+n.maxPoints+'・'+nodeStatusText(n)+'</span></span></button>';
   }
@@ -5741,13 +5823,14 @@ var skillTree=ensureSkillTree(state);
     '<div class="kv"><span>熟練</span><b>Lv'+skillMasteryLevelOf(state,selNode.name)+'／10（'+skillMasteryCasts(state,selNode.name)+' 次）</b></div>'+
     '<div class="muted">父節點 '+(selNode.prereq?esc(SKILL_NODE_BY_ID[selNode.prereq].name):"無")+'<br>往下 '+childText+'</div>'+
     '<div class="row">'+(selStatus==="available"?'<button class="primary" data-action="learnSkill" data-id="'+selNode.id+'" type="button">'+(selLearned?"再投入 1 點":"學習 1 點")+'</button>':selStatus==="maxed"?'<span class="tag">已點滿</span>':'<button class="primary" type="button" disabled>'+nodeStatusText(selNode)+'</button>')+
-      (selLearned&&selNode.type==="active"?'<button class="primary" data-action="configSkill" data-id="'+selNode.id+'" type="button">'+(selInConfig?"卸下配置":"配置到主動格")+'</button>':selLearned?'<span class="tag">已生效</span>':"")+'</div></aside>';
+      (selLearned&&selNode.type==="active"?'<button class="primary" data-action="configSkill" data-id="'+selNode.id+'" type="button">'+(selInConfig?"卸下配置":"配置到主動格")+'</button>':selLearned?'<span class="tag">已生效</span>':"")+
+      (selLearned?'<button data-action="unlearnSkill" data-id="'+selNode.id+'" type="button">退 1 點（'+(skillRefundCost(state)?skillRefundCost(state)+" 魂米":"免費")+'）</button>':"")+'</div><div class="muted">左鍵點節點加點・右鍵退點</div></aside>';
   var configSlots=[0,1,2,3].map(function(i){
     var node=SKILL_NODE_BY_ID[skillTree.config[i]];
     var branch=node?supportBranchOf(state,i):null, sTier=node?supportTierFor(state,node.name):0;
     return '<div class="config-slot"><b>主動 '+(i+1)+'</b> '+(node?esc(node.name)+' <span class="muted">CD '+node.cd+'s・'+activeSkillTier(state,node.name)+'階</span>'+
-      '<div class="capsules"><button class="capsule" data-action="supportBranch" data-slot="'+i+'" data-side="left" type="button"'+(sTier>=1?"":" disabled")+'>左護持'+(branch&&branch.side==="left"?" ✓":"")+'</button>'+
-      '<button class="capsule" data-action="supportBranch" data-slot="'+i+'" data-side="right" type="button"'+(sTier>=1?"":" disabled")+'>右破勢'+(branch&&branch.side==="right"?" ✓":"")+'</button>'+
+      '<div class="capsules"><button class="capsule" data-action="supportBranch" data-slot="'+i+'" data-side="left" type="button"'+(sTier>=1?"":" disabled")+' title="插在此主動技能：施放時護盾回復">左護持・盾回'+(branch&&branch.side==="left"?" ✓":"")+'</button>'+
+      '<button class="capsule" data-action="supportBranch" data-slot="'+i+'" data-side="right" type="button"'+(sTier>=1?"":" disabled")+' title="插在此主動技能：施放時增傷破勢">右破勢・增傷'+(branch&&branch.side==="right"?" ✓":"")+'</button>'+
       '<button class="capsule" data-action="moveSkill" data-id="'+node.id+'" data-dir="-1" type="button">↑</button>'+
       '<button class="capsule" data-action="configSkill" data-id="'+node.id+'" type="button">卸下</button></div>':
       '<span class="muted">空（點節點配置）</span>')+'</div>';
@@ -6128,6 +6211,7 @@ var skillTree=ensureSkillTree(state);
     '</main>'+storyModalHtml();
   var al2=document.getElementById("arenaLog"); if(al2) al2.scrollTop=al2.scrollHeight;
   var chatList=document.getElementById("chatList"); if(chatList) chatList.scrollTop=chatList.scrollHeight;
+  var feedEl=document.querySelector(".right-log .feed"); if(feedEl) feedEl.scrollTop=0;
   bindImport(); bindSettings(); bindChat(); enhanceV3();
 }
 function bindChat(){
@@ -6398,6 +6482,13 @@ function handleServerAction(action){
   }
 }
 document.addEventListener("pointerdown",function(){uiState.lastPointerAt=Date.now();},true);
+document.addEventListener("contextmenu",function(ev){
+  var btn=ev.target.closest('[data-action="selectSkill"]'); if(!btn) return;
+  ev.preventDefault(); if(!state||!state.player) return;
+  uiState.skillSel=btn.getAttribute("data-id");
+  var ur=unlearnSkill(state,btn.getAttribute("data-id")); if(ur&&!ur.ok) pushLog(state,ur.msg);
+  save(); render();
+});
 document.addEventListener("click",function(ev){
   var btn=ev.target.closest("[data-action]"); if(!btn) return;
   var action=btn.getAttribute("data-action");
@@ -6498,7 +6589,7 @@ document.addEventListener("click",function(ev){
   if(action==="bossClose"){ uiState.bossReplay=null; if(state&&state.player&&state.player.zone==="boss") state.player.encounter=null; render(); return; }
   if(action==="rail"){ uiState.page="action"; render(); return; }
   if(action==="logExpand"){ uiState.logExpanded=!uiState.logExpanded; render(); return; }
-  if(action==="selectSkill"){ uiState.skillSel=btn.getAttribute("data-id"); render(); return; }
+  if(action==="selectSkill"){ uiState.skillSel=btn.getAttribute("data-id"); var lr=learnSkill(state,btn.getAttribute("data-id")); if(lr&&!lr.ok) pushLog(state,lr.msg); save(); render(); return; }
   if(action==="survivalToggle"){ uiState.survivalOpen=!uiState.survivalOpen; render(); return; }
   if(action==="toggleAutoSearch"){ if(state&&state.player){var _set=ensureSettings(state.settings);_set.autoSearch=!_set.autoSearch;if(_set.autoSearch)state.player.manualTownStay=false;save();} render(); return; }
   if(action==="openStoryModal"){ uiState.storyModalOpen=true; uiState.storyModalClosedIdx=-1; uiState.storyModalIdx=state&&state.story?state.story.idx:-1; render(); return; }
@@ -6643,6 +6734,7 @@ document.addEventListener("click",function(ev){
   else if(action==="codexSearch"){ var cq=document.getElementById("codexQuery"); uiState.codexQuery=cq?cq.value:""; }
   else if(action==="codexFilter"){ uiState.codexFilter=btn.getAttribute("data-filter"); }
   else if(action==="learnSkill") result=learnSkill(state,btn.getAttribute("data-id"));
+  else if(action==="unlearnSkill") result=unlearnSkill(state,btn.getAttribute("data-id"));
   else if(action==="configSkill") result=configSkill(state,btn.getAttribute("data-id"));
   else if(action==="supportBranch") result=chooseSupportBranch(state,parseInt(btn.getAttribute("data-slot"),10)||0,btn.getAttribute("data-side"));
   else if(action==="moveSkill") result=moveSkillConfig(state,btn.getAttribute("data-id"),
