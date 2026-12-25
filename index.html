@@ -5,75 +5,83 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>星環之塔</title>
 <style>
-:root{--gap:.5rem;--pad:.6rem;--pad-s:.45rem;--radius:9px;--fs-title:1.02rem;--fs-body:.92rem;--fs-small:.83rem;--fs-xs:.78rem;
+:root{--gap:.35rem;--pad:.45rem;--pad-s:.32rem;--radius:7px;--fs-title:.95rem;--fs-body:.8125rem;--fs-small:.75rem;--fs-xs:.7rem;
 --bg:#0d1020;--panel:#171b31;--panel2:#1f2442;--text:#e8eaf6;--muted:#a7b0d4;--accent:#ffb454;--accent2:#6ee7c8;--danger:#ff8095;--border:#2e3566;--bar:#ffb454}
 html[data-theme="bw"]{--bg:#0d0d0d;--panel:#181818;--panel2:#212121;--text:#f4f4f4;--muted:#bcbcbc;--accent:#fff;--accent2:#e2e2e2;--danger:#fff;--border:#4a4a4a;--bar:#fff}
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
-body{font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--text);line-height:1.5;font-size:var(--fs-body);font-variant-numeric:tabular-nums}
-header{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;justify-content:space-between;padding:.45rem .8rem;border-bottom:1px solid var(--border);background:var(--panel)}
-header h1{display:inline;font-size:1.2rem;margin:0 .6rem 0 0;letter-spacing:.14em;white-space:nowrap}
-header .sub{color:var(--muted);font-size:var(--fs-small);white-space:nowrap}
-main{display:grid;grid-template-columns:minmax(0,19fr) minmax(0,56fr) minmax(0,25fr);gap:var(--gap);padding:var(--gap);max-width:1920px;margin:0 auto;align-items:start}
-.col{min-width:0;display:flex;flex-direction:column;gap:var(--gap)}
-.col>section.panel{flex:0 1 auto}
-#colRight{position:sticky;top:var(--gap)}
-#colLeft{position:sticky;top:var(--gap);max-height:calc(100dvh - 4.2rem);overflow:auto;scrollbar-width:thin}
-#colRight>section.panel{display:flex;flex-direction:column;height:calc(100dvh - 4.2rem);min-height:24rem}
-#colRight .info-body{flex:0 1 auto;max-height:52vh;overflow:auto;min-height:0;scrollbar-width:thin}
+body{font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--text);line-height:1.35;font-size:var(--fs-body);font-variant-numeric:tabular-nums}
+header{display:flex;flex-wrap:nowrap;gap:.4rem;align-items:center;justify-content:space-between;padding:.25rem .55rem;overflow:hidden;white-space:nowrap;border-bottom:1px solid var(--border);background:var(--panel)}
+header h1{display:inline;font-size:1rem;margin:0 .45rem 0 0;letter-spacing:.14em;white-space:nowrap}
+header .sub{color:var(--muted);font-size:var(--fs-small);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}header>div{min-width:0}header .row{flex-wrap:nowrap;flex:none}
+main{display:grid;grid-template-columns:minmax(0,24fr) minmax(0,50fr) minmax(0,26fr);gap:var(--gap);padding:var(--gap);max-width:1920px;margin:0 auto;align-items:start}
+.col{min-width:0;min-height:0;display:flex;flex-direction:column;gap:var(--gap)}
+.col>section.panel{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+#colRight .info-body{flex:1 1 auto;overflow:auto;min-height:0;scrollbar-width:thin}
 #colRight ul.feed{max-height:none}
-.info-fill{flex:1 0 auto;display:flex;flex-direction:column;justify-content:space-evenly;gap:.15rem;margin-top:.45rem;border-top:1px solid var(--border);padding-top:.4rem;overflow-x:hidden;overflow-y:auto;min-height:0;min-width:0}
+.info-fill{flex:0 1 auto;display:flex;flex-direction:column;gap:.1rem;margin-top:.3rem;border-top:1px solid var(--border);padding-top:.3rem;overflow-x:hidden;overflow-y:auto;min-height:0;min-width:0;max-height:46%}
 .info-fill h3{margin:0}
-.info-fill .kv{padding:.24rem 0}
-#colCenter>section.panel{min-height:calc(100dvh - 4.2rem);display:flex;flex-direction:column}
-.logwrap{margin-top:auto;padding-top:.55rem}
+.info-fill .kv{padding:.12rem 0}
+.char-fixed{flex:none}
+.func-area{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;border-top:1px solid var(--border);padding-top:.3rem;margin-top:.3rem}
+.tabbody{flex:1 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;padding-right:.15rem}
+.battle-fixed{flex:0 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;max-height:48%}
+.logwrap{flex:none;height:7.2rem;overflow:auto;scrollbar-width:thin;border-top:1px solid var(--border);padding-top:.3rem;margin-top:.3rem}
+.logwrap ul.feed{max-height:none;overflow:visible}
+@media(min-width:761px){
+ html,body{height:100dvh;overflow:hidden}
+ body{display:flex;flex-direction:column}
+ header{flex:none}
+ #app{flex:1 1 auto;min-height:0;overflow:auto}
+ main{height:100%;align-items:stretch}
+}
 #colLeft .kv{grid-template-columns:minmax(5.4em,44%) minmax(0,1fr)}
 #colLeft .kv>span{white-space:normal;overflow:visible;text-overflow:clip;word-break:keep-all}
 #colLeft .kv>b{white-space:normal;overflow-wrap:anywhere}
-.invrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.5rem;align-items:center;padding:.3rem 0;border-bottom:1px dotted color-mix(in srgb,var(--border) 55%,transparent)}
+.invrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.4rem;align-items:center;padding:.2rem 0;border-bottom:1px dotted color-mix(in srgb,var(--border) 55%,transparent)}
 .invrow:last-child{border-bottom:0}
 .invrow .item-name{font-weight:600;overflow-wrap:anywhere;line-height:1.4}
 .invrow .item-sub{color:var(--muted);font-size:var(--fs-small);line-height:1.4;white-space:nowrap}
 section.panel{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:var(--pad);min-width:0}
-section.panel h2{font-size:var(--fs-title);margin:0 0 .45rem;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-section.panel h3{font-size:.9rem;margin:.55rem 0 .3rem;color:var(--accent2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+section.panel h2{font-size:var(--fs-title);margin:0 0 .3rem;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+section.panel h3{font-size:.85rem;margin:.4rem 0 .2rem;color:var(--accent2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 section.panel h3>button{width:100%;text-align:left;margin:0;white-space:normal;overflow:visible;line-height:1.4}
-p{margin:.35rem 0}
-button{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:7px;padding:.32rem .6rem;cursor:pointer;font-size:.88rem;margin:.12rem .12rem .12rem 0;white-space:nowrap;line-height:1.35}
+p{margin:.25rem 0}
+button{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:.2rem .45rem;cursor:pointer;font-size:.8rem;margin:.08rem .08rem .08rem 0;white-space:nowrap;line-height:1.3}
 button:hover{border-color:var(--accent)}
 button:disabled{opacity:.45;cursor:not-allowed}
 button.primary{background:var(--accent);color:#141414;font-weight:700;border-color:var(--accent)}
 html[data-theme="bw"] button.primary{color:#111}
-input,select{background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:.3rem .45rem;max-width:100%;font-size:.9rem}
-label{font-size:.88rem;color:var(--muted)}
-.row{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}
-.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.6rem;align-items:center;font-size:.9rem;padding:.14rem 0;border-bottom:1px dotted color-mix(in srgb,var(--border) 55%,transparent)}
+input,select{background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:5px;padding:.18rem .35rem;max-width:100%;font-size:.82rem}
+label{font-size:.82rem;color:var(--muted)}
+.row{display:flex;flex-wrap:wrap;gap:.25rem;align-items:center}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.45rem;align-items:center;font-size:.82rem;padding:.08rem 0;border-bottom:1px dotted color-mix(in srgb,var(--border) 55%,transparent)}
 .kv:last-child{border-bottom:0}
 .kv>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kv>b{text-align:right;white-space:nowrap;font-weight:600}
 .kv.wrap>span{white-space:normal}
 .muted{color:var(--muted);font-size:var(--fs-small)}
-.bar{height:9px;background:var(--bg);border:1px solid var(--border);border-radius:5px;overflow:hidden;margin:.15rem 0 .4rem}
+.bar{height:7px;background:var(--bg);border:1px solid var(--border);border-radius:5px;overflow:hidden;margin:.1rem 0 .28rem}
 .bar>i{display:block;height:100%;background:var(--bar)}
 .bar.hp>i{background:var(--danger)}
 html[data-theme="bw"] .bar.hp>i{background:#fff}
 ul.feed{list-style:none;margin:0;padding:0;font-size:var(--fs-small);max-height:46vh;overflow:auto;scrollbar-width:thin}
-ul.feed li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.45rem;padding:.22rem 0;border-bottom:1px dashed var(--border);line-height:1.45}
+ul.feed li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.35rem;padding:.14rem 0;border-bottom:1px dashed var(--border);line-height:1.35}
 ul.feed li .muted{white-space:nowrap}
-.chips{display:flex;flex-wrap:wrap;gap:.3rem;margin:.3rem 0}
+.chips{display:flex;flex-wrap:wrap;gap:.22rem;margin:.2rem 0}
 .tag{display:inline-block;border:1px solid var(--border);border-radius:20px;padding:.02rem .5rem;font-size:var(--fs-xs);color:var(--muted);white-space:nowrap;line-height:1.5}
-.card{border:1px solid var(--border);border-radius:8px;padding:var(--pad-s) .55rem;margin:.35rem 0;background:var(--panel2);min-width:0}
+.card{border:1px solid var(--border);border-radius:7px;padding:var(--pad-s) .4rem;margin:.25rem 0;background:var(--panel2);min-width:0}
 .card>b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:inline-block;max-width:100%;vertical-align:bottom}
-.monsters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;margin:.25rem 0 .35rem}
-.monster{border:1px solid var(--border);border-radius:9px;padding:.38rem .5rem;background:var(--panel2);min-width:0}
+.monsters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.28rem;margin:.18rem 0 .25rem}
+.monster{border:1px solid var(--border);border-radius:7px;padding:.26rem .38rem;background:var(--panel2);min-width:0}
 .monster.locked{outline:2px solid var(--accent);outline-offset:1px}
 .monster.dead{opacity:.45;filter:grayscale(1)}
-.monster .mname{font-weight:700;font-size:.95rem;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.monster .mname{font-weight:700;font-size:.88rem;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .monster .mhp{display:flex;justify-content:space-between;gap:.5rem;white-space:nowrap;font-size:var(--fs-small);color:var(--muted)}
 .monster .bar{margin:.14rem 0 .18rem}
 .locktag{color:var(--accent);font-weight:700;font-size:var(--fs-xs);white-space:nowrap;line-height:1.3}
-.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.3rem;overflow:visible;margin-bottom:.45rem}
-.tabs button{min-width:0;margin:0;padding:.34rem .15rem;font-size:.86rem;text-align:center}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.22rem;overflow:visible;margin-bottom:.3rem;flex:none}.tabs.cols3{grid-template-columns:repeat(3,minmax(0,1fr))}.tabs.cols5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.tabs button{min-width:0;margin:0;padding:.24rem .1rem;font-size:.8rem;text-align:center}
 .tabs button.active{background:var(--accent);color:#141414;font-weight:700}
 .mobile-status{display:none}
 .bottomnav{display:none}
@@ -87,7 +95,7 @@ ul.feed li .muted{white-space:nowrap}
 a{color:var(--accent2)}
 
 /* v0.9 BOSS 大框框對戰 */
-.arena{border:2px solid var(--accent);border-radius:12px;padding:.6rem;background:var(--panel2);margin:.35rem 0}
+.arena{border:2px solid var(--accent);border-radius:10px;padding:.45rem;background:var(--panel2);margin:.35rem 0}
 .arena-head{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);padding-bottom:.4rem;margin-bottom:.5rem}
 .arena-title{font-size:1.08rem;font-weight:800;white-space:nowrap}
 .arena-vs{font-weight:800;color:var(--accent);white-space:nowrap}
@@ -102,14 +110,14 @@ a{color:var(--accent2)}
 .pcard .php{display:flex;justify-content:space-between;gap:.4rem;white-space:nowrap;font-size:var(--fs-xs);color:var(--muted)}
 .pcard .bar{margin:.12rem 0 .15rem;height:8px}
 .boss-card{border:2px solid var(--danger);border-radius:10px;padding:.55rem .65rem;background:var(--panel);text-align:center}
-.boss-name{font-size:1.45rem;font-weight:900;letter-spacing:.06em;line-height:1.3;overflow-wrap:anywhere}
+.boss-name{font-size:1.25rem;font-weight:900;letter-spacing:.06em;line-height:1.3;overflow-wrap:anywhere}
 .boss-card .bar{height:16px;margin:.3rem 0 .2rem}
 .boss-hp{font-weight:800;white-space:nowrap}
 .phase-tag{display:inline-block;border:1px solid var(--danger);color:var(--danger);border-radius:20px;padding:.02rem .6rem;font-size:var(--fs-xs);font-weight:800;white-space:nowrap}
 .phase-tag.enrage{background:var(--danger);color:#141414}
 html[data-theme="bw"] .phase-tag.enrage{color:#111}
 .guard-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5rem,1fr));gap:.35rem;margin-top:.4rem}
-.arena-log{margin-top:.55rem;border-top:1px solid var(--border);padding-top:.4rem;max-height:11rem;overflow:auto;scrollbar-width:thin;font-size:var(--fs-small)}
+.arena-log{margin-top:.4rem;border-top:1px solid var(--border);padding-top:.4rem;max-height:8rem;overflow:auto;scrollbar-width:thin;font-size:var(--fs-small)}
 .arena-log div{padding:.14rem 0;border-bottom:1px dashed var(--border);line-height:1.45}
 .arena-banner{margin-top:.55rem;border:2px solid var(--accent);border-radius:10px;padding:.55rem;text-align:center;font-weight:800;font-size:1.05rem}
 .arena-banner.lose{border-color:var(--danger);color:var(--danger)}
@@ -118,20 +126,30 @@ html[data-theme="bw"] .phase-tag.enrage{color:#111}
 .raid-vs .vs-line>span{min-width:0;overflow-wrap:anywhere}
 .raid-vs .vs-line>.vs-boss{flex:1 1 auto;text-align:right}
 .raid-vs .kv>span,.raid-vs .kv>b{white-space:normal;overflow-wrap:anywhere}
-@media(max-width:1150px){#colLeft{position:static;max-height:none;overflow:visible}}{main{grid-template-columns:minmax(0,24fr) minmax(0,76fr)}#colRight{grid-column:1/-1;position:static}#colRight>section.panel{height:auto;min-height:0}#colRight .info-body{max-height:38vh}#colCenter>section.panel{min-height:0}}
+@media(max-width:1150px){
+ html,body{height:auto;overflow:visible}body{display:block}#app{overflow:visible}
+ main{height:auto;grid-template-columns:minmax(0,30fr) minmax(0,70fr)}
+ #colRight{grid-column:1/-1}
+ .col>section.panel{height:auto}
+ #colRight .info-body{max-height:38vh;flex:none}
+ .info-fill{max-height:none}
+ .battle-fixed{max-height:none;overflow:visible}
+ .tabbody{overflow:visible}
+ .logwrap{height:auto;max-height:12rem}
+}
 @media(max-width:760px){
- main{grid-template-columns:minmax(0,1fr);padding:.4rem .4rem 4.2rem;gap:.4rem}
+ main{grid-template-columns:minmax(0,1fr);padding:.35rem .35rem 4.2rem;gap:.35rem}
+ body{font-size:.875rem}
  .col{gap:.4rem}
  #colCenter{order:1}#colLeft{order:2}#colRight{order:3;grid-column:auto}
  .mobile-status{display:block}
  .monsters{grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem}
  header{padding:.4rem .55rem}header .sub{display:none}
- section.panel{padding:.5rem}
+ section.panel{padding:.45rem}
  #colLeft .kv{grid-template-columns:minmax(4.6em,40%) minmax(0,1fr)}
  .tabs button{font-size:.82rem}
  .bottomnav{display:flex;position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--border);z-index:20}
  .bottomnav button{flex:1;margin:0;border:0;border-radius:0;padding:.65rem 0;background:transparent}
- #colLeft{position:static;max-height:none;overflow:visible}
  .arena-grid{grid-template-columns:minmax(0,1fr)}
  .arena-boss{order:-1}
  .boss-name{font-size:1.2rem}
@@ -140,9 +158,9 @@ html[data-theme="bw"] .phase-tag.enrage{color:#111}
 </head>
 <body>
 <header>
-  <div><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界（v1.0.1，Supabase 五人私服版，開放完整 1–100F）</span></div>
+  <div><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界（v1.1 一屏緊湊版，開放完整 1–100F）</span></div>
   <div class="row">
-    <span id="clock" class="muted"></span>
+    <span id="clock" class="tag"></span>
     <button data-action="theme" type="button">切換黑白／彩色</button>
     <button data-action="pause" type="button" id="pauseBtn">暫停</button>
   </div>
@@ -1655,7 +1673,7 @@ if(typeof module!=="undefined"&&module.exports){
    ============================================================ */
 if(typeof document!=="undefined"){
 var state=null;
-var uiState={infoTab:"news",open:{town:true,equip:true},logExpanded:false,serverStatus:"",serverWorld:null,serverPlayers:null,serverBusy:false,bossReplay:null,
+var uiState={infoTab:"news",leftTab:"party",centerTab:"town",open:{town:true,equip:true},logExpanded:false,serverStatus:"",serverWorld:null,serverPlayers:null,serverBusy:false,bossReplay:null,
   syncHash:"",syncLastMs:0,syncInFlight:false,syncHold:false,lastPortal:1,lastDeadSig:"",formDrafts:{}};
 var INVITE_KEY="xing_huan_zhi_ta_invite";
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
@@ -1897,6 +1915,12 @@ function collapsible(key,title,inner){
   return '<h3><button data-action="toggle" data-key="'+key+'" type="button">'+(open?"▾ ":"▸ ")+title+'</button></h3>'+
     (open?inner:"");
 }
+function tabBar(action,current,items,cls){
+  return '<div class="tabs '+(cls||"")+'">'+items.map(function(t){
+    return '<button data-action="'+action+'" data-tab="'+t[0]+'" type="button"'+
+      (current===t[0]?' class="active"':"")+'>'+t[1]+'</button>';
+  }).join("")+'</div>';
+}
 function lifeHtml(){
   var life=state.life;
   var rows=Object.keys(LIFE_SKILLS).map(function(k){
@@ -2025,10 +2049,10 @@ function renderGame(app){
   var summaryHtml="";
   if(state.offlineSummary){
     var sm=state.offlineSummary;
-    summaryHtml='<section class="panel"><h2>離線結算</h2><p>你離開了 '+Math.round(sm.secs/60)+' 分鐘'+(sm.capped?"（超過 1 天的部分已凍結，不補算）":"")+
+    summaryHtml='<div class="warn"><b>離線結算</b><p>你離開了 '+Math.round(sm.secs/60)+' 分鐘'+(sm.capped?"（超過 1 天的部分已凍結，不補算）":"")+
       '。傳送門 '+sm.portalBefore+'F → '+sm.portalAfter+'F；等級 '+(sm.levelBefore||"—")+' → '+(sm.levelAfter||"—")+
       '；掛機擊倒 '+sm.kills+' 隻；魂米變化 '+(sm.goldGain>=0?"+":"")+sm.goldGain+'。</p>'+
-      '<button data-action="closeSummary" type="button">知道了</button></section>';
+      '<button data-action="closeSummary" type="button">知道了</button></div>';
   }
   var warnHtml="";
   if(hpPct<state.settings.retreatPct+10&&p.zone!=="town")
@@ -2051,9 +2075,32 @@ function renderGame(app){
       return '<div class="kv"><span>'+esc(d.name)+' Lv'+d.level+'</span><b class="muted">'+esc(d.cause)+'</b></div>';
     }).join("")||'<p class="muted">尚無人死亡。</p>';
   var logCount=uiState.logExpanded?40:5;
-  var leftHtml='<section class="panel" id="secChar"><h2>'+esc(p.name)+' Lv'+p.level+'</h2>'+
-    '<div class="muted">'+STYLES[p.style].name+'・'+p.floor+'F '+floorTheme(p.floor)+'・'+zoneName(p.zone)+'</div>'+
-    (currentTitle(state)?'<div><span class="tag">稱號：'+esc(currentTitle(state).name)+'</span></div>':"")+
+  var leftTabs=[["party","隊伍"],["equip","裝備"],["skills","技能"],["titles","稱號"],["server","私服"],["settings","設定"]];
+  var leftTabBody="";
+  if(uiState.leftTab==="equip")
+    leftTabBody='<h3>裝備與背包（'+p.inventory.length+'）</h3>'+equipHtml+invHtml+
+      '<button data-action="sell" type="button">出售背包裝備</button>';
+  else if(uiState.leftTab==="skills")
+    leftTabBody='<h3>技能（'+STYLES[p.style].name+'）</h3>'+skillHtml;
+  else if(uiState.leftTab==="titles")
+    leftTabBody='<h3>稱號成就 '+state.titles.unlocked.length+'／'+TITLES.length+'</h3>'+titlesHtml();
+  else if(uiState.leftTab==="server")
+    leftTabBody='<h3>私服連線（五人私服）</h3>'+serverHtml();
+  else if(uiState.leftTab==="settings")
+    leftTabBody='<h3>風險設定</h3>'+
+      '<p><label>回復藥水門檻 <input type="number" id="potionPct" min="5" max="95" value="'+state.settings.potionPct+'"> %</label></p>'+
+      '<p><label>回城門檻 <input type="number" id="retreatPct" min="1" max="90" value="'+state.settings.retreatPct+'"> %</label></p>'+
+      '<p><label><input type="checkbox" id="autoEquip" '+(state.settings.autoEquip?"checked":"")+'> 掉裝自動換裝</label> '+
+      '<label><input type="checkbox" id="autoReturn" '+(state.settings.autoReturn?"checked":"")+'> 休整後自動返回</label></p>'+
+      '<h3>存檔</h3><div class="row"><button data-action="export" type="button">匯出 JSON</button>'+
+      '<button data-action="import" type="button">匯入 JSON</button>'+
+      '<button data-action="deleteSave" type="button">刪除存檔</button></div>'+
+      '<input type="file" id="importFile" accept="application/json" hidden>';
+  else
+    leftTabBody='<h3>隊伍（'+(state.party.length+1)+'／'+(state.partyCap||5)+'）</h3>'+partyHtml;
+  var leftHtml='<section class="panel" id="secChar"><div class="char-fixed"><h2>'+esc(p.name)+' Lv'+p.level+'</h2>'+
+    '<div class="muted">'+STYLES[p.style].name+'・'+p.floor+'F '+floorTheme(p.floor)+'・'+zoneName(p.zone)+
+    (currentTitle(state)?'・稱號：'+esc(currentTitle(state).name):"")+'</div>'+
     '<div class="kv"><span>生命</span><b>'+Math.ceil(p.hp)+'／'+st.maxHp+'</b></div><div class="bar hp"><i style="width:'+hpPct+'%"></i></div>'+
     (p.zone==="town"&&townHealEtaSec(state)>0?'<div class="kv"><span>城鎮回復</span><b class="heal-note">約 '+townHealEtaSec(state)+' 秒回滿</b></div>':"")+
     '<div class="kv"><span>經驗</span><b>'+p.exp+'／'+expNeed(p.level)+'</b></div><div class="bar"><i style="width:'+expPct+'%"></i></div>'+
@@ -2063,7 +2110,6 @@ function renderGame(app){
     '<div class="kv"><span>擊倒</span><b>'+p.kills+' 隻</b></div>'+
     (state.life&&state.worldTimeSec<state.life.buff.untilSec?
       '<div class="kv"><span>'+foodName(state)+'增益</span><b>攻擊/經驗 +10%（剩 '+Math.ceil((state.life.buff.untilSec-state.worldTimeSec)/60)+' 分）</b></div>':"")+
-    '<h3>隊伍（'+(state.party.length+1)+'／'+(state.partyCap||5)+'）</h3>'+partyHtml+
     '<h3>任務摘要</h3>'+
     (function(){var mq=MAIN_QUESTS[state.quests.mainIdx];
       return mq?'<div class="kv"><span>'+esc(mq.title)+'</span><b>'+Math.min(questMetric(state,mq.metric),mq.goal)+'／'+mq.goal+'</b></div>'
@@ -2073,23 +2119,37 @@ function renderGame(app){
     '<div class="kv"><span>攻略組推進</span><b>'+state.raid.targetFloor+'F 首領</b></div>'+
     '<div class="bar"><i style="width:'+raidPct+'%"></i></div>'+
     '<div class="kv"><span>傳送門</span><b>至 '+state.portalFloor+'F（已攻略 '+state.clearedFloor+'F）</b></div>'+
-    collapsible("skills","技能（"+STYLES[p.style].name+"）",skillHtml)+
-    collapsible("titles","稱號成就 "+state.titles.unlocked.length+"／"+TITLES.length,titlesHtml())+
-    collapsible("equip","裝備與背包（"+p.inventory.length+"）",equipHtml+invHtml+
-      '<button data-action="sell" type="button">出售背包裝備</button>')+
-    collapsible("risk","風險設定",
-      '<p><label>回復藥水門檻 <input type="number" id="potionPct" min="5" max="95" value="'+state.settings.potionPct+'"> %</label></p>'+
-      '<p><label>回城門檻 <input type="number" id="retreatPct" min="1" max="90" value="'+state.settings.retreatPct+'"> %</label></p>'+
-      '<p><label><input type="checkbox" id="autoEquip" '+(state.settings.autoEquip?"checked":"")+'> 掉裝自動換裝</label> '+
-      '<label><input type="checkbox" id="autoReturn" '+(state.settings.autoReturn?"checked":"")+'> 休整後自動返回</label></p>')+
-    collapsible("server","私服連線（五人私服）",serverHtml())+
-    collapsible("save","存檔",
-      '<div class="row"><button data-action="export" type="button">匯出 JSON</button>'+
-      '<button data-action="import" type="button">匯入 JSON</button>'+
-      '<button data-action="deleteSave" type="button">刪除存檔</button></div>'+
-      '<input type="file" id="importFile" accept="application/json" hidden>')+
-    '</section>';
-  var centerHtml=summaryHtml+'<section class="panel" id="secBattle">'+
+    '</div><div class="func-area">'+tabBar("leftTab",uiState.leftTab,leftTabs,"cols3")+
+    '<div class="tabbody">'+leftTabBody+'</div></div></section>';
+  var townHtml='<h3>城鎮設施（藥水店／鐵匠鋪／冒險者公會）</h3>'+
+      '<h3>旅店</h3><div class="row"><button class="primary" data-action="rest" type="button">立即休整回滿（'+restCost(state)+' 魂米）</button></div>'+
+      '<p class="muted">城鎮自動回復每秒最大生命 5%（約 20 秒回滿），旅店可付費立即回滿全隊。</p>'+
+      '<h3>藥水店</h3>'+
+      '<div class="kv"><span>回復藥水市價（供需浮動）</span><b>'+potionPrice(state)+' 魂米／瓶（x'+state.market.factor.toFixed(2)+'）</b></div>'+
+      '<div class="row"><button data-action="buyPotion" data-count="1" type="button">買回復藥水 x1</button>'+
+      '<button data-action="buyPotion" data-count="10" type="button">買回復藥水 x10</button>'+
+      '<button data-action="buyEscape" data-count="1" type="button">買逃生卷軸 x1（'+Math.round(300*state.market.factor)+' 魂米）</button></div>'+
+      '<h3>鐵匠鋪（強化消耗強化石 1 顆＋魂米，無強化石時代購價）</h3>'+
+      '<div class="row">'+SLOTS.filter(function(slot){return p.equipment[slot];}).map(function(slot){
+        return '<button data-action="enhance" data-slot="'+slot+'" type="button">強化'+SLOT_LABELS[slot]+'（'+esc(p.equipment[slot].name)+' +'+p.equipment[slot].enhance+'）</button>';
+      }).join("")+'</div>'+
+      '<p class="muted">強化 +1～+5 必成；+6 起有機率失敗降級、不爆裝，上限 +10。強化石由狩獵與首領掉落。冒險者公會在招募分頁；藥水店、鐵匠鋪、招募限城鎮進行。</p>';
+  var recruitHtml='<h3>冒險者公會（招募登塔者）</h3>'+
+      '<h3>自訂 NPC 登錄（'+CONFIG.customNpcCost+' 魂米）</h3>'+
+      '<p class="muted">登錄一名自訂名字與流派的登塔者，等級為主角 -2，取代一名普通登塔者（總數維持 140），可招募入隊、會真死。</p>'+
+      '<div class="row"><input id="customName" maxlength="12" placeholder="自訂 NPC 名字">'+
+      '<select id="customStyle">'+Object.keys(STYLES).map(function(k){return '<option value="'+k+'">'+STYLES[k].name+'</option>';}).join("")+'</select>'+
+      '<button data-action="registerNpc" type="button">登錄</button></div>'+
+      '<p class="muted">請客招募，失敗累積好感。攻略組成員不可招募。隊友會真死，可再補招。'+
+      ' <button data-action="refreshCand" type="button">換一批</button></p>'+candHtml;
+  var centerTabs=[["town","城鎮"],["quests","任務"],["market","市集"],["life","生活"],["recruit","招募"]];
+  var centerTabBody="";
+  if(uiState.centerTab==="quests") centerTabBody='<h3>冒險者公會（任務三線）</h3>'+questsHtml();
+  else if(uiState.centerTab==="market") centerTabBody='<h3>拍賣場／市集（NPC 市場）</h3>'+marketHtml();
+  else if(uiState.centerTab==="life") centerTabBody='<h3>生活技能（採集／釣魚／烹飪）</h3>'+lifeHtml();
+  else if(uiState.centerTab==="recruit") centerTabBody=recruitHtml;
+  else centerTabBody=townHtml;
+  var centerHtml='<section class="panel" id="secBattle"><div class="battle-fixed">'+summaryHtml+
     '<div class="mobile-status"><b>'+esc(p.name)+' Lv'+p.level+'</b> <span class="muted">'+p.floor+'F '+zoneName(p.zone)+'・隊伍 '+(state.party.length+1)+'／'+(state.partyCap||5)+'</span>'+
     '<div class="bar hp"><i style="width:'+hpPct+'%"></i></div>'+
     '<div class="muted">HP '+Math.ceil(p.hp)+'／'+st.maxHp+'・魂米 '+p.gold+'・回復藥水 '+p.potions+'</div></div>'+
@@ -2105,30 +2165,8 @@ function renderGame(app){
     '<button class="primary" data-action="boss" type="button" '+(p.zone==="dungeon"&&p.bossReady[p.floor]?"":"disabled")+'>親自挑戰 '+p.floor+'F 首領「'+bossName(p.floor)+'」Lv'+bossLevel(p.floor)+'</button>'+
     '<p class="muted">首領房禁止自動逃跑，戰死即真死。親手首殺有 4 倍賞金與永久加成；也可以等攻略組推開傳送門蹭門上樓。</p>'+
     (p.zone!=="town"?'<button data-action="useEscape" type="button">使用逃生卷軸回城（剩 '+(p.escapeScrolls||0)+' 張）</button>':"")+
-    collapsible("town","城鎮設施（藥水店／鐵匠鋪／冒險者公會）",
-      '<h3>旅店</h3><div class="row"><button class="primary" data-action="rest" type="button">立即休整回滿（'+restCost(state)+' 魂米）</button></div>'+
-      '<p class="muted">城鎮自動回復每秒最大生命 5%（約 20 秒回滿），旅店可付費立即回滿全隊。</p>'+
-      '<h3>藥水店</h3>'+
-      '<div class="kv"><span>回復藥水市價（供需浮動）</span><b>'+potionPrice(state)+' 魂米／瓶（x'+state.market.factor.toFixed(2)+'）</b></div>'+
-      '<div class="row"><button data-action="buyPotion" data-count="1" type="button">買回復藥水 x1</button>'+
-      '<button data-action="buyPotion" data-count="10" type="button">買回復藥水 x10</button>'+
-      '<button data-action="buyEscape" data-count="1" type="button">買逃生卷軸 x1（'+Math.round(300*state.market.factor)+' 魂米）</button></div>'+
-      '<h3>鐵匠鋪（強化消耗強化石 1 顆＋魂米，無強化石時代購價）</h3>'+
-      '<div class="row">'+SLOTS.filter(function(slot){return p.equipment[slot];}).map(function(slot){
-        return '<button data-action="enhance" data-slot="'+slot+'" type="button">強化'+SLOT_LABELS[slot]+'（'+esc(p.equipment[slot].name)+' +'+p.equipment[slot].enhance+'）</button>';
-      }).join("")+'</div>'+
-      '<p class="muted">強化 +1～+5 必成；+6 起有機率失敗降級、不爆裝，上限 +10。強化石由狩獵與首領掉落。冒險者公會在下方招募區；藥水店、鐵匠鋪、招募限城鎮進行。</p>')+
-    collapsible("life","生活技能（採集／釣魚／烹飪）",lifeHtml())+
-    collapsible("quests","冒險者公會（任務三線）",questsHtml())+
-    collapsible("market","拍賣場／市集（NPC 市場）",marketHtml())+
-    collapsible("recruit","冒險者公會（招募登塔者）",
-      '<h3>自訂 NPC 登錄（'+CONFIG.customNpcCost+' 魂米）</h3>'+
-      '<p class="muted">登錄一名自訂名字與流派的登塔者，等級為主角 -2，取代一名普通登塔者（總數維持 140），可招募入隊、會真死。</p>'+
-      '<div class="row"><input id="customName" maxlength="12" placeholder="自訂 NPC 名字">'+
-      '<select id="customStyle">'+Object.keys(STYLES).map(function(k){return '<option value="'+k+'">'+STYLES[k].name+'</option>';}).join("")+'</select>'+
-      '<button data-action="registerNpc" type="button">登錄</button></div>'+
-      '<p class="muted">請客招募，失敗累積好感。攻略組成員不可招募。隊友會真死，可再補招。'+
-      ' <button data-action="refreshCand" type="button">換一批</button></p>'+candHtml)+
+    '</div><div class="func-area">'+tabBar("centerTab",uiState.centerTab,centerTabs,"cols5")+
+    '<div class="tabbody">'+centerTabBody+'</div></div>'+
     '<div class="logwrap"><h3>戰鬥紀錄 <button data-action="logExpand" type="button">'+(uiState.logExpanded?"收合":"展開")+'</button></h3>'+
     feedHtml(state.log.slice(0,logCount))+'</div>'+
     '</section>';
@@ -2404,13 +2442,15 @@ document.addEventListener("click",function(ev){
   if(action==="import"){ var f=document.getElementById("importFile"); if(f) f.click(); return; }
   if(action==="closeSummary"){ state.offlineSummary=null; save(); render(); return; }
   if(action==="infoTab"){ uiState.infoTab=btn.getAttribute("data-tab"); render(); return; }
+  if(action==="leftTab"){ uiState.leftTab=btn.getAttribute("data-tab"); render(); return; }
+  if(action==="centerTab"){ uiState.centerTab=btn.getAttribute("data-tab"); render(); return; }
   if(action==="toggle"){ var k=btn.getAttribute("data-key"); uiState.open[k]=!uiState.open[k]; render(); return; }
   if(action==="bossSkip"){ if(uiState.bossReplay) uiState.bossReplay.idx=uiState.bossReplay.arena.frames.length-1; render(); return; }
   if(action==="bossClose"){ uiState.bossReplay=null; render(); return; }
   if(action==="logExpand"){ uiState.logExpanded=!uiState.logExpanded; render(); return; }
   if(action==="nav"){
     var openKey=btn.getAttribute("data-open");
-    if(openKey&&!uiState.open[openKey]){ uiState.open[openKey]=true; render(); }
+    if(openKey){ uiState.leftTab=openKey; render(); }
     var el=document.getElementById(btn.getAttribute("data-target"));
     if(el) el.scrollIntoView({behavior:"smooth",block:"start"});
     return;
@@ -2435,7 +2475,7 @@ document.addEventListener("click",function(ev){
     else if(action==="buyListing") result=buyListing(state,parseInt(btn.getAttribute("data-id"),10));
     else if(action==="sellItem") result=sellItemToMarket(state,btn.getAttribute("data-id"));
     else result=sellMaterialToWant(state,parseInt(btn.getAttribute("data-id"),10));
-    if(result&&result.ok){ uiState.open.quests=true; uiState.open.market=true; }
+    if(result&&result.ok){ uiState.centerTab=(action==="claimQuest"?"quests":"market"); }
   }
   else if(action==="buyPotion"||action==="buyEscape"||action==="enhance"||action==="recruit"||action==="lifeStart"||action==="registerNpc"){
     if(p.zone!=="town") result={ok:false,msg:"商店、鍛造、招募與生活技能要在城鎮進行，先回城吧。"};
@@ -2446,7 +2486,7 @@ document.addEventListener("click",function(ev){
     else if(action==="registerNpc"){
       var cn=document.getElementById("customName"), cs=document.getElementById("customStyle");
       result=registerCustomNpc(state,cn?cn.value:"",cs?cs.value:"swordsman");
-      if(result.ok){ uiState.open.recruit=true; clearFormDraft("customName"); }
+      if(result.ok){ uiState.centerTab="recruit"; clearFormDraft("customName"); }
     }
     else result=recruit(state,parseInt(btn.getAttribute("data-id"),10),parseInt(btn.getAttribute("data-tier"),10));
   }
