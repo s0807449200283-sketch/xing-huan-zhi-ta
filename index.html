@@ -313,8 +313,8 @@ html[data-theme="bw"] .equip-card{background:var(--panel2)}
 .support-branch{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem}
 .support-branch button.active{background:var(--accent);color:#141414;font-weight:800}
 /* v2.0 技能樹左右分支節點 */
-.skill-branch-wrap{overflow-x:auto;padding:.4rem 0 .7rem}
-.skill-branch-tree{position:relative;min-width:74rem;margin:0 auto}
+.skill-branch-wrap{overflow:hidden;padding:.4rem 0 .7rem}
+.skill-branch-tree{position:relative;width:100%;margin:0 auto}
 .skill-branch-tree svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
 .skill-branch-tree svg line{stroke:var(--border);stroke-width:2}
 .skill-branch-tree svg line.learned{stroke:var(--accent2);stroke-width:3}
@@ -326,12 +326,31 @@ html[data-theme="bw"] .equip-card{background:var(--panel2)}
 .branch-node.available .skill-node-card{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 45%,transparent)}
 .branch-node.learned .skill-node-card{border-color:var(--accent2);background:color-mix(in srgb,var(--accent2) 10%,var(--panel2))}
 .branch-side{font-weight:800}.branch-side.left{color:#38bdf8}.branch-side.right{color:#fb7185}
-@media(max-width:760px){.skill-branch-tree{min-width:66rem}.branch-node{width:10.2rem}}
+@media(max-width:760px){.branch-node{max-width:10.2rem}}
+/* v2.1 固定怪物區/快速操作列/技能樹自適應寬度 */
+.monster-zone{min-height:15.4rem}
+.monsters{grid-template-columns:repeat(4,minmax(0,11rem));grid-template-rows:repeat(2,6.2rem);height:12.85rem;align-content:start;overflow:hidden}
+.monster{height:6.2rem;overflow:hidden}
+.monster.empty-slot{border-style:dashed;opacity:.28;background:transparent}
+.quick-bar{display:flex;flex-wrap:wrap;gap:.45rem .7rem;align-items:center;border:2px solid var(--accent);border-radius:10px;padding:.55rem .65rem;margin:.55rem 0;background:var(--panel2)}
+.quick-bar .quick-title{font-weight:900}
+.quick-bar label{display:inline-flex;gap:.3rem;align-items:center;white-space:nowrap}
+.quick-bar input[type="number"]{width:4.2rem}
+.quick-bar .quick-note{flex:1 1 100%;color:var(--muted);font-size:var(--fs-small)}
+.skill-branch-wrap{overflow:hidden;padding:.4rem 0 .7rem}
+.skill-branch-tree{width:100%;min-width:0}
+.branch-node{max-width:11.2rem}
+.branch-node .skill-node-card{min-height:8.6rem;overflow:hidden;overflow-wrap:anywhere}
+.branch-node.depth-2 .skill-node-card{font-size:.86rem}
+.branch-node.depth-3 .skill-node-card,.branch-node.depth-4 .skill-node-card{font-size:.72rem;padding:.35rem .3rem}
+.branch-node.depth-3 .node-detail,.branch-node.depth-4 .node-detail,.branch-node.depth-4 .branch-side{display:none}
+.branch-node.depth-3 button,.branch-node.depth-4 button{padding:.25rem .3rem;font-size:.72rem;white-space:normal}
+@media(max-width:760px){.monsters{grid-template-columns:repeat(4,minmax(0,1fr))}.monster{font-size:.78rem}.branch-node.depth-2 .node-detail{display:none}}
 </style>
 </head>
 <body>
 <header>
-  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v2.0（1–100F）</span></div>
+  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v2.1（1–100F）</span></div>
   <div id="topStatus" class="top-status" aria-live="polite"></div>
   <div class="row">
     <span id="clock" class="tag"></span>
@@ -4050,13 +4069,17 @@ function monsterCardsHtml(){
   var p=state.player, enc=p.encounter;
   if(p.zone==="town"){
     var eta=townHealEtaSec(state);
-    return '<p class="muted">你在城鎮休整中。'+(eta>0?'<span class="heal-note">回復中，約 '+eta+' 秒回滿</span>（每秒回復最大生命 5%）。':'<span class="heal-note">全隊生命已滿。</span>')+
+    return '<div class="monster-zone"><h3>敵人 0 隻（'+p.floor+'F 城鎮）</h3><p class="muted">你在城鎮休整中。'+(eta>0?'<span class="heal-note">回復中，約 '+eta+' 秒回滿</span>（每秒回復最大生命 5%）。':'<span class="heal-note">全隊生命已滿。</span>')+
       '前往野外、迷宮或秘境就會遭遇怪群。</p>'+
-      (eta>0?'<div class="row"><button class="primary" data-action="rest" type="button">旅店立即休整回滿（'+restCost(state)+' 魂米）</button></div>':"");
+      (eta>0?'<div class="row"><button class="primary" data-action="rest" type="button">旅店立即休整回滿（'+restCost(state)+' 魂米）</button></div>':"")+'</div>';
   }
-  if(!enc||!enc.monsters.length) return '<p class="muted">正在尋找敵人……</p>';
+  if(!enc||!enc.monsters.length)
+    return '<div class="monster-zone"><h3>敵人 0 隻（'+p.floor+'F '+zoneName(p.zone)+'）</h3><p class="muted">正在尋找敵人……</p><div class="monsters">'+
+      Array(8).fill('<div class="monster empty-slot" aria-hidden="true"></div>').join("")+'</div></div>';
+  var visible=enc.monsters.filter(function(m){return m.alive||state.worldTimeSec-(m.deadAt||0)<1;});
   var alive=enc.monsters.filter(function(m){return m.alive;}).length;
-  var cards=enc.monsters.filter(function(m){return m.alive||state.worldTimeSec-(m.deadAt||0)<1;}).map(function(m){var i=enc.monsters.indexOf(m);
+  var shown=visible.slice(0,8), queued=Math.max(0,visible.length-shown.length);
+  var cards=shown.map(function(m){var i=enc.monsters.indexOf(m);
     var pct=clamp(m.hp/m.maxHp*100,0,100);
     var locked=m.alive&&i===enc.targetIdx;
     return '<div class="monster'+(locked?" locked":"")+(m.alive?"":" dying")+'">'+
@@ -4066,7 +4089,29 @@ function monsterCardsHtml(){
       '<div class="mhp"><span>HP</span><span>'+Math.ceil(m.hp)+'／'+m.maxHp+'</span></div>'+
       (m.lastHit?'<div class="muted mhit" title="'+esc(m.lastHit)+'">'+esc(m.lastHit)+'</div>':"")+'</div>';
   }).join("");
-  return '<h3>敵人 '+alive+' 隻（'+p.floor+'F '+zoneName(p.zone)+'，擊倒即消失補下一波）</h3><div class="monsters">'+cards+'</div>';
+  while(shown.length<8){cards+='<div class="monster empty-slot" aria-hidden="true"></div>';shown.push(null);}
+  return '<div class="monster-zone"><h3>敵人 '+alive+' 隻（'+p.floor+'F '+zoneName(p.zone)+'，固定顯示 2 排'+(queued?'，其餘 '+queued+' 隻在後方':'')+'）</h3><div class="monsters">'+cards+'</div></div>';
+}
+function quickBarHtml(){
+  var p=state.player, set=ensureSettings(state.settings);
+  var inBoss=!!uiState.bossReplay||(p.encounter&&p.encounter.zone==="boss");
+  var inTown=p.zone==="town";
+  var hpCd=Math.max(0,Math.ceil((p.potionReadyAt||0)-state.worldTimeSec));
+  var mpCd=Math.max(0,Math.ceil((p.manaReadyAt||0)-state.worldTimeSec));
+  var returnBlocked=inTown||inBoss||p.zone==="secret"||p.zone==="forbidden"||!(p.returnScrolls>0);
+  var escapeBlocked=inTown||inBoss||!(p.escapeScrolls>0);
+  var note=inBoss?'首領戰中不能逃跑：逃走與強制回城皆禁用，請用藥水撐住或打完。':
+    inTown?'目前在城鎮；到野外後可在此快速喝藥、逃走或強制回城。':
+    '逃生卷軸可用於秘境／禁域並清除異常；回城卷軸限一般場域，秘境／禁域不可用。首領戰中兩者皆禁用。';
+  return '<div class="quick-bar" aria-label="藥水與撤退快速操作"><span class="quick-title">藥水／撤退</span>'+
+    '<button data-action="useHealthPotion" type="button"'+((p.potions>0&&!hpCd)?"":" disabled")+'>喝回復藥水（剩 '+p.potions+(hpCd?'・CD '+hpCd+' 秒':'')+'）</button>'+
+    '<button data-action="useManaPotion" type="button"'+(((p.manaPotions||0)>0&&!mpCd)?"":" disabled")+'>喝法力藥水（剩 '+(p.manaPotions||0)+(mpCd?'・CD '+mpCd+' 秒':'')+'）</button>'+
+    '<label><input type="checkbox" id="autoPotionQuick" '+(set.autoPotion?"checked":"")+'> 自動喝藥</label>'+
+    '<label>生命低於 <input type="number" id="potionPctQuick" min="5" max="95" value="'+set.potionPct+'"> %</label>'+
+    '<label>回城門檻 <input type="number" id="retreatPctQuick" min="1" max="90" value="'+set.retreatPct+'"> %</label>'+
+    '<button data-action="useEscape" type="button"'+(escapeBlocked?" disabled":"")+'>逃走（逃生卷軸剩 '+(p.escapeScrolls||0)+'）</button>'+
+    '<button data-action="useReturn" type="button"'+(returnBlocked?" disabled":"")+'>強制回城鎮（回城卷軸剩 '+(p.returnScrolls||0)+'）</button>'+
+    '<span class="quick-note">'+note+'</span></div>';
 }
 function collapsible(key,title,inner){
   var open=!!uiState.open[key];
@@ -4623,12 +4668,12 @@ var skillTree=ensureSkillTree(state);
     var maxDepth=Math.max.apply(null,nodes.map(function(n){return n.depth;}));
     function nodeXY(n){
       var slots=Math.pow(2,n.depth);
-      return {x:(n.pos+0.5)/slots*100,y:n.depth*9.8+0.4};
+      return {x:(n.pos+0.5)/slots*100,y:n.depth*10.4+0.4};
     }
     var lines=nodes.filter(function(n){return n.prereq;}).map(function(n){
       var parent=SKILL_NODE_BY_ID[n.prereq], a=nodeXY(parent), b=nodeXY(n);
       var cls=skillTree.learned[n.id]?"learned":skillNodeStatus(state,n)==="available"?"available":"";
-      return '<line class="'+cls+'" x1="'+(a.x*10)+'" y1="'+((a.y+7.4)*10)+'" x2="'+(b.x*10)+'" y2="'+(b.y*10)+'"/>';
+      return '<line class="'+cls+'" x1="'+(a.x*10)+'" y1="'+((a.y+8.2)*10)+'" x2="'+(b.x*10)+'" y2="'+(b.y*10)+'"/>';
     }).join("");
     var cards=nodes.map(function(n){
       var learned=!!skillTree.learned[n.id];
@@ -4639,13 +4684,14 @@ var skillTree=ensureSkillTree(state);
       var eff=n.type==="passive"?({atk:"攻擊",hp:"生命",def:"防禦",exp:"經驗"}[n.passiveStat]+" +0.5% 常駐"):
         n.type==="support"?"輔助節點（分支在主動格選擇）":"倍率 x"+n.mult+"・CD "+n.cd+" 秒";
       var childText=n.children.length?n.children.map(function(id){var c=SKILL_NODE_BY_ID[id];return (c.side==="left"?"左":"右")+"「"+c.name+"」Lv"+c.levelReq;}).join("／"):"末端節點";
-      return '<div class="branch-node '+(learned?"learned":status==="available"?"available":status==="level"?"level-locked":"prereq-locked")+
-        '" style="left:'+xy.x+'%;top:'+xy.y+'rem"><div class="skill-node-card '+(learned?"learned":status==="available"?"available":"locked")+'">'+
+      var nodeW=Math.min(11.2,100/Math.pow(2,n.depth));
+      return '<div class="branch-node depth-'+n.depth+' '+(learned?"learned":status==="available"?"available":status==="level"?"level-locked":"prereq-locked")+
+        '" style="left:'+xy.x+'%;top:'+xy.y+'rem;width:calc('+nodeW+'% - .35rem)"><div class="skill-node-card '+(learned?"learned":status==="available"?"available":"locked")+'">'+
         '<div class="node-head"><b>'+statusText+' '+esc(n.name)+'</b><span class="tag">'+n.typeName+'</span></div>'+
         '<div><span class="branch-side '+n.side+'">'+n.sideName+'</span> <span class="muted">第 '+(n.depth+1)+' 層・路徑 '+n.path+'・門檻 Lv'+n.levelReq+'</span></div>'+
         '<div class="muted">投入 '+(learned?1:0)+'／1 點・'+eff+'</div>'+
-        '<div class="muted">'+(n.prereq?"父節點："+esc(SKILL_NODE_BY_ID[n.prereq].name):"起始根節點")+'<br>往下：'+esc(childText)+'</div>'+
-        '<div class="muted">熟練 Lv'+skillMasteryOf(state,n.name)+'／10（'+skillMasteryCasts(state,n.name)+' 次）</div>'+
+        '<div class="muted node-detail">'+(n.prereq?"父節點："+esc(SKILL_NODE_BY_ID[n.prereq].name):"起始根節點")+'<br>往下：'+esc(childText)+'</div>'+
+        '<div class="muted node-detail">熟練 Lv'+skillMasteryOf(state,n.name)+'／10（'+skillMasteryCasts(state,n.name)+' 次）</div>'+
         '<div class="row">'+(learned?(n.type==="passive"?'<b>被動常駐生效</b>':
           n.type==="support"?'<b>輔助分支在上方主動格左右擇一</b>':
           '<button data-action="configSkill" data-id="'+n.id+'" type="button">'+(inConfig?"卸下配置":"配置到主動格")+'</button>'):
@@ -4656,8 +4702,8 @@ var skillTree=ensureSkillTree(state);
     return '<div class="group"><h3>'+ax.name+(ax.key===mainAxis?"（本職業主軸）":ax.key==="general"?"（通用）":"（跨軸）")+
       ' 已投入 '+learnedCount+'／'+nodes.length+' 點</h3><p class="muted">'+ax.desc+
       '。左右分支樹：根節點往下分左（藍）／右（紅），再往下再分支；等級門檻 Lv1／5／12／25／45 到了、且父節點已點，才可以往下點。點左不鎖死右，點數不足全滿請取捨。</p>'+
-      '<div class="skill-branch-wrap"><div class="skill-branch-tree" style="height:'+((maxDepth+1)*9.8+0.8)+'rem">'+
-      '<svg viewBox="0 0 1000 '+(((maxDepth+1)*9.8+0.8)*10)+'" preserveAspectRatio="none" aria-hidden="true">'+lines+'</svg>'+cards+
+      '<div class="skill-branch-wrap"><div class="skill-branch-tree" style="height:'+((maxDepth+1)*10.4+0.8)+'rem">'+
+      '<svg viewBox="0 0 1000 '+(((maxDepth+1)*10.4+0.8)*10)+'" preserveAspectRatio="none" aria-hidden="true">'+lines+'</svg>'+cards+
       '</div></div></div>';
   }).join("");
   var raidPct=clamp(state.raid.progress/state.raid.needed*100,0,100);
@@ -4930,12 +4976,7 @@ var skillTree=ensureSkillTree(state);
     '<div class="mobile-status"><b>'+esc(p.name)+' Lv'+p.level+'</b> <span class="muted">'+p.floor+'F '+zoneName(p.zone)+'・隊伍 '+partySize(state)+'／'+(state.partyCap||5)+'</span>'+
     '<div class="bar hp"><i style="width:'+hpPct+'%"></i></div>'+
     '<div class="muted">HP '+Math.ceil(p.hp)+'／'+st.maxHp+'・魂米 '+p.gold+'・回復藥水 '+p.potions+'</div></div>'+
-    '<div class="battle-head"><h2>冒險</h2><div class="head-btns">'+
-    (p.zone!=="town"?'<button data-action="useReturn" type="button">回城卷軸（剩 '+(p.returnScrolls||0)+'）</button>'+
-      '<button data-action="useEscape" type="button">逃生卷軸（剩 '+(p.escapeScrolls||0)+'）</button>'+
-      '<button data-action="useHealthPotion" type="button">回復藥水（'+p.potions+'）</button>'+
-      '<button data-action="useManaPotion" type="button">法力藥水（'+(p.manaPotions||0)+'）</button>':"")+
-    '</div></div>'+(uiState.bossReplay?bossArenaHtml():warnHtml)+
+    '<div class="battle-head"><h2>冒險</h2></div>'+warnHtml+
     '<div class="row"><label>樓層 <select id="floorSel">'+floorOptions+'</select></label>'+
     '<span class="muted">'+p.floor+'F '+floorTheme(p.floor)+'・路線：城鎮→野外→迷宮→秘境→禁域→頭目房</span></div>'+
     '<div class="zonechain">'+ZONES.map(function(z){
@@ -4945,8 +4986,8 @@ var skillTree=ensureSkillTree(state);
       return '<button class="znode'+(p.zone===z.key?" active":"")+'" '+act+' type="button"'+dis+'>'+z.name+
         '<small>'+zoneLevelRange(p.floor,z.key)+'・'+z.desc+'</small></button>';
     }).join("")+'</div>'+
-    (uiState.bossReplay?"":monsterCardsHtml())+
-    (function(){
+    (uiState.bossReplay?bossArenaHtml():monsterCardsHtml())+quickBarHtml()+
+    (uiState.bossReplay?"":(function(){
       var need=dungeonKillsNeed(p.floor), got=Math.min(p.dungeonKills[p.floor]||0,need);
       var ready=!!p.bossReady[p.floor];
       return '<div class="boss-panel"><h3>守層首領「'+bossName(p.floor)+'」Lv'+bossLevel(p.floor)+'</h3>'+
@@ -4965,7 +5006,7 @@ var skillTree=ensureSkillTree(state);
         (ready?"":'<button data-action="go" data-zone="dungeon" type="button">前往迷宮累計擊倒</button>')+
         '<label><input type="checkbox" id="autoBossQuick" '+(ensureSettings(state.settings).autoBoss?"checked":"")+'> 自動挑戰首領（生命門檻 '+ensureSettings(state.settings).autoBossPct+'%，設定頁調整）</label></div>'+
         '<p class="muted">首領戰真死、禁止自動逃跑；親手首殺 4 倍賞金＋永久加成，也可等攻略組開門蹭門。遭遇上限 '+encounterCapFor(state)+' 隻（前期3隻、Lv5–10 六隻、之後隨隊伍上限）。</p></div>';
-    })()+
+    })())+
     '</div>';
   var pageTitle={action:"行動",char:"角色",equip:"裝備／背包／倉庫",skills:"技能",
     quests:"任務",story:"劇情",manual:"手冊",achievements:"成就／稱號",plaza:"廣場",
@@ -4974,8 +5015,7 @@ var skillTree=ensureSkillTree(state);
   if(uiState.page==="action"){
     var fieldBar=p.zone==="town"?"":'<div class="field-bar"><span><b>'+p.floor+'F '+zoneName(p.zone)+'</b></span>'+
       '<span>隊伍 '+partySize(state)+'／'+(state.partyCap||5)+' 人</span>'+
-      '<span>回復藥水 '+p.potions+' 瓶</span><span>法力藥水 '+(p.manaPotions||0)+' 瓶・法力 '+Math.floor(p.mp||0)+'／'+st.maxMp+'</span>'+
-      '<span>回城卷軸 '+(p.returnScrolls||0)+' 張</span><span>逃生卷軸 '+(p.escapeScrolls||0)+' 張</span>'+
+      '<span>法力 '+Math.floor(p.mp||0)+'／'+st.maxMp+'</span>'+
       '<span>輔助配置：'+((ensureSkillTree(state).supportConfig||[]).map(function(id){return SKILL_NODE_BY_ID[id]?SKILL_NODE_BY_ID[id].name:"";}).join("、")||"未配置")+'</span>'+'<span>遭遇上限 '+encounterCapFor(state)+' 隻</span>'+'<span>主動配置：'+(ensureSkillTree(state).config.map(function(id){
         return SKILL_NODE_BY_ID[id]?SKILL_NODE_BY_ID[id].name:"";}).join("、")||"未配置")+'</span>'+
       '<button data-action="go" data-zone="town" type="button">回城鎮（商城／設施在城鎮）</button></div>';
@@ -5097,6 +5137,10 @@ function bindSettings(){
    ["lootMaterials",function(v){set.loot.materials=v;}]].forEach(function(pair){
     var el=document.getElementById(pair[0]);
     if(el) el.onchange=function(){pair[1](el.checked);save();};});
+  var ppq=document.getElementById("potionPctQuick"), rpq=document.getElementById("retreatPctQuick"), apq=document.getElementById("autoPotionQuick");
+  if(ppq) ppq.onchange=function(){set.potionPct=clamp(parseInt(ppq.value,10)||60,5,95);save();render();};
+  if(rpq) rpq.onchange=function(){set.retreatPct=clamp(parseInt(rpq.value,10)||25,1,90);save();render();};
+  if(apq) apq.onchange=function(){set.autoPotion=apq.checked;save();render();};
   var abq=document.getElementById("autoBossQuick");
   if(abq) abq.onchange=function(){set.autoBoss=abq.checked;save();};
   var fs=document.getElementById("floorSel");
