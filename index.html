@@ -22,7 +22,7 @@ main{display:grid;grid-template-columns:minmax(0,19fr) minmax(0,56fr) minmax(0,2
 #colRight>section.panel{display:flex;flex-direction:column;height:calc(100dvh - 4.2rem);min-height:24rem}
 #colRight .info-body{flex:0 1 auto;max-height:52vh;overflow:auto;min-height:0;scrollbar-width:thin}
 #colRight ul.feed{max-height:none}
-.info-fill{flex:1 0 auto;display:flex;flex-direction:column;justify-content:space-evenly;gap:.15rem;margin-top:.45rem;border-top:1px solid var(--border);padding-top:.4rem;overflow:auto;min-height:0}
+.info-fill{flex:1 0 auto;display:flex;flex-direction:column;justify-content:space-evenly;gap:.15rem;margin-top:.45rem;border-top:1px solid var(--border);padding-top:.4rem;overflow-x:hidden;overflow-y:auto;min-height:0;min-width:0}
 .info-fill h3{margin:0}
 .info-fill .kv{padding:.24rem 0}
 #colCenter>section.panel{min-height:calc(100dvh - 4.2rem);display:flex;flex-direction:column}
@@ -113,8 +113,11 @@ html[data-theme="bw"] .phase-tag.enrage{color:#111}
 .arena-log div{padding:.14rem 0;border-bottom:1px dashed var(--border);line-height:1.45}
 .arena-banner{margin-top:.55rem;border:2px solid var(--accent);border-radius:10px;padding:.55rem;text-align:center;font-weight:800;font-size:1.05rem}
 .arena-banner.lose{border-color:var(--danger);color:var(--danger)}
-.raid-vs{border:1px solid var(--border);border-radius:8px;padding:.4rem .5rem;background:var(--panel2)}
-.raid-vs .vs-line{display:flex;justify-content:space-between;gap:.4rem;white-space:nowrap;font-weight:700}
+.raid-vs{border:1px solid var(--border);border-radius:8px;padding:.4rem .5rem;background:var(--panel2);min-width:0;overflow:hidden}
+.raid-vs .vs-line{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.1rem .4rem;font-weight:700;line-height:1.4}
+.raid-vs .vs-line>span{min-width:0;overflow-wrap:anywhere}
+.raid-vs .vs-line>.vs-boss{flex:1 1 auto;text-align:right}
+.raid-vs .kv>span,.raid-vs .kv>b{white-space:normal;overflow-wrap:anywhere}
 @media(max-width:1150px){#colLeft{position:static;max-height:none;overflow:visible}}{main{grid-template-columns:minmax(0,24fr) minmax(0,76fr)}#colRight{grid-column:1/-1;position:static}#colRight>section.panel{height:auto;min-height:0}#colRight .info-body{max-height:38vh}#colCenter>section.panel{min-height:0}}
 @media(max-width:760px){
  main{grid-template-columns:minmax(0,1fr);padding:.4rem .4rem 4.2rem;gap:.4rem}
@@ -137,7 +140,7 @@ html[data-theme="bw"] .phase-tag.enrage{color:#111}
 </head>
 <body>
 <header>
-  <div><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界（v1.0，Supabase 五人私服版，開放完整 1–100F）</span></div>
+  <div><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界（v1.0.1，Supabase 五人私服版，開放完整 1–100F）</span></div>
   <div class="row">
     <span id="clock" class="muted"></span>
     <button data-action="theme" type="button">切換黑白／彩色</button>
@@ -1653,7 +1656,7 @@ if(typeof module!=="undefined"&&module.exports){
 if(typeof document!=="undefined"){
 var state=null;
 var uiState={infoTab:"news",open:{town:true,equip:true},logExpanded:false,serverStatus:"",serverWorld:null,serverPlayers:null,serverBusy:false,bossReplay:null,
-  syncHash:"",syncLastMs:0,syncInFlight:false,syncHold:false,lastPortal:1,lastDeadSig:""};
+  syncHash:"",syncLastMs:0,syncInFlight:false,syncHold:false,lastPortal:1,lastDeadSig:"",formDrafts:{}};
 var INVITE_KEY="xing_huan_zhi_ta_invite";
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function save(){ if(state){state.lastSeenMs=Date.now(); Storage.save(state);} }
@@ -1662,7 +1665,60 @@ function applyTheme(){
   document.documentElement.setAttribute("data-theme",t);
 }
 function zoneName(z){return {town:"城鎮",field:"野外",secret:"秘境",dungeon:"迷宮"}[z]||z;}
+/* 輸入草稿保留（v1.0.1）：遊戲每秒 tick 與各種同步都會重繪整個 #app，
+   若不保留，邀請碼／玩家名／自訂 NPC 名等打到一半會被清空、登入無反應。
+   作法：input/change 事件即時把值記進 uiState.formDrafts，render 前快照焦點與游標，
+   render 後把草稿值與焦點還原到新 DOM。file 欄位瀏覽器不允許程式設值，跳過
+   （匯入流程選檔後立即讀檔，不受重繪影響）。floorSel 選取即生效、不需草稿，
+   避免還原舊樓層與 state 不一致。 */
+function isFormEl(el){return !!el&&/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)&&el.type!=="file";}
+function isEditingForm(){var a=document.activeElement;return isFormEl(a)||!!(a&&a.isContentEditable);}
+function formKey(el){return el.id?("#"+el.id):(el.name?("name:"+el.name+":"+el.value):"");}
+function rememberFormDraft(el){
+  if(!isFormEl(el)||el.id==="floorSel") return;
+  var k=formKey(el); if(!k) return;
+  uiState.formDrafts[k]={value:el.value,checked:!!el.checked};
+}
+function clearFormDraft(id){ delete uiState.formDrafts["#"+id]; }
+document.addEventListener("input",function(ev){rememberFormDraft(ev.target);},true);
+document.addEventListener("change",function(ev){rememberFormDraft(ev.target);},true);
+function snapshotFormFocus(){
+  var a=document.activeElement;
+  if(!isFormEl(a)) return null;
+  rememberFormDraft(a);
+  var selStart=null,selEnd=null;
+  try{selStart=a.selectionStart;selEnd=a.selectionEnd;}catch(e){}
+  return {key:formKey(a),selStart:selStart,selEnd:selEnd};
+}
+function restoreFormDrafts(focus){
+  var els=document.querySelectorAll("#app input,#app select,#app textarea");
+  var focusEl=null;
+  for(var i=0;i<els.length;i++){
+    var el=els[i];
+    if(!isFormEl(el)) continue;
+    var d=uiState.formDrafts[formKey(el)];
+    if(d){
+      if(el.type==="checkbox"||el.type==="radio") el.checked=d.checked;
+      else if(el.tagName==="SELECT"){
+        for(var j=0;j<el.options.length;j++)
+          if(el.options[j].value===d.value){ el.value=d.value; break; }
+      }
+      else el.value=d.value;
+    }
+    if(focus&&focus.key&&formKey(el)===focus.key) focusEl=el;
+  }
+  if(focusEl){
+    try{focusEl.focus({preventScroll:true});}catch(e){focusEl.focus();}
+    if(focus.selStart!==null&&focus.selStart!==undefined)
+      try{focusEl.setSelectionRange(focus.selStart,focus.selEnd);}catch(e){}
+  }
+}
 function render(){
+  var focus=snapshotFormFocus();
+  renderMain();
+  restoreFormDrafts(focus);
+}
+function renderMain(){
   var app=document.getElementById("app");
   document.getElementById("clock").textContent=state?fmtTime(state.worldTimeSec)+"｜傳送門至 "+state.portalFloor+"F":"";
   document.getElementById("pauseBtn").textContent=state&&state.settings.paused?"繼續":"暫停";
@@ -1685,8 +1741,13 @@ function serverHtml(){
   var world=uiState.serverWorld;
   var players=uiState.serverPlayers;
   var loggedIn=!!SupabaseAdapter.inviteCode;
-  var worldHtml=world?'<div class="kv"><span>共享世界傳送門</span><b>至 '+world.portalFloor+'F（已攻略 '+world.clearedFloor+'F）</b></div>'+
-    '<div class="kv"><span>攻略組推進</span><b>'+world.raid.targetFloor+'F 首領（'+Math.round(clamp(world.raid.progress/world.raid.needed*100,0,100))+'%）</b></div>'+
+  /* 顯示一律用合併後的本機 state（與右欄觀戰框同一來源），不用登入當下的雲端快照，
+     否則雲端 raidProgress=0 時私服區顯示 0%、觀戰框卻是本機已推進的百分比。 */
+  var dispPortal=world?Math.max(world.portalFloor,state?state.portalFloor:1):0;
+  var dispCleared=world?Math.max(world.clearedFloor,state?state.clearedFloor:0):0;
+  var dispRaid=(state&&state.raid)?state.raid:(world?world.raid:null);
+  var worldHtml=world?'<div class="kv"><span>共享世界傳送門</span><b>至 '+dispPortal+'F（已攻略 '+dispCleared+'F）</b></div>'+
+    '<div class="kv"><span>攻略組推進</span><b>'+dispRaid.targetFloor+'F 首領（'+Math.round(clamp(dispRaid.progress/dispRaid.needed*100,0,100))+'%）</b></div>'+
     '<div class="kv"><span>共享市場因子</span><b>x'+Number(world.market.factor).toFixed(2)+'</b></div>':"";
   var playersHtml=players?'<h3>私服玩家（'+players.length+' 人）</h3>'+players.map(function(pl){
     return '<div class="kv"><span>'+esc(pl.name)+(pl.isSelf?"（你）":"")+
@@ -1804,7 +1865,7 @@ function bossArenaHtml(){
 function raidSpectateHtml(raidCount,raidPct){
   if(state.clearedFloor>=100) return '<div class="raid-vs"><div class="vs-line"><span>攻略組</span><span>百層登頂</span></div></div>';
   var f=state.raid.targetFloor;
-  return '<div class="raid-vs"><div class="vs-line"><span>攻略組 '+raidCount+' 人</span><span>vs</span><span>'+f+'F「'+esc(bossName(f))+'」Lv'+bossLevel(f)+'</span></div>'+
+  return '<div class="raid-vs"><div class="vs-line"><span>攻略組 '+raidCount+' 人</span><span>vs</span><span class="vs-boss">'+f+'F「'+esc(bossName(f))+'」Lv'+bossLevel(f)+'</span></div>'+
     '<div class="bar hp"><i style="width:'+raidPct+'%"></i></div>'+
     '<div class="kv"><span>首領戰推進</span><b>'+Math.round(raidPct)+'%'+(raidPct>=80?"・即將擊破":raidPct>=50?"・激戰中":"・推進中")+'</b></div></div>';
 }
@@ -2137,8 +2198,7 @@ function markSyncTrackers(){
   uiState.lastDeadSig=deadSig();
 }
 function renderIfIdle(){
-  var a=document.activeElement;
-  if(!a||a.tagName==="BODY"||a.tagName==="BUTTON") render();
+  if(!isEditingForm()) render();
 }
 function serverFail(e){
   uiState.serverBusy=false;
@@ -2146,7 +2206,12 @@ function serverFail(e){
   render();
 }
 function applyServerData(data){
-  if(data&&data.world){ uiState.serverWorld=data.world; applySharedWorld(state,data.world); }
+  if(data&&data.world){
+    applySharedWorld(state,data.world);
+    /* 合併後以 state 為準回寫顯示用世界（含 raidProgress 取較前進者），
+       私服區與右欄觀戰框永遠同一數值；同步上傳的 merged 亦含 raid。 */
+    uiState.serverWorld=sharedWorldFromState(state);
+  }
   if(data&&data.players) uiState.serverPlayers=data.players;
   markSyncTrackers();
 }
@@ -2165,7 +2230,7 @@ function doServerSync(reason){
     state.server.connected=true;
     state.server.lastSyncMs=data.savedAtMs||Date.now();
     applyServerData(data);
-    if(reason==="manual") uiState.serverStatus="存檔已同步到伺服器，共享世界傳送門至 "+data.world.portalFloor+"F。";
+    if(reason==="manual") uiState.serverStatus="存檔已同步到伺服器，共享世界傳送門至 "+state.portalFloor+"F。";
     else if(reason==="immediate") uiState.serverStatus="重要進度已即時同步到私服。";
     save();
     if(reason==="manual") render(); else renderIfIdle();
@@ -2204,12 +2269,13 @@ function doServerLogin(invite,auto){
     state.server.playerId=data.player.id;
     state.server.playerName=data.player.name;
     applyServerData(data);
+    clearFormDraft("serverInvite");
     /* 雲端有存檔且比本機上次同步新：先暫停自動上傳，避免新裝置空白存檔覆蓋雲端 */
     var cloudMs=data.cloudUpdatedAt?Date.parse(data.cloudUpdatedAt):0;
     uiState.syncHold=!!(data.hasSave&&(!state.server.lastSyncMs||cloudMs>state.server.lastSyncMs+5000));
     uiState.syncHash=stateFingerprint(state);
     uiState.syncLastMs=Date.now();
-    uiState.serverStatus="已登入私服："+data.player.name+"。共享世界傳送門至 "+data.world.portalFloor+"F。"+
+    uiState.serverStatus="已登入私服："+data.player.name+"。共享世界傳送門至 "+state.portalFloor+"F。"+
       (uiState.syncHold?"雲端有你的存檔，請選「從伺服器載入」接續，或「同步存檔到伺服器」以本機覆蓋。":
         (data.hasSave?"":"雲端尚無存檔，進度會自動同步上去。"));
     save(); render();
@@ -2248,7 +2314,7 @@ function handleServerAction(action){
     uiState.serverBusy=true; render();
     SupabaseAdapter.rename(nameEl?nameEl.value:"").then(function(data){
       uiState.serverBusy=false;
-      state.server.playerName=data.name;
+      state.server.playerName=data.name; clearFormDraft("serverPlayerName");
       if(data.players) uiState.serverPlayers=data.players;
       uiState.serverStatus="玩家名已改為「"+data.name+"」並同步。";
       save(); render();
@@ -2259,7 +2325,7 @@ function handleServerAction(action){
       uiState.serverBusy=false;
       if(!data.save){
         uiState.serverStatus="伺服器上還沒有你的存檔，先按「同步存檔到伺服器」上傳。";
-        if(data.world) uiState.serverWorld=data.world;
+        applyServerData(data);
         render(); return;
       }
       if(!confirm("從伺服器載入會覆蓋本機目前存檔，確定嗎？")){
@@ -2291,7 +2357,7 @@ function handleServerAction(action){
     SupabaseAdapter.refresh().then(function(data){
       uiState.serverBusy=false;
       applyServerData(data);
-      uiState.serverStatus="共享世界已更新：傳送門至 "+data.world.portalFloor+"F。";
+      uiState.serverStatus="共享世界已更新：傳送門至 "+state.portalFloor+"F。";
       save(); render();
     }).catch(serverFail);
   }
@@ -2309,7 +2375,7 @@ document.addEventListener("click",function(ev){
   if(!state) state=newWorld();
   if(action==="pause"){ state.settings.paused=!state.settings.paused; save(); render(); return; }
   if(action==="create"||action==="inheritCreate"){
-    if(action==="inheritCreate"){ renderCreate(document.getElementById("app"),true);
+    if(action==="inheritCreate"){ var _f=snapshotFormFocus(); renderCreate(document.getElementById("app"),true); restoreFormDrafts(_f);
       // 繼承建立沿用建立表單，按下後以 deadInfo 結算
       document.getElementById("app").dataset.inherit="1"; return; }
     var name=(document.getElementById("charName").value||"").trim()||"無名登塔者";
@@ -2319,6 +2385,7 @@ document.addEventListener("click",function(ev){
       inherit=state.deadInfo.inherit; delete document.getElementById("app").dataset.inherit;
     }
     createPlayer(state,name,styleEl?styleEl.value:"swordsman",inherit);
+    clearFormDraft("charName");
     save(); render(); return;
   }
   if(action==="deleteSave"){
@@ -2379,7 +2446,7 @@ document.addEventListener("click",function(ev){
     else if(action==="registerNpc"){
       var cn=document.getElementById("customName"), cs=document.getElementById("customStyle");
       result=registerCustomNpc(state,cn?cn.value:"",cs?cs.value:"swordsman");
-      if(result.ok) uiState.open.recruit=true;
+      if(result.ok){ uiState.open.recruit=true; clearFormDraft("customName"); }
     }
     else result=recruit(state,parseInt(btn.getAttribute("data-id"),10),parseInt(btn.getAttribute("data-tier"),10));
   }
@@ -2429,15 +2496,16 @@ setInterval(function(){
 setInterval(function(){
   if(uiState.bossReplay&&uiState.bossReplay.idx<uiState.bossReplay.arena.frames.length-1){
     uiState.bossReplay.idx=Math.min(uiState.bossReplay.arena.frames.length-1,
-      uiState.bossReplay.idx+Math.max(1,Math.ceil(uiState.bossReplay.arena.frames.length/18))); render();
-    var al=document.getElementById("arenaLog"); if(al) al.scrollTop=al.scrollHeight;
+      uiState.bossReplay.idx+Math.max(1,Math.ceil(uiState.bossReplay.arena.frames.length/18)));
+    if(!isEditingForm()){ render();
+      var al=document.getElementById("arenaLog"); if(al) al.scrollTop=al.scrollHeight; }
   }
 },650);
 setInterval(function(){
   if(uiState.bossReplay) return;
   if(state&&!state.settings.paused&&state.player){
     tick(state,1); save(); checkImmediateSync();
-    if(!document.activeElement||document.activeElement.tagName==="BODY"||document.activeElement.tagName==="BUTTON") render();
+    if(!isEditingForm()) render();
   }
 },1000);
 }
