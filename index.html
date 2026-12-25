@@ -1268,7 +1268,7 @@ html[data-theme="bw"] .feed li .drop-name{color:var(--text)!important;text-decor
 </head>
 <body>
 <header>
-  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v6.7（1–100F）</span></div>
+  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v6.8（1–100F）</span></div>
   <div id="topStatus" class="top-status" aria-live="polite"></div>
   <div class="row">
     <span id="clock" class="tag"></span>
@@ -1771,6 +1771,7 @@ function ensureSettings(st){
   st.autoBoss=st.autoBossMode!=="none";
   if(!st.autoBossPct) st.autoBossPct=90;
   if(["stay","up"].indexOf(st.autoFloorMode)<0) st.autoFloorMode="stay";
+  if(st.autoFloorMode==="up"&&st.autoBossMode==="none"){st.autoBossMode="first";st.autoBoss=true;} /* v6.8 自動往上只打BOSS上去，不蹭傳送門 */
   st.autoBossPct=clamp(parseInt(st.autoBossPct,10)||90,1,100);
   st.autoBossLevelDiff=clamp(parseInt(st.autoBossLevelDiff,10)||0,-20,30);
   st.autoBossMinParty=clamp(parseInt(st.autoBossMinParty,10)||1,1,16);
@@ -2164,9 +2165,22 @@ function autoAnchorFloor(state){
   p.autoAnchorFloor=clamp(Math.round(p.autoAnchorFloor),1,state.portalFloor||1);
   return p.autoAnchorFloor;
 }
+function personalBossWins(state){
+  var p=state.player; if(!p) return {};
+  if(!p.bossWins||typeof p.bossWins!=="object") p.bossWins={};
+  ((state.story&&state.story.bossFirstKills)||[]).forEach(function(f){
+    if(!p.bossWins[f]) p.bossWins[f]=1;
+  });
+  return p.bossWins;
+}
+function hasPersonalBossWin(state,floor){return (personalBossWins(state)[floor]||0)>0;}
 function autoTargetFloor(state){
-  var set=ensureSettings(state.settings);
-  return set.autoFloorMode==="up"?clamp(state.portalFloor||1,1,100):autoAnchorFloor(state);
+  var set=ensureSettings(state.settings),p=state.player;
+  if(set.autoFloorMode!=="up") return autoAnchorFloor(state);
+  var portal=clamp(state.portalFloor||1,1,100);
+  var floor=clamp(Math.round((p&&p.floor)||autoAnchorFloor(state)||1),1,portal);
+  while(floor<portal&&hasPersonalBossWin(state,floor)) floor++;
+  return floor;
 }
 function joinedPartySize(state){return 1+teammateCount(state);}
 function partyHpPct(state){
@@ -2201,7 +2215,7 @@ function autoBossCheck(state,floor){
   var blv=bossLevel(floor),win=estimateBossWinPct(state,floor);
   var counts=p.autoBossCounts||{},attempts=counts[floor]||0;
   if(set.autoBossMode==="none") reasons.push("BOSS 設定為不打");
-  if(set.autoBossMode==="first"&&floor<=(state.clearedFloor||0)) reasons.push("本層已首殺");
+  if(set.autoBossMode==="first"&&hasPersonalBossWin(state,floor)) reasons.push("本層 BOSS 已親手打贏");
   if(set.autoBossMode==="repeat"&&set.autoBossMaxPerFloor>0&&attempts>=set.autoBossMaxPerFloor)
     reasons.push("本層已打 "+attempts+" 場，達到設定上限");
   if(p.autoBossStoppedFloor===floor&&p.level<=(p.autoBossStoppedLevel||0))
@@ -2229,7 +2243,7 @@ function autoBossCheck(state,floor){
   else if(!ready) route="dungeon";
   else route="boss";
   var all=reasons.concat(safety);
-  if(!ready&&set.autoBossMode!=="none"&&!(set.autoBossMode==="first"&&floor<=(state.clearedFloor||0)))
+  if(!ready&&set.autoBossMode!=="none"&&!(set.autoBossMode==="first"&&hasPersonalBossWin(state,floor)))
     all.push("首領房未開啟（迷宮擊倒 "+((p.dungeonKills&&p.dungeonKills[floor])||0)+"／"+dungeonKillsNeed(floor)+"）");
   return {ok:route==="boss",route:route,reasons:all,safety:safety,winPct:win,bossLevel:blv,
     levelDiff:diff,ready:ready,attempts:attempts,cooldown:Math.max(0,cd)};
@@ -2237,7 +2251,7 @@ function autoBossCheck(state,floor){
 function autoDesired(state){
   var p=state.player,set=ensureSettings(state.settings),floor=autoTargetFloor(state);
   var check=null,zone="field";
-  if(set.autoBossMode!=="none"&&!(set.autoBossMode==="first"&&floor<=(state.clearedFloor||0))){
+  if(set.autoBossMode!=="none"&&!(set.autoBossMode==="first"&&hasPersonalBossWin(state,floor))){
     check=autoBossCheck(state,floor); zone=check.route;
   }else if(set.autoFloorMode==="stay"&&(p.lastZone==="field"||p.lastZone==="dungeon")){
     zone=p.lastZone;
@@ -2317,7 +2331,7 @@ function automationStatus(state){
     return bc.ok?"首領房條件達成，準備自動開打":"在首領房但不自動開打："+bc.reasons.join("；");
   }
   if(desired.floor!==p.floor)
-    return (set.autoFloorMode==="up"?"傳送門已開，準備上到 ":"準備回到定層 ")+desired.floor+"F";
+    return (set.autoFloorMode==="up"?"已親手打贏 BOSS，準備上到 ":"準備回到定層 ")+desired.floor+"F";
   if(check){
     if(check.route==="dungeon") return "在 "+p.floor+"F 迷宮累計擊倒，開啟首領房（"+((p.dungeonKills&&p.dungeonKills[p.floor])||0)+"／"+dungeonKillsNeed(p.floor)+"），預估勝率 "+check.winPct+"%";
     if(check.route==="boss") return "BOSS 條件達成（預估勝率 "+check.winPct+"%），準備進首領房";
@@ -2382,7 +2396,7 @@ function autoChallengeBoss(state){
   if(result.msg==="撤退"){
     p.autoBossStoppedFloor=floor; p.autoBossStoppedLevel=p.level;
     if(set.autoBossFailAction==="stop"){
-      set.autoBossMode="none"; set.autoBoss=false;
+      set.autoBossMode="none"; set.autoBoss=false; set.autoFloorMode="stay"; p.autoAnchorFloor=floor;
       pushLog(state,"自動 BOSS 失敗撤退，已停止自動 BOSS；要再打請重新開啟。");
     }else if(set.autoBossFailAction==="town"){
       p.manualTownStay=true; p.pendingResupply=false;
@@ -2394,7 +2408,7 @@ function autoChallengeBoss(state){
   }
   var died=beforeParty.some(function(id){var n=npcById(state,id);return !n||!n.alive;});
   if(died){
-    set.autoBossMode="none"; set.autoBoss=false;
+    set.autoBossMode="none"; set.autoBoss=false; set.autoFloorMode="stay"; p.autoAnchorFloor=floor;
     pushLog(state,"自動 BOSS 勝利但有隊友戰死，已停止自動 BOSS。");
   }
   if(set.autoBossAfter==="town"){
@@ -2413,6 +2427,13 @@ function autoChallengeBoss(state){
 function fieldAutomationTick(state,set){
   var p=state.player;
   if(p.zone==="boss"){
+    if(set.autoFloorMode==="up"&&hasPersonalBossWin(state,p.floor)){
+      var upDesired=autoDesired(state);
+      p.floor=upDesired.floor; p.zone=upDesired.zone==="boss"?"dungeon":upDesired.zone;
+      p.encounter=null; p.lastZone=p.zone; startAutoHunt(state,true);
+      pushLog(state,"已親手打贏 BOSS，自動前往第 "+p.floor+" 層"+zoneInfo(p.zone).name+"。");
+      return;
+    }
     if(set.autoBossMode!=="none"&&autoBossCheck(state,p.floor).ok) autoChallengeBoss(state);
     return;
   }
@@ -2433,7 +2454,7 @@ function fieldAutomationTick(state,set){
   var desired=autoDesired(state);
   if(desired.floor!==p.floor){
     p.floor=desired.floor; p.encounter=null;
-    pushLog(state,set.autoFloorMode==="up"?"傳送門已開啟，自動上到第 "+p.floor+" 層。":"自動回到定層第 "+p.floor+" 層。");
+    pushLog(state,set.autoFloorMode==="up"?"已親手打贏 BOSS，自動上到第 "+p.floor+" 層。":"自動回到定層第 "+p.floor+" 層。");
     desired=autoDesired(state);
   }
   if(desired.bossCheck){
@@ -3537,7 +3558,7 @@ function createPlayer(state,name,styleKey,inherit){
     gold:2000, potions:10, potionGrade:1, enhanceStones:3, escapeScrolls:1, returnScrolls:3, washStones:1, gemBag:defaultGemBag(), shield:0, skillMastery:{}, bonusSkillPoints:0, potionReadyAt:0,
     floor:1, zone:"town", lastZone:"field",
     equipment:{weapon:null,shield:null,helmet:null,earring:null,necklace:null,ring:null,ring2:null,shoes:null}, inventory:[], inventoryCap:bagCapacity(state),
-    permBonus:{atk:0,hp:0,def:0}, kills:0, dungeonKills:{}, bossReady:{},
+    permBonus:{atk:0,hp:0,def:0}, kills:0, dungeonKills:{}, bossReady:{}, bossWins:{},
     potionReadyAt:0, encounterAt:0, encounter:null
   };
   p.equipment.weapon = makeEquipment(state,"weapon",1,{quality:1,style:styleKey});
@@ -4302,6 +4323,8 @@ function challengeBoss(state){
   p.anomaly=null; p.encounter=null; /* 結算後清戰鬥狀態，留在首領房顯示下一步，不卡殘留 encounter */
   p.bossReady[floor]=true; /* 首領房第一次開啟後永久開放，不重刷擊倒數 */
   var firstKill = floor>state.clearedFloor;
+  if(!p.bossWins||typeof p.bossWins!=="object") p.bossWins={};
+  p.bossWins[floor]=(p.bossWins[floor]||0)+1;
   var bounty=Math.round((600+floor*450+Math.pow(floor,1.6)*18)*(firstKill?4:1));
   addGold(state,bounty,"首領賞金");
   gainExp(state,Math.round(250+floor*220+Math.pow(floor,1.5)*12));
@@ -7576,12 +7599,12 @@ var skillTree=ensureSkillTree(state);
       '<div class="setrow"><span><b>目前狀態：</b>'+esc(automationStatus(state))+'</span>'+
       (state.player&&state.player.zone==="town"?'<button data-action="autoStart" type="button">開始自動化</button>':"")+'</div>'+
       '<div class="setrow"><label>樓層模式 <select id="autoFloorMode">'+
-        [["stay","留在該層"],["up","自動往上（用已開傳送門）"]].map(function(o){
+        [["stay","留在該層"],["up","自動往上（只打 BOSS 上去）"]].map(function(o){
           return '<option value="'+o[0]+'"'+(set.autoFloorMode===o[0]?" selected":"")+'>'+o[1]+'</option>';}).join("")+'</select></label></div>'+
       '<div class="setrow"><label><input type="checkbox" id="autoEquip" '+(set.autoEquip?"checked":"")+'> 主角自動換裝（掃描背包，鎖定不動）</label></div>'+
       '<div class="setrow"><label><input type="checkbox" id="autoEquipParty" '+(set.autoEquipParty?"checked":"")+'> 隊友自動換裝（背包更強裝備自動給隊友，鎖定不動）</label></div>'+
       '<div class="setrow"><label>BOSS 模式 <select id="autoBossMode">'+
-        [["none","不打 BOSS"],["first","只打首殺"],["repeat","可重複刷"]].map(function(o){
+        [["none","不打 BOSS"],["first","每層打贏一次"],["repeat","可重複刷"]].map(function(o){
           return '<option value="'+o[0]+'"'+(set.autoBossMode===o[0]?" selected":"")+'>'+o[1]+'</option>';}).join("")+'</select></label>'+
       '<label>高於 BOSS <input type="number" id="autoBossLevelDiff" min="-20" max="30" value="'+set.autoBossLevelDiff+'"> 等才打</label></div>'+
       '<div class="setrow"><label>主角生命至少 <input type="number" id="autoBossPct" min="1" max="100" value="'+set.autoBossPct+'"> %</label>'+
@@ -7871,8 +7894,8 @@ function bindSettings(){
   document.querySelectorAll(".lootCell").forEach(function(el){
     el.onchange=function(){set.loot.matrix["q"+el.getAttribute("data-q")][el.getAttribute("data-slot")]=el.checked;save();};});
   [["potionEmptyAction",function(v){set.potionEmptyAction=v;}],
-   ["autoFloorMode",function(v){set.autoFloorMode=v;if(state.player)state.player.autoAnchorFloor=state.player.floor;}],
-   ["autoBossMode",function(v){set.autoBossMode=v;set.autoBoss=v!=="none";if(state.player){state.player.autoBossStoppedFloor=0;state.player.autoBossStoppedLevel=0;}}],
+   ["autoFloorMode",function(v){set.autoFloorMode=v;if(v==="up"&&set.autoBossMode==="none"){set.autoBossMode="first";set.autoBoss=true;}if(state.player)state.player.autoAnchorFloor=state.player.floor;}],
+   ["autoBossMode",function(v){set.autoBossMode=v;set.autoBoss=v!=="none";if(v==="none"&&set.autoFloorMode==="up")set.autoFloorMode="stay";if(state.player){state.player.autoBossStoppedFloor=0;state.player.autoBossStoppedLevel=0;state.player.autoAnchorFloor=state.player.floor;}}],
    ["autoBossAfter",function(v){set.autoBossAfter=v;}],
    ["autoBossFailAction",function(v){set.autoBossFailAction=v;}],
    ["autoRecruitMinQuality",function(v){set.autoRecruitMinQuality=parseInt(v,10)||0;}],
@@ -8283,7 +8306,7 @@ document.addEventListener("click",function(ev){
   if(action==="settingsPreset"){
     var preset=btn.getAttribute("data-preset"), stg=ensureSettings(state.settings);
     if(preset==="safe"){stg.autoSearch=true;stg.autoCast=true;stg.autoPotion=true;stg.autoPickup=true;stg.autoEquip=false;stg.autoEquipParty=false;stg.autoFloorMode="stay";stg.autoBossMode="none";stg.autoBoss=false;stg.autoRecruit=false;stg.autoFoodMode="none";stg.potionPct=60;stg.retreatPct=35;stg.potionEmptyAction="resupply";}
-    else if(preset==="push"){stg.autoSearch=true;stg.autoCast=true;stg.autoPotion=true;stg.autoPickup=true;stg.autoEquip=true;stg.autoEquipParty=true;stg.autoFloorMode="up";stg.autoBossMode="none";stg.autoBoss=false;stg.autoRecruit=true;stg.potionPct=50;stg.retreatPct=25;stg.potionEmptyAction="resupply";}
+    else if(preset==="push"){stg.autoSearch=true;stg.autoCast=true;stg.autoPotion=true;stg.autoPickup=true;stg.autoEquip=true;stg.autoEquipParty=true;stg.autoFloorMode="up";stg.autoBossMode="first";stg.autoBoss=true;stg.autoRecruit=true;stg.potionPct=50;stg.retreatPct=25;stg.potionEmptyAction="resupply";}
     else if(preset==="boss"){stg.autoSearch=true;stg.autoCast=true;stg.autoPotion=true;stg.autoPickup=true;stg.autoEquip=true;stg.autoEquipParty=true;stg.autoFloorMode="up";stg.autoBossMode="first";stg.autoBoss=true;stg.autoBossPct=90;stg.autoBossLevelDiff=3;stg.autoBossWinPct=85;stg.autoBossMinPotions=10;stg.autoRecruit=true;stg.potionPct=70;stg.retreatPct=20;stg.potionEmptyAction="resupply";}
     ensureSettings(stg);
     save(); render(); return;
