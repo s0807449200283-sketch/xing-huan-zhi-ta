@@ -1247,7 +1247,7 @@ html[data-theme="bw"] .market-card,html[data-theme="bw"] .market-card .market-na
 .support-status{border:1px solid var(--accent);border-radius:8px;padding:6px 8px;margin:6px 0;background:var(--panel2)}
 @media(max-width:1100px){.market-layout{grid-template-columns:minmax(0,1fr)}.market-wants{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.arena-modes{grid-template-columns:repeat(2,minmax(0,1fr))}.arena-versus{grid-template-columns:minmax(0,1fr)}.shop-sell-grid{grid-template-columns:minmax(0,1fr)}}
-/* v6.6 裝備詳細視窗捲動保留/刪多餘備註字/輔助持續只顯示秒數；主架構固定不偷改 */
+/* v6.7 自動化連貫：樓層/BOSS/招募/料理安全設定；主架構固定不偷改 */
 .eq-panel{overscroll-behavior:contain}
 /* v6.5 受到拿掉/掉落降低/背包捲動/技能懸停屬性/競技縮小每日10場/招募連續請客/輔助真實倒數；主架構固定不偷改 */
 /* v6.4 技能持續獨立行/輔助全學全放/Boss隊伍卡去血條/掉落品質色/收購獨立頁/市集同背包卡/競技觀戰；主架構固定不偷改 */
@@ -1268,7 +1268,7 @@ html[data-theme="bw"] .feed li .drop-name{color:var(--text)!important;text-decor
 </head>
 <body>
 <header>
-  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v6.6（1–100F）</span></div>
+  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v6.7（1–100F）</span></div>
   <div id="topStatus" class="top-status" aria-live="polite"></div>
   <div class="row">
     <span id="clock" class="tag"></span>
@@ -1748,25 +1748,55 @@ function defaultLootFilter(){
 function defaultSettings(){
   return {potionPct:60,retreatPct:25,autoEquip:false,autoEquipParty:false,autoReturn:true,paused:false,
     autoSearch:true,autoCast:true,autoPotion:true,autoPickup:true,autoSellEnabled:false,
-    autoFood:{atk:true,def:true,exp:true},potionEmptyAction:"resupply",
-    autoBoss:false,autoBossPct:80,autoRecruit:false,autoSellQuality:0,offlineMode:"hunt",
+    autoFoodMode:"none",autoFood:{atk:false,def:false,exp:false},potionEmptyAction:"resupply",
+    autoFloorMode:"stay",autoBoss:false,autoBossMode:"none",autoBossPct:90,autoBossLevelDiff:3,
+    autoBossMinParty:1,autoBossFullParty:false,autoBossPartyPct:80,autoBossMinPotions:10,
+    autoBossWinPct:85,autoBossMaxPerFloor:1,autoBossAfter:"auto",autoBossFailAction:"stop",
+    autoRecruit:false,autoRecruitMinQuality:0,autoRecruitStyles:[],autoRecruitPriority:"quality",
+    autoRecruitTier:0,autoRecruitBudget:50000,autoRecruitMaxAttempts:3,autoRecruitIntervalSec:60,
+    autoSellQuality:0,offlineMode:"hunt",
     autoResupply:true,resupplyPotionBelow:3,resupplyPotionTarget:10,
-    resupplyFoodBelow:1,resupplyFoodTarget:3,loot:defaultLootFilter()};
+    resupplyFoodBelow:0,resupplyFoodTarget:0,loot:defaultLootFilter()};
 }
 function ensureSettings(st){
   var d=defaultSettings();
   if(!st||typeof st!=="object") return d;
   var hadAutoBoss=st.autoBoss!==undefined, oldBossPct=st.autoBossPct;
+  var hadBossMode=st.autoBossMode!==undefined, hadFoodMode=st.autoFoodMode!==undefined;
+  var oldFood=st.autoFood&&typeof st.autoFood==="object"?st.autoFood:null;
   Object.keys(d).forEach(function(k){ if(st[k]===undefined) st[k]=d[k]; });
   if(st.potionEmptyAction==="return") st.potionEmptyAction="resupply";
-  if(!hadAutoBoss) st.autoBoss=(oldBossPct>0);
-  if(!st.autoBossPct) st.autoBossPct=80;
+  if(!hadBossMode) st.autoBossMode=(hadAutoBoss?st.autoBoss:oldBossPct>0)?"first":"none";
+  if(["none","first","repeat"].indexOf(st.autoBossMode)<0) st.autoBossMode="none";
+  st.autoBoss=st.autoBossMode!=="none";
+  if(!st.autoBossPct) st.autoBossPct=90;
+  if(["stay","up"].indexOf(st.autoFloorMode)<0) st.autoFloorMode="stay";
+  st.autoBossPct=clamp(parseInt(st.autoBossPct,10)||90,1,100);
+  st.autoBossLevelDiff=clamp(parseInt(st.autoBossLevelDiff,10)||0,-20,30);
+  st.autoBossMinParty=clamp(parseInt(st.autoBossMinParty,10)||1,1,16);
+  st.autoBossPartyPct=clamp(parseInt(st.autoBossPartyPct,10)||80,1,100);
+  st.autoBossMinPotions=clamp(parseInt(st.autoBossMinPotions,10)||0,0,99);
+  st.autoBossWinPct=clamp(parseInt(st.autoBossWinPct,10)||85,1,99);
+  st.autoBossMaxPerFloor=clamp(parseInt(st.autoBossMaxPerFloor,10)||0,0,99);
+  if(["auto","town"].indexOf(st.autoBossAfter)<0) st.autoBossAfter="auto";
+  if(["stop","grind","town"].indexOf(st.autoBossFailAction)<0) st.autoBossFailAction="stop";
+  st.autoRecruitMinQuality=clamp(parseInt(st.autoRecruitMinQuality,10)||0,0,4);
+  if(!Array.isArray(st.autoRecruitStyles)) st.autoRecruitStyles=[];
+  st.autoRecruitStyles=st.autoRecruitStyles.filter(function(k){return !!STYLES[k];});
+  if(["quality","level","power"].indexOf(st.autoRecruitPriority)<0) st.autoRecruitPriority="quality";
+  st.autoRecruitTier=clamp(parseInt(st.autoRecruitTier,10)||0,0,2);
+  st.autoRecruitBudget=clamp(parseInt(st.autoRecruitBudget,10)||0,0,999999999);
+  st.autoRecruitMaxAttempts=clamp(parseInt(st.autoRecruitMaxAttempts,10)||0,0,99);
+  st.autoRecruitIntervalSec=clamp(parseInt(st.autoRecruitIntervalSec,10)||0,0,3600);
   st.resupplyPotionBelow=clamp(parseInt(st.resupplyPotionBelow,10)||0,0,50);
   st.resupplyPotionTarget=clamp(Math.max(parseInt(st.resupplyPotionTarget,10)||10,st.resupplyPotionBelow+1),1,99);
   st.resupplyFoodBelow=clamp(parseInt(st.resupplyFoodBelow,10)||0,0,20);
   st.resupplyFoodTarget=clamp(Math.max(parseInt(st.resupplyFoodTarget,10)||0,st.resupplyFoodBelow>0?st.resupplyFoodBelow+1:0),0,30);
   if(!st.autoFood||typeof st.autoFood!=="object") st.autoFood=d.autoFood;
-  ["atk","def","exp"].forEach(function(k){ if(st.autoFood[k]===undefined) st.autoFood[k]=true; });
+  ["atk","def","exp"].forEach(function(k){ if(st.autoFood[k]===undefined) st.autoFood[k]=false; });
+  if(!hadFoodMode) st.autoFoodMode="none"; /* v6.7 舊存檔預設改不吃，避免料理卡自動化；要吃再自己開啟 */
+  if(["none","eat"].indexOf(st.autoFoodMode)<0) st.autoFoodMode="none";
+  if(st.autoFoodMode==="none"){ st.autoFood.atk=false; st.autoFood.def=false; st.autoFood.exp=false; st.resupplyFoodBelow=0; }
   if(!st.loot||typeof st.loot!=="object") st.loot=defaultLootFilter();
   var dl=defaultLootFilter();
   Object.keys(dl).forEach(function(k){ if(st.loot[k]===undefined) st.loot[k]=dl[k]; });
@@ -2127,66 +2157,313 @@ function buyFood(state,count){
   pushLog(state,"補給料理 x"+count+"（"+foodName(state)+"，花費 "+cost+" 魂米）。");
   return {ok:true,msg:"已補給料理"};
 }
-function automationTick(state){
-  var p=state.player; if(!p) return;
+function autoFoodEnabled(set){return set.autoFoodMode==="eat"&&set.autoFood&&(set.autoFood.atk||set.autoFood.exp);}
+function autoAnchorFloor(state){
+  var p=state.player; if(!p) return 1;
+  if(!p.autoAnchorFloor) p.autoAnchorFloor=p.floor||1;
+  p.autoAnchorFloor=clamp(Math.round(p.autoAnchorFloor),1,state.portalFloor||1);
+  return p.autoAnchorFloor;
+}
+function autoTargetFloor(state){
   var set=ensureSettings(state.settings);
-  if(set.autoFood&&(set.autoFood.atk||set.autoFood.exp)&&state.life&&state.life.foods>0&&
-     state.worldTimeSec>=(state.life.buff.untilSec||0)) eatFood(state);
-  if(set.autoSellEnabled) autoSellTick(state); /* v1.9 售熔預設關，購買後仍需勾選啟用 */
-  if(p.inventory.length>Math.floor(bagCapacity(state)*0.9)) autoClearBag(state); /* v5.4 背包滿自動清，先清最弱未保護 */
-  /* 自動回程補給：藥水／料理低於設定量 → 回城補滿 → 返回原場域 */
-  if(p.zone==="town") refillPartyPotions(state); /* v4.7 回城補隊友藥水扣主角錢 */
-  if(set.autoEquipParty&&state.worldTimeSec>=(state._autoEquipPartyAt||0)){ state._autoEquipPartyAt=state.worldTimeSec+5; autoEquipParty(state); }
-  if(p.zone==="town"&&p.pendingResupply){
+  return set.autoFloorMode==="up"?clamp(state.portalFloor||1,1,100):autoAnchorFloor(state);
+}
+function joinedPartySize(state){return 1+teammateCount(state);}
+function partyHpPct(state){
+  var vals=[];
+  (state.party||[]).forEach(function(id){var n=npcById(state,id);
+    if(n&&n.alive&&npcJoined(state,n)) vals.push(n.hpPct===undefined?100:n.hpPct);});
+  (state.shadowParty||[]).forEach(function(sh){vals.push(sh.hpPct===undefined?100:sh.hpPct);});
+  return vals.length?vals.reduce(function(a,b){return a+b;},0)/vals.length:100;
+}
+function estimateBossWinPct(state,floor){
+  var p=state.player; if(!p) return 0;
+  var set=ensureSettings(state.settings), st=playerStats(state), blv=bossLevel(floor);
+  var guards=(state.partyCap||6)>=12?2:(state.partyCap||6)>=8?1:0;
+  var scale=1+(partySize(state)-1)*0.12, atkScale=1+(partySize(state)-1)*0.07;
+  var totalHp=(900+blv*260+guards*(300+blv*80)+(200+blv*60))*scale;
+  var dps=Math.max(1,(st.atk+st.partyAtk*0.7)*0.78*(1+st.bossPct)*1.05);
+  var rounds=totalHp/dps;
+  var bossAtk=(26+blv*5.5)*atkScale;
+  var dmg=(Math.max(2,bossAtk-st.def*0.5)+st.maxHp*Math.min(0.028,0.012+blv*0.00008))*
+    (teammateCount(state)?0.75:1)*(1+guards*0.12)*1.05*1.12;
+  var incoming=dmg*rounds+st.maxHp*0.015*Math.max(0,rounds*0.6);
+  var usablePotions=set.autoPotion?Math.min(p.potions||0,Math.floor(rounds*3/5)+1):0;
+  var effectiveHp=Math.max(0,p.hp)+usablePotions*st.maxHp*potionHealPct(state);
+  var ratio=incoming>0?effectiveHp/incoming:2;
+  var win=50+45*Math.tanh((ratio-1)*1.8);
+  if(rounds>60) win=Math.min(win,20);
+  else if(rounds>45) win=Math.min(win,55);
+  return clamp(Math.round(win),1,99);
+}
+function autoBossCheck(state,floor){
+  var p=state.player,set=ensureSettings(state.settings),reasons=[],safety=[];
+  var blv=bossLevel(floor),win=estimateBossWinPct(state,floor);
+  var counts=p.autoBossCounts||{},attempts=counts[floor]||0;
+  if(set.autoBossMode==="none") reasons.push("BOSS 設定為不打");
+  if(set.autoBossMode==="first"&&floor<=(state.clearedFloor||0)) reasons.push("本層已首殺");
+  if(set.autoBossMode==="repeat"&&set.autoBossMaxPerFloor>0&&attempts>=set.autoBossMaxPerFloor)
+    reasons.push("本層已打 "+attempts+" 場，達到設定上限");
+  if(p.autoBossStoppedFloor===floor&&p.level<=(p.autoBossStoppedLevel||0))
+    safety.push("上次失敗後已停止，等升級或重新開啟自動 BOSS");
+  var cd=state.bossCooldownUntil?Math.ceil((state.bossCooldownUntil[floor]||0)-state.worldTimeSec):0;
+  if(cd>0) safety.push("BOSS 冷卻剩 "+cd+" 秒，先刷怪");
+  var diff=p.level-blv;
+  if(diff<set.autoBossLevelDiff)
+    safety.push("等級不足：你 Lv"+p.level+"、BOSS Lv"+blv+"，設定要高於 BOSS "+set.autoBossLevelDiff+" 等");
+  var joined=joinedPartySize(state);
+  if(joined<set.autoBossMinParty) safety.push("隊伍人數不足：目前 "+joined+" 人，設定至少 "+set.autoBossMinParty+" 人");
+  if(set.autoBossFullParty&&joined<(state.partyCap||6))
+    safety.push("隊伍未滿：目前 "+joined+"／"+(state.partyCap||6)+" 人");
+  var st=playerStats(state),hpPct=st.maxHp?Math.round(p.hp/st.maxHp*100):0;
+  if(hpPct<set.autoBossPct) safety.push("主角生命 "+hpPct+"%，低於設定 "+set.autoBossPct+"%");
+  var php=Math.round(partyHpPct(state));
+  if(php<set.autoBossPartyPct) safety.push("隊友平均生命 "+php+"%，低於設定 "+set.autoBossPartyPct+"%");
+  if((p.potions||0)<set.autoBossMinPotions)
+    safety.push("藥水 "+(p.potions||0)+" 瓶，低於設定 "+set.autoBossMinPotions+" 瓶");
+  if(win<set.autoBossWinPct) safety.push("預估勝率 "+win+"%，低於設定 "+set.autoBossWinPct+"%");
+  var ready=!!(p.bossReady&&p.bossReady[floor]);
+  var route="field";
+  if(reasons.length) route="field";
+  else if(safety.length) route="field";
+  else if(!ready) route="dungeon";
+  else route="boss";
+  var all=reasons.concat(safety);
+  if(!ready&&set.autoBossMode!=="none"&&!(set.autoBossMode==="first"&&floor<=(state.clearedFloor||0)))
+    all.push("首領房未開啟（迷宮擊倒 "+((p.dungeonKills&&p.dungeonKills[floor])||0)+"／"+dungeonKillsNeed(floor)+"）");
+  return {ok:route==="boss",route:route,reasons:all,safety:safety,winPct:win,bossLevel:blv,
+    levelDiff:diff,ready:ready,attempts:attempts,cooldown:Math.max(0,cd)};
+}
+function autoDesired(state){
+  var p=state.player,set=ensureSettings(state.settings),floor=autoTargetFloor(state);
+  var check=null,zone="field";
+  if(set.autoBossMode!=="none"&&!(set.autoBossMode==="first"&&floor<=(state.clearedFloor||0))){
+    check=autoBossCheck(state,floor); zone=check.route;
+  }else if(set.autoFloorMode==="stay"&&(p.lastZone==="field"||p.lastZone==="dungeon")){
+    zone=p.lastZone;
+  }
+  return {floor:floor,zone:zone,bossCheck:check};
+}
+function autoRecruitCandidate(state){
+  var set=ensureSettings(state.settings);
+  var list=(state.candidates||[]).map(function(id){return npcById(state,id);})
+    .filter(function(n){return n&&n.alive&&!n.party&&n.role!=="攻略組"&&
+      !(n.awayUntilSec&&state.worldTimeSec<n.awayUntilSec)&&
+      npcQualityOf(n)>=set.autoRecruitMinQuality&&
+      (!set.autoRecruitStyles.length||set.autoRecruitStyles.indexOf(n.style)>=0);});
+  list.sort(function(a,b){
+    var qa=npcQualityOf(a),qb=npcQualityOf(b),pa=npcStats(a,state).power,pb=npcStats(b,state).power;
+    if(set.autoRecruitPriority==="level") return b.level-a.level||qb-qa||pb-pa;
+    if(set.autoRecruitPriority==="power") return pb-pa||qb-qa||b.level-a.level;
+    return qb-qa||pb-pa||b.level-a.level;
+  });
+  return list[0]||null;
+}
+function autoRecruitTick(state){
+  var p=state.player,set=ensureSettings(state.settings);
+  if(!set.autoRecruit||p.zone!=="town") return false;
+  if(partySize(state)>=(state.partyCap||6)) return false;
+  if(set.autoRecruitMaxAttempts>0&&(p.autoRecruitAttempts||0)>=set.autoRecruitMaxAttempts) return false;
+  var cand=autoRecruitCandidate(state); if(!cand) return false;
+  var cost=recruitCost(state,cand,set.autoRecruitTier);
+  if(set.autoRecruitBudget>0&&(p.autoRecruitSpent||0)+cost>set.autoRecruitBudget) return false;
+  if(p.gold<cost) return false;
+  if(state.worldTimeSec<(p.autoRecruitNextAt||0)) return true;
+  p.autoRecruitSpent=(p.autoRecruitSpent||0)+cost;
+  p.autoRecruitAttempts=(p.autoRecruitAttempts||0)+1;
+  p.autoRecruitNextAt=state.worldTimeSec+set.autoRecruitIntervalSec;
+  pushLog(state,"自動招募：嘗試 "+cand.name+"（"+STYLES[cand.style].name+"・"+
+    NPC_QUALITY[npcQualityOf(cand)].name+"品質・Lv"+cand.level+"），本次 "+cost+
+    " 魂米，本次回城已花 "+p.autoRecruitSpent+(set.autoRecruitBudget>0?"／"+set.autoRecruitBudget:"")+"。");
+  recruit(state,cand.id,set.autoRecruitTier);
+  return partySize(state)<(state.partyCap||6)&&
+    (set.autoRecruitMaxAttempts<=0||(p.autoRecruitAttempts||0)<set.autoRecruitMaxAttempts)&&
+    !!autoRecruitCandidate(state);
+}
+function automationStatus(state){
+  var p=state.player; if(!p) return "尚無角色";
+  var set=ensureSettings(state.settings);
+  if(set.paused) return "遊戲已暫停，自動化不會跑";
+  var desired=autoDesired(state),check=desired.bossCheck;
+  if(p.zone==="town"){
+    if(state.life&&state.life.active) return "生活技能進行中，暫時不出城";
+    if(p.manualTownStay&&!p.pendingResupply&&!p.autoDepartPending)
+      return "手動回城中，自動化不出城；按「開始自動化」或自己去野外一次";
+    if(!set.autoReturn&&!p.pendingResupply&&!p.autoDepartPending)
+      return "休整後自動返回已關閉，留在城鎮";
+    if(set.autoRecruit&&partySize(state)<(state.partyCap||6)){
+      var cand=autoRecruitCandidate(state);
+      if(set.autoRecruitMaxAttempts>0&&(p.autoRecruitAttempts||0)>=set.autoRecruitMaxAttempts)
+        return "城鎮休整中：本次回城招募已嘗試 "+p.autoRecruitAttempts+" 次，達到上限，補給完就出城";
+      if(cand){
+        var rcost=recruitCost(state,cand,set.autoRecruitTier);
+        if(set.autoRecruitBudget>0&&(p.autoRecruitSpent||0)+rcost>set.autoRecruitBudget)
+          return "城鎮休整中：招募預算不足（本次已花 "+(p.autoRecruitSpent||0)+"／"+set.autoRecruitBudget+"），補給完就出城";
+        if(p.gold<rcost) return "城鎮休整中：魂米不足招募 "+cand.name+"，補給完就出城";
+        if(state.worldTimeSec<(p.autoRecruitNextAt||0))
+          return "城鎮招募等待中：下一次嘗試還要 "+Math.ceil(p.autoRecruitNextAt-state.worldTimeSec)+" 秒，本次已花 "+(p.autoRecruitSpent||0)+" 魂米";
+        return "城鎮招募中：符合品質／職業的人選是 "+cand.name+"（"+STYLES[cand.style].name+"・"+NPC_QUALITY[npcQualityOf(cand)].name+"）";
+      }
+      return "城鎮休整中：沒有符合品質／職業的招募人選，不花錢，補給完就出城";
+    }
+    var st=playerStats(state);
+    if(p.hp<st.maxHp) return "城鎮休整回血中（"+Math.round(p.hp/st.maxHp*100)+"%），回滿後去 "+desired.floor+"F "+zoneInfo(desired.zone).name;
+    if(p.pendingResupply) return "城鎮補給中：藥水 "+p.potions+"／"+set.resupplyPotionTarget+" 瓶，補給完去 "+desired.floor+"F "+zoneInfo(desired.zone).name;
+    return "準備出城去 "+desired.floor+"F "+zoneInfo(desired.zone).name;
+  }
+  if(p.zone==="boss"){
+    if(set.autoBossMode==="none") return "在首領房，BOSS 設定為不打，等待手動操作";
+    var bc=autoBossCheck(state,p.floor);
+    return bc.ok?"首領房條件達成，準備自動開打":"在首領房但不自動開打："+bc.reasons.join("；");
+  }
+  if(desired.floor!==p.floor)
+    return (set.autoFloorMode==="up"?"傳送門已開，準備上到 ":"準備回到定層 ")+desired.floor+"F";
+  if(check){
+    if(check.route==="dungeon") return "在 "+p.floor+"F 迷宮累計擊倒，開啟首領房（"+((p.dungeonKills&&p.dungeonKills[p.floor])||0)+"／"+dungeonKillsNeed(p.floor)+"），預估勝率 "+check.winPct+"%";
+    if(check.route==="boss") return "BOSS 條件達成（預估勝率 "+check.winPct+"%），準備進首領房";
+    return "在 "+p.floor+"F "+zoneInfo(p.zone).name+"刷怪；BOSS 未打："+check.reasons.join("；");
+  }
+  return "正在 "+p.floor+"F "+zoneInfo(p.zone).name+"打怪"+(set.autoBossMode==="none"?"（不打 BOSS）":"");
+}
+function departTownAutomation(state,desired){
+  var p=state.player;
+  p.floor=desired.floor; p.zone=desired.zone; p.encounter=null;
+  p.pendingResupply=false; p.autoDepartPending=false; p.manualTownStay=false;
+  p.lastZone=desired.zone; p.autoTownCycle=false; p.resupplyWarned=false; p.resupplyCooldownUntil=0;
+  if(desired.zone!=="boss") startAutoHunt(state,true);
+  pushLog(state,"自動化出城：前往第 "+p.floor+" 層"+zoneInfo(p.zone).name+"。");
+}
+function townAutomationTick(state,set){
+  var p=state.player;
+  if(!p.autoTownCycle){
+    p.autoTownCycle=true; p.autoRecruitSpent=0; p.autoRecruitAttempts=0; p.autoRecruitNextAt=0;
+  }
+  var canDepart=!p.manualTownStay||p.pendingResupply||p.autoDepartPending;
+  var wantsDepart=canDepart&&(set.autoReturn||p.pendingResupply||p.autoDepartPending);
+  if(wantsDepart&&set.autoResupply){
     var needP=Math.max(0,set.resupplyPotionTarget-p.potions);
     if(needP>0){
       var afford=Math.floor(p.gold/Math.max(1,potionPrice(state)));
       if(afford>0) buyPotions(state,Math.min(needP,afford));
-      else if(!p.resupplyWarned){ p.resupplyWarned=true;
-        pushLog(state,"自動補給：魂米不足買藥水，先休整回滿再出發。"); }
     }
-    var needF=Math.max(0,set.resupplyFoodTarget-foodCount(state));
-    if(needF>0&&set.autoFood&&(set.autoFood.atk||set.autoFood.exp)) buyFood(state,needF);
-    var st0=playerStats(state);
-    var stillLow=(set.autoResupply&&p.potions<=set.resupplyPotionBelow)||
-      (set.autoResupply&&set.resupplyFoodBelow>0&&foodCount(state)<=set.resupplyFoodBelow&&set.autoFood&&(set.autoFood.atk||set.autoFood.exp));
-    if(p.hp>=st0.maxHp&&stillLow){
-      /* 買不起/補不到門檻以上時留在城鎮並冷卻，避免回城→返回→立刻再回城循環 */
-      p.pendingResupply=false; p.resupplyCooldownUntil=state.worldTimeSec+600;
-      if(!p.resupplyWarned){ p.resupplyWarned=true;
-        pushLog(state,"自動補給暫停：目前藥水 "+p.potions+" 瓶、料理 "+foodCount(state)+" 份，魂米不足補到安全量；先留在城鎮，10 分鐘後再試或手動出發。"); }
+    if(autoFoodEnabled(set)){
+      var needF=Math.max(0,set.resupplyFoodTarget-foodCount(state));
+      if(needF>0){
+        var foodPrice=Math.max(1,Math.round(120*townScale(state)*state.market.factor));
+        var affordF=Math.floor(p.gold/foodPrice);
+        if(affordF>0) buyFood(state,Math.min(needF,affordF));
+      }
+    }
+  }
+  var recruitWaiting=autoRecruitTick(state);
+  if(!wantsDepart||recruitWaiting) return;
+  if(state.life&&state.life.active) return;
+  var st=playerStats(state);
+  if(p.hp<st.maxHp||partyHpPct(state)<100) return;
+  if(set.autoResupply&&p.potions<=0&&p.gold<potionPrice(state)){
+    if(!p.resupplyWarned){p.resupplyWarned=true;
+      pushLog(state,"自動補給暫停：藥水 0 瓶且魂米不足買藥，先留在城鎮；料理不吃不會卡住。");}
+    return;
+  }
+  departTownAutomation(state,autoDesired(state));
+}
+function autoChallengeBoss(state){
+  var p=state.player,set=ensureSettings(state.settings),floor=p.floor;
+  var beforeParty=(state.party||[]).filter(function(id){var n=npcById(state,id);return n&&n.alive;});
+  var check=autoBossCheck(state,floor);
+  p.zone="boss"; p.encounter=null; p.manualTownStay=false;
+  pushLog(state,"自動挑戰首領："+floor+"F「"+bossName(floor)+"」Lv"+check.bossLevel+
+    "，你 Lv"+p.level+"，預估勝率 "+check.winPct+"%。");
+  var result=challengeBoss(state);
+  if(!result||!result.ok){ p.zone="field"; return result; }
+  if(!p.autoBossCounts) p.autoBossCounts={};
+  p.autoBossCounts[floor]=(p.autoBossCounts[floor]||0)+1;
+  if(!state.player) return result;
+  if(result.msg==="撤退"){
+    p.autoBossStoppedFloor=floor; p.autoBossStoppedLevel=p.level;
+    if(set.autoBossFailAction==="stop"){
+      set.autoBossMode="none"; set.autoBoss=false;
+      pushLog(state,"自動 BOSS 失敗撤退，已停止自動 BOSS；要再打請重新開啟。");
+    }else if(set.autoBossFailAction==="town"){
+      p.manualTownStay=true; p.pendingResupply=false;
+      pushLog(state,"自動 BOSS 失敗撤退，依設定留在城鎮；升級後再開始。");
+    }else{
+      pushLog(state,"自動 BOSS 失敗撤退，先刷怪升級，升 1 等後再試。");
+    }
+    return result;
+  }
+  var died=beforeParty.some(function(id){var n=npcById(state,id);return !n||!n.alive;});
+  if(died){
+    set.autoBossMode="none"; set.autoBoss=false;
+    pushLog(state,"自動 BOSS 勝利但有隊友戰死，已停止自動 BOSS。");
+  }
+  if(set.autoBossAfter==="town"){
+    p.lastZone="field"; p.zone="town"; p.encounter=null; p.pendingResupply=true; p.manualTownStay=false;
+    pushLog(state,"自動 BOSS 打完，依設定回城補給。");
+    return result;
+  }
+  var desired=autoDesired(state);
+  p.floor=desired.floor;
+  p.zone=desired.zone==="boss"?"dungeon":desired.zone;
+  p.encounter=null; p.lastZone=p.zone;
+  startAutoHunt(state,true);
+  pushLog(state,"自動 BOSS 打完，繼續前往第 "+p.floor+" 層"+zoneInfo(p.zone).name+"。");
+  return result;
+}
+function fieldAutomationTick(state,set){
+  var p=state.player;
+  if(p.zone==="boss"){
+    if(set.autoBossMode!=="none"&&autoBossCheck(state,p.floor).ok) autoChallengeBoss(state);
+    return;
+  }
+  if(p.zone==="town") return;
+  var lowPotion=set.autoResupply&&p.potions<=set.resupplyPotionBelow;
+  var lowFood=set.autoResupply&&set.resupplyFoodBelow>0&&foodCount(state)<=set.resupplyFoodBelow&&autoFoodEnabled(set);
+  if(p.potions<=0&&set.potionEmptyAction==="stop"){
+    p.lastZone=p.zone; p.zone="town"; p.encounter=null; p.pendingResupply=false; set.autoReturn=false;
+    pushLog(state,"藥水用光，依設定停止狩獵回城（缺藥停獵，自動返回已關閉）。"); return;
+  }
+  if((lowPotion||lowFood||(p.potions<=0&&set.potionEmptyAction==="resupply"))&&state.worldTimeSec>=(p.resupplyCooldownUntil||0)){
+    if(set.autoFloorMode==="stay") p.autoAnchorFloor=p.floor;
+    p.lastZone=p.zone; p.zone="town"; p.encounter=null; p.pendingResupply=true; p.resupplyWarned=false; p.manualTownStay=false;
+    pushLog(state,"補給不足（藥水 "+p.potions+" 瓶、料理 "+foodCount(state)+" 份），自動回城補給；補給招募完會再出城。"); return;
+  }
+  var hasAlive=p.encounter&&p.encounter.monsters.some(function(m){return m.alive;});
+  if(hasAlive) return;
+  var desired=autoDesired(state);
+  if(desired.floor!==p.floor){
+    p.floor=desired.floor; p.encounter=null;
+    pushLog(state,set.autoFloorMode==="up"?"傳送門已開啟，自動上到第 "+p.floor+" 層。":"自動回到定層第 "+p.floor+" 層。");
+    desired=autoDesired(state);
+  }
+  if(desired.bossCheck){
+    if(desired.zone==="boss"){ autoChallengeBoss(state); return; }
+    if(desired.zone!==p.zone){
+      p.zone=desired.zone; p.encounter=null; p.lastZone=p.zone; startAutoHunt(state,true);
+      pushLog(state,desired.zone==="dungeon"?"自動前往迷宮累計擊倒，開啟首領房。":"BOSS 條件未達，先在野外刷怪升級。");
       return;
     }
-    if(p.hp>=st0.maxHp&&p.lastZone&&p.lastZone!=="town"){
-      p.pendingResupply=false; p.resupplyWarned=false; p.resupplyCooldownUntil=0;
-      p.zone=p.lastZone; startAutoHunt(state,true);
-      pushLog(state,"補給完成（藥水 "+p.potions+" 瓶、料理 "+foodCount(state)+" 份），自動返回第 "+p.floor+" 層"+zoneInfo(p.zone).name+"繼續狩獵。");
-      return;
-    }
+  }else if(set.autoFloorMode==="up"&&desired.zone!==p.zone&&p.zone!=="secret"&&p.zone!=="forbidden"){
+    p.zone=desired.zone; p.encounter=null; p.lastZone=p.zone; startAutoHunt(state,true);
   }
-  if(p.zone!=="town"&&p.zone!=="boss"){
-    var lowPotion=set.autoResupply&&p.potions<=set.resupplyPotionBelow;
-    var lowFood=set.autoResupply&&set.resupplyFoodBelow>0&&foodCount(state)<=set.resupplyFoodBelow&&
-      set.autoFood&&(set.autoFood.atk||set.autoFood.exp);
-    if(p.potions<=0&&set.potionEmptyAction==="stop"){
-      p.lastZone=p.zone; p.zone="town"; p.encounter=null; p.pendingResupply=false; set.autoReturn=false;
-      pushLog(state,"藥水用光，依設定停止狩獵回城（缺藥停獵，自動返回已關閉）。"); return;
-    }
-    if((lowPotion||lowFood||(p.potions<=0&&set.potionEmptyAction==="resupply"))&&state.worldTimeSec>=(p.resupplyCooldownUntil||0)){
-      p.lastZone=p.zone; p.zone="town"; p.encounter=null; p.pendingResupply=true; p.resupplyWarned=false;
-      pushLog(state,"補給不足（藥水 "+p.potions+" 瓶、料理 "+foodCount(state)+" 份），自動回程補給。"); return;
-    }
-  }
-  if(set.autoRecruit&&p.zone==="town"&&partySize(state)<(state.partyCap||6)){
-    var cand=(state.candidates||[]).map(function(id){return npcById(state,id);})
-      .filter(function(n){return n&&n.alive&&!n.party&&n.role!=="攻略組"&&!(n.awayUntilSec&&state.worldTimeSec<n.awayUntilSec)&&!(n.recruitRetryAt&&state.worldTimeSec<n.recruitRetryAt);})
-      .sort(function(a,b){return a.level-b.level;})[0];
-    if(cand) recruit(state,cand.id,0);
-  }
-  if(set.autoBoss&&(p.zone==="dungeon"||p.zone==="forbidden"||p.zone==="boss")&&p.bossReady[p.floor]&&
-     p.hp/playerStats(state).maxHp*100>=set.autoBossPct){
-    pushLog(state,"自動挑戰首領門檻達成（生命 ≥"+set.autoBossPct+"%），進入首領房。");
-    challengeBoss(state);
+}
+function automationTick(state){
+  var p=state.player; if(!p) return;
+  var set=ensureSettings(state.settings);
+  if(autoFoodEnabled(set)&&state.life&&state.life.foods>0&&
+     state.worldTimeSec>=(state.life.buff.untilSec||0)) eatFood(state);
+  if(set.autoSellEnabled) autoSellTick(state);
+  if(p.inventory.length>Math.floor(bagCapacity(state)*0.9)) autoClearBag(state);
+  if(p.zone==="town") refillPartyPotions(state);
+  if(set.autoEquip&&state.worldTimeSec>=(state._autoEquipAt||0)){state._autoEquipAt=state.worldTimeSec+5;autoEquipSelf(state);}
+  if(set.autoEquipParty&&state.worldTimeSec>=(state._autoEquipPartyAt||0)){ state._autoEquipPartyAt=state.worldTimeSec+5; autoEquipParty(state); }
+  if(p.zone==="town") townAutomationTick(state,set);
+  else fieldAutomationTick(state,set);
+  if(state.player&&(state.worldTimeSec>=(state.player._autoStatusAt||0)||state.player._autoStatusZone!==state.player.zone||state.player._autoStatusFloor!==state.player.floor)){
+    state.player.autoStatus=automationStatus(state);
+    state.player._autoStatusAt=state.worldTimeSec+30;
+    state.player._autoStatusZone=state.player.zone;
+    state.player._autoStatusFloor=state.player.floor;
   }
 }
 function defaultLife(){
@@ -2517,7 +2794,7 @@ function goToQuest(state,kind,id){
   var p=state.player; if(!p) return {ok:false,msg:"尚無角色"};
   var dest=questDestination(state,kind,id);
   if(dest.page==="story"){ pushLog(state,"【任務追蹤】"+dest.label+"。"); return {ok:true,msg:dest.label,dest:dest}; }
-  p.floor=clamp(dest.floor,1,state.portalFloor||1);
+  p.floor=clamp(dest.floor,1,state.portalFloor||1); p.autoAnchorFloor=p.floor;
   p.zone=dest.zone; p.encounter=null; p.pendingResupply=false;
   if(dest.zone==="town") manualReturnTown(state);
   else{ p.lastZone=dest.zone; startAutoHunt(state,true); }
@@ -2924,6 +3201,30 @@ function unequipTeammate(state,npcId,slot){
 }
 function styleWeapons(style){var st=STYLES[style];return st?(st.weapons||[st.weapon]):[];}
 function weaponFitsStyle(eq,style){return !eq||eq.slot!=="weapon"||styleWeapons(style).indexOf(eq.sub)>=0;}
+function autoEquipSelf(state){
+  var p=state.player; if(!p) return 0;
+  var changed=0,guard=0;
+  while(guard++<20){
+    var best=null;
+    p.inventory.forEach(function(eq){
+      if(eq.locked) return;
+      if(eq.slot==="weapon"&&!weaponFitsStyle(eq,p.style)) return;
+      if(eq.slot==="shield"&&isTwoHanded(p.equipment.weapon)) return;
+      var gain=equipScore(eq)-equipScore(p.equipment[eq.slot]);
+      if(gain>0&&(!best||gain>best.gain)) best={gain:gain,eq:eq};
+    });
+    if(!best) break;
+    var idx=p.inventory.indexOf(best.eq); if(idx<0) break;
+    p.inventory.splice(idx,1);
+    var old=p.equipment[best.eq.slot];
+    p.equipment[best.eq.slot]=best.eq; recordCodexEquip(state,best.eq);
+    if(old) p.inventory.push(old);
+    if(isTwoHanded(best.eq)&&p.equipment.shield){p.inventory.push(p.equipment.shield);p.equipment.shield=null;}
+    changed++;
+  }
+  if(changed) pushLog(state,"主角自動換裝完成：掃描背包換上 "+changed+" 件更強裝備（鎖定裝備不動）。");
+  return changed;
+}
 function autoEquipParty(state){
   var p=state.player; if(!p||!state.party.length) return 0;
   var changed=0,guard=0;
@@ -4784,13 +5085,6 @@ function stepWorld(state,step){
     var partyFull=state.party.every(function(id){var n=npcById(state,id);
       return !n||!n.alive||(n.hpPct===undefined?100:n.hpPct)>=100;})&&
       (state.shadowParty||[]).every(function(sh){return (sh.hpPct===undefined?100:sh.hpPct)>=100;});
-    var rs=ensureSettings(state.settings);
-    var resupplyLow=rs.autoResupply&&(p.potions<=rs.resupplyPotionBelow||
-      (rs.resupplyFoodBelow>0&&foodCount(state)<=rs.resupplyFoodBelow&&rs.autoFood&&(rs.autoFood.atk||rs.autoFood.exp)));
-    if(rs.autoReturn && !p.manualTownStay && !p.pendingResupply && !resupplyLow && !(state.life&&state.life.active) && p.hp>=st.maxHp && partyFull && p.lastZone && p.lastZone!=="town"){
-      p.zone=p.lastZone; startAutoHunt(state,true);
-      pushLog(state,"休整完畢，自動返回第 "+p.floor+" 層繼續狩獵。");
-    }
   }
 }
 
@@ -5536,7 +5830,7 @@ if(typeof module!=="undefined"&&module.exports){
     ZONES:ZONES,zoneInfo:zoneInfo,zoneLevelRange:zoneLevelRange,defaultSettings:defaultSettings,ensureSettings:ensureSettings,
     defaultLootFilter:defaultLootFilter,lootAllows:lootAllows,applyLootPreset:applyLootPreset,toggleLootCell:toggleLootCell,toggleLootRow:toggleLootRow,toggleLootColumn:toggleLootColumn,
     acceptSystemQuest:acceptSystemQuest,claimSystemQuest:claimSystemQuest,systemQuestOffer:systemQuestOffer,
-    dailyShortStory:dailyShortStory,dailyUnlocked:dailyUnlocked,nextStepHint:nextStepHint,automationTick:automationTick,
+    dailyShortStory:dailyShortStory,dailyUnlocked:dailyUnlocked,nextStepHint:nextStepHint,automationTick:automationTick,automationStatus:automationStatus,autoBossCheck:autoBossCheck,estimateBossWinPct:estimateBossWinPct,autoDesired:autoDesired,autoRecruitCandidate:autoRecruitCandidate,autoEquipSelf:autoEquipSelf,
     ACHIEVEMENTS:ACHIEVEMENTS,achievementBonus:achievementBonus,checkAchievements:checkAchievements,
     AUTO_SELL_TIERS:AUTO_SELL_TIERS,buyAutoSellTier:buyAutoSellTier,autoSellTick:autoSellTick,
     isProtectedEquip:isProtectedEquip,ensureAutoSell:ensureAutoSell,addGold:addGold,
@@ -7279,15 +7573,51 @@ var skillTree=ensureSkillTree(state);
       '<label><input type="checkbox" id="autoPickup" '+(set.autoPickup?"checked":"")+'> 自動拾取</label></div>'+
       '<div class="setrow"><label>回復藥水門檻 <input type="number" id="potionPct" min="5" max="95" value="'+set.potionPct+'"> %（生命低於此喝藥）</label></div>'+
       '<div class="setrow"><label>回城門檻 <input type="number" id="retreatPct" min="1" max="90" value="'+set.retreatPct+'"> %（生命低於此撤回城鎮）</label></div>'+
-      '<div class="setrow"><label><input type="checkbox" id="autoEquip" '+(set.autoEquip?"checked":"")+'> 主角自動換裝（掉到更強裝備自動穿上）</label></div>'+
+      '<div class="setrow"><span><b>目前狀態：</b>'+esc(automationStatus(state))+'</span>'+
+      (state.player&&state.player.zone==="town"?'<button data-action="autoStart" type="button">開始自動化</button>':"")+'</div>'+
+      '<div class="setrow"><label>樓層模式 <select id="autoFloorMode">'+
+        [["stay","留在該層"],["up","自動往上（用已開傳送門）"]].map(function(o){
+          return '<option value="'+o[0]+'"'+(set.autoFloorMode===o[0]?" selected":"")+'>'+o[1]+'</option>';}).join("")+'</select></label></div>'+
+      '<div class="setrow"><label><input type="checkbox" id="autoEquip" '+(set.autoEquip?"checked":"")+'> 主角自動換裝（掃描背包，鎖定不動）</label></div>'+
       '<div class="setrow"><label><input type="checkbox" id="autoEquipParty" '+(set.autoEquipParty?"checked":"")+'> 隊友自動換裝（背包更強裝備自動給隊友，鎖定不動）</label></div>'+
-      '<div class="setrow"><label><input type="checkbox" id="autoBoss" '+(set.autoBoss?"checked":"")+'> 自動挑戰首領</label>'+
-      '<label>生命門檻 <input type="number" id="autoBossPct" min="1" max="100" value="'+set.autoBossPct+'"> %</label></div>'+
-      '<div class="setrow"><label><input type="checkbox" id="autoRecruit" '+(set.autoRecruit?"checked":"")+'> 自動招募補滿隊伍（城鎮時）</label></div>'+
-      '<div class="setrow"><span>料理自動食用：</span>'+[["atk","攻擊"],["def","防禦"],["exp","經驗"]].map(function(t){
-        return '<label><input type="checkbox" class="autoFood" data-kind="'+t[0]+'" '+(set.autoFood[t[0]]?"checked":"")+'> '+t[1]+'</label>';}).join("")+'</div></div>'+
+      '<div class="setrow"><label>BOSS 模式 <select id="autoBossMode">'+
+        [["none","不打 BOSS"],["first","只打首殺"],["repeat","可重複刷"]].map(function(o){
+          return '<option value="'+o[0]+'"'+(set.autoBossMode===o[0]?" selected":"")+'>'+o[1]+'</option>';}).join("")+'</select></label>'+
+      '<label>高於 BOSS <input type="number" id="autoBossLevelDiff" min="-20" max="30" value="'+set.autoBossLevelDiff+'"> 等才打</label></div>'+
+      '<div class="setrow"><label>主角生命至少 <input type="number" id="autoBossPct" min="1" max="100" value="'+set.autoBossPct+'"> %</label>'+
+      '<label>隊友平均生命至少 <input type="number" id="autoBossPartyPct" min="1" max="100" value="'+set.autoBossPartyPct+'"> %</label>'+
+      '<label>藥水至少 <input type="number" id="autoBossMinPotions" min="0" max="99" value="'+set.autoBossMinPotions+'"> 瓶</label></div>'+
+      '<div class="setrow"><label>隊伍至少 <input type="number" id="autoBossMinParty" min="1" max="16" value="'+set.autoBossMinParty+'"> 人</label>'+
+      '<label><input type="checkbox" id="autoBossFullParty" '+(set.autoBossFullParty?"checked":"")+'> 滿隊才打</label>'+
+      '<label>預估勝率至少 <input type="number" id="autoBossWinPct" min="1" max="99" value="'+set.autoBossWinPct+'"> %</label></div>'+
+      '<div class="setrow"><label>每層最多打 <input type="number" id="autoBossMaxPerFloor" min="0" max="99" value="'+set.autoBossMaxPerFloor+'"> 場（0=不限）</label>'+
+      '<label>打完後 <select id="autoBossAfter">'+
+        [["auto","依樓層模式繼續"],["town","回城補給"]].map(function(o){
+          return '<option value="'+o[0]+'"'+(set.autoBossAfter===o[0]?" selected":"")+'>'+o[1]+'</option>';}).join("")+'</select></label>'+
+      '<label>失敗後 <select id="autoBossFailAction">'+
+        [["stop","停止自動 BOSS"],["grind","刷怪升 1 等再試"],["town","留在城鎮"]].map(function(o){
+          return '<option value="'+o[0]+'"'+(set.autoBossFailAction===o[0]?" selected":"")+'>'+o[1]+'</option>';}).join("")+'</select></label></div>'+
+      '<div class="setrow"><label><input type="checkbox" id="autoRecruit" '+(set.autoRecruit?"checked":"")+'> 自動招募補滿隊伍（城鎮時）</label>'+
+      '<label>最低品質 <select id="autoRecruitMinQuality">'+NPC_QUALITY.map(function(q,i){
+          return '<option value="'+i+'"'+(set.autoRecruitMinQuality===i?" selected":"")+'>'+q.name+'</option>';}).join("")+'</select></label>'+
+      '<label>優先 <select id="autoRecruitPriority">'+
+        [["quality","品質優先"],["level","等級優先"],["power","戰力優先"]].map(function(o){
+          return '<option value="'+o[0]+'"'+(set.autoRecruitPriority===o[0]?" selected":"")+'>'+o[1]+'</option>';}).join("")+'</select></label>'+
+      '<label>請客 <select id="autoRecruitTier">'+TREATS.map(function(t,i){
+          return '<option value="'+i+'"'+(set.autoRecruitTier===i?" selected":"")+'>'+t.name+'</option>';}).join("")+'</select></label></div>'+
+      '<div class="setrow"><span>想要職業（都不勾=不限）：</span>'+Object.keys(STYLES).map(function(k){
+        return '<label><input type="checkbox" class="autoRecruitStyle" value="'+k+'" '+(set.autoRecruitStyles.indexOf(k)>=0?"checked":"")+'> '+STYLES[k].name+'</label>';}).join("")+'</div>'+
+      '<div class="setrow"><label>每次回城預算 <input type="number" id="autoRecruitBudget" min="0" max="999999999" value="'+set.autoRecruitBudget+'"> 魂米（0=不限）</label>'+
+      '<label>最多嘗試 <input type="number" id="autoRecruitMaxAttempts" min="0" max="99" value="'+set.autoRecruitMaxAttempts+'"> 次（0=不限）</label>'+
+      '<label>間隔 <input type="number" id="autoRecruitIntervalSec" min="0" max="3600" value="'+set.autoRecruitIntervalSec+'"> 秒</label></div>'+
+      '<div class="setrow"><label>料理 <select id="autoFoodMode">'+
+        [["none","不吃料理"],["eat","自動吃料理"]].map(function(o){
+          return '<option value="'+o[0]+'"'+(set.autoFoodMode===o[0]?" selected":"")+'>'+o[1]+'</option>';}).join("")+'</select></label>'+
+      [["atk","攻擊"],["exp","經驗"]].map(function(t){
+        return '<label><input type="checkbox" class="autoFood" data-kind="'+t[0]+'" '+(set.autoFood[t[0]]?"checked":"")+'> '+t[1]+'</label>';}).join("")+
+      '<span class="muted">不吃不會卡自動化</span></div></div>'+
       '<div class="group" data-settings-section="automation"><h3>補給自動化</h3>'+
-      '<div class="setrow"><label><input type="checkbox" id="autoResupply" '+(set.autoResupply?"checked":"")+'> 自動回程補給（回城補滿再返回原場域）</label></div>'+
+      '<div class="setrow"><label><input type="checkbox" id="autoResupply" '+(set.autoResupply?"checked":"")+'> 自動回程補給（補給招募完自動出城）</label></div>'+
       '<div class="setrow"><label>藥水低於 <input type="number" id="resupplyPotionBelow" min="0" max="50" value="'+set.resupplyPotionBelow+'"> 瓶回補，補到 <input type="number" id="resupplyPotionTarget" min="1" max="99" value="'+set.resupplyPotionTarget+'"> 瓶</label></div>'+
       '<div class="setrow"><label>料理低於 <input type="number" id="resupplyFoodBelow" min="0" max="20" value="'+set.resupplyFoodBelow+'"> 份回補，補到 <input type="number" id="resupplyFoodTarget" min="0" max="30" value="'+set.resupplyFoodTarget+'"> 份</label></div>'+
       '<div class="setrow"><label>藥水用光時 <select id="potionEmptyAction">'+
@@ -7529,20 +7859,39 @@ function bindSettings(){
   if(pp) pp.onchange=function(){state.settings.potionPct=clamp(parseInt(pp.value,10)||60,5,95);save();};
   if(rp) rp.onchange=function(){state.settings.retreatPct=clamp(parseInt(rp.value,10)||25,1,90);save();};
   var ae=document.getElementById("autoEquip"), ar=document.getElementById("autoReturn");
-  if(ae) ae.onchange=function(){state.settings.autoEquip=ae.checked;save();};
+  if(ae) ae.onchange=function(){state.settings.autoEquip=ae.checked;if(ae.checked)autoEquipSelf(state);save();render();};
   var aep=document.getElementById("autoEquipParty");
   if(aep) aep.onchange=function(){ensureSettings(state.settings).autoEquipParty=aep.checked;if(aep.checked)autoEquipParty(state);save();render();};
   if(ar) ar.onchange=function(){state.settings.autoReturn=ar.checked;save();};
   var set=ensureSettings(state.settings);
   document.querySelectorAll(".autoFood").forEach(function(el){
     el.onchange=function(){set.autoFood[el.getAttribute("data-kind")]=el.checked;save();};});
+  document.querySelectorAll(".autoRecruitStyle").forEach(function(el){
+    el.onchange=function(){set.autoRecruitStyles=Array.prototype.slice.call(document.querySelectorAll(".autoRecruitStyle:checked")).map(function(x){return x.value;});save();};});
   document.querySelectorAll(".lootCell").forEach(function(el){
     el.onchange=function(){set.loot.matrix["q"+el.getAttribute("data-q")][el.getAttribute("data-slot")]=el.checked;save();};});
   [["potionEmptyAction",function(v){set.potionEmptyAction=v;}],
+   ["autoFloorMode",function(v){set.autoFloorMode=v;if(state.player)state.player.autoAnchorFloor=state.player.floor;}],
+   ["autoBossMode",function(v){set.autoBossMode=v;set.autoBoss=v!=="none";if(state.player){state.player.autoBossStoppedFloor=0;state.player.autoBossStoppedLevel=0;}}],
+   ["autoBossAfter",function(v){set.autoBossAfter=v;}],
+   ["autoBossFailAction",function(v){set.autoBossFailAction=v;}],
+   ["autoRecruitMinQuality",function(v){set.autoRecruitMinQuality=parseInt(v,10)||0;}],
+   ["autoRecruitPriority",function(v){set.autoRecruitPriority=v;}],
+   ["autoRecruitTier",function(v){set.autoRecruitTier=parseInt(v,10)||0;}],
+   ["autoFoodMode",function(v){set.autoFoodMode=v;if(v==="none"){set.autoFood.atk=false;set.autoFood.def=false;set.autoFood.exp=false;set.resupplyFoodBelow=0;}else{if(!set.autoFood.atk&&!set.autoFood.exp){set.autoFood.atk=true;set.autoFood.exp=true;}if(!set.resupplyFoodBelow)set.resupplyFoodBelow=1;if(!set.resupplyFoodTarget)set.resupplyFoodTarget=3;}}],
    ["offlineMode",function(v){set.offlineMode=v;}]].forEach(function(pair){
     var el=document.getElementById(pair[0]);
-    if(el) el.onchange=function(){pair[1](el.value);save();};});
-  [["autoBossPct",function(v){set.autoBossPct=clamp(parseInt(v,10)||80,1,100);}],
+    if(el) el.onchange=function(){pair[1](el.value);save();render();};});
+  [["autoBossPct",function(v){set.autoBossPct=clamp(parseInt(v,10)||90,1,100);}],
+   ["autoBossLevelDiff",function(v){set.autoBossLevelDiff=clamp(parseInt(v,10)||0,-20,30);}],
+   ["autoBossMinParty",function(v){set.autoBossMinParty=clamp(parseInt(v,10)||1,1,16);}],
+   ["autoBossPartyPct",function(v){set.autoBossPartyPct=clamp(parseInt(v,10)||80,1,100);}],
+   ["autoBossMinPotions",function(v){set.autoBossMinPotions=clamp(parseInt(v,10)||0,0,99);}],
+   ["autoBossWinPct",function(v){set.autoBossWinPct=clamp(parseInt(v,10)||85,1,99);}],
+   ["autoBossMaxPerFloor",function(v){set.autoBossMaxPerFloor=clamp(parseInt(v,10)||0,0,99);}],
+   ["autoRecruitBudget",function(v){set.autoRecruitBudget=clamp(parseInt(v,10)||0,0,999999999);}],
+   ["autoRecruitMaxAttempts",function(v){set.autoRecruitMaxAttempts=clamp(parseInt(v,10)||0,0,99);}],
+   ["autoRecruitIntervalSec",function(v){set.autoRecruitIntervalSec=clamp(parseInt(v,10)||0,0,3600);}],
    ["resupplyPotionBelow",function(v){set.resupplyPotionBelow=clamp(parseInt(v,10)||0,0,50);}],
    ["resupplyPotionTarget",function(v){set.resupplyPotionTarget=clamp(parseInt(v,10)||10,1,99);}],
    ["resupplyFoodBelow",function(v){set.resupplyFoodBelow=clamp(parseInt(v,10)||0,0,20);}],
@@ -7560,7 +7909,8 @@ function bindSettings(){
    ["autoPickup",function(v){set.autoPickup=v;}],
    ["autoSellEnabled",function(v){set.autoSellEnabled=v;}],
    ["autoRecruit",function(v){set.autoRecruit=v;}],
-   ["autoBoss",function(v){set.autoBoss=v;}],
+   ["autoBoss",function(v){set.autoBoss=v;set.autoBossMode=v?"first":"none";}],
+   ["autoBossFullParty",function(v){set.autoBossFullParty=v;}],
    ["autoResupply",function(v){set.autoResupply=v;}],
    ["lootEnabled",function(v){set.loot.enabled=v;}],
    ["lootConvert",function(v){set.loot.convert=v;}],
@@ -7932,10 +8282,16 @@ document.addEventListener("click",function(ev){
     save(); render(); return; }
   if(action==="settingsPreset"){
     var preset=btn.getAttribute("data-preset"), stg=ensureSettings(state.settings);
-    if(preset==="safe"){stg.autoSearch=true;stg.autoCast=true;stg.autoPotion=true;stg.autoPickup=true;stg.autoEquip=false;stg.autoEquipParty=false;stg.autoBoss=false;stg.autoRecruit=false;stg.potionPct=60;stg.retreatPct=35;stg.potionEmptyAction="resupply";}
-    else if(preset==="push"){stg.autoSearch=true;stg.autoCast=true;stg.autoPotion=true;stg.autoPickup=true;stg.autoEquip=true;stg.autoEquipParty=true;stg.autoBoss=false;stg.autoRecruit=true;stg.potionPct=50;stg.retreatPct=25;stg.potionEmptyAction="resupply";}
-    else if(preset==="boss"){stg.autoSearch=true;stg.autoCast=true;stg.autoPotion=true;stg.autoPickup=true;stg.autoEquip=true;stg.autoEquipParty=true;stg.autoBoss=true;stg.autoBossPct=90;stg.potionPct=70;stg.retreatPct=20;stg.potionEmptyAction="stop";}
+    if(preset==="safe"){stg.autoSearch=true;stg.autoCast=true;stg.autoPotion=true;stg.autoPickup=true;stg.autoEquip=false;stg.autoEquipParty=false;stg.autoFloorMode="stay";stg.autoBossMode="none";stg.autoBoss=false;stg.autoRecruit=false;stg.autoFoodMode="none";stg.potionPct=60;stg.retreatPct=35;stg.potionEmptyAction="resupply";}
+    else if(preset==="push"){stg.autoSearch=true;stg.autoCast=true;stg.autoPotion=true;stg.autoPickup=true;stg.autoEquip=true;stg.autoEquipParty=true;stg.autoFloorMode="up";stg.autoBossMode="none";stg.autoBoss=false;stg.autoRecruit=true;stg.potionPct=50;stg.retreatPct=25;stg.potionEmptyAction="resupply";}
+    else if(preset==="boss"){stg.autoSearch=true;stg.autoCast=true;stg.autoPotion=true;stg.autoPickup=true;stg.autoEquip=true;stg.autoEquipParty=true;stg.autoFloorMode="up";stg.autoBossMode="first";stg.autoBoss=true;stg.autoBossPct=90;stg.autoBossLevelDiff=3;stg.autoBossWinPct=85;stg.autoBossMinPotions=10;stg.autoRecruit=true;stg.potionPct=70;stg.retreatPct=20;stg.potionEmptyAction="resupply";}
+    ensureSettings(stg);
     save(); render(); return;
+  }
+  if(action==="autoStart"){
+    var ast=ensureSettings(state.settings); ast.autoReturn=true; ast.autoSearch=true;
+    if(state.player){state.player.manualTownStay=false;state.player.autoDepartPending=true;state.player.autoAnchorFloor=state.player.floor;}
+    pushLog(state,"自動化開始：補給／招募完成後自動出城。"); save(); render(); return;
   }
   if(action==="manualTab"){ uiState.manualTab=btn.getAttribute("data-tab"); render(); return; }
   if(action==="plazaTab"){ uiState.plazaTab=btn.getAttribute("data-tab"); render(); var _cc=document.getElementById("colCenter"); if(_cc)_cc.scrollTop=0; return; }
@@ -7989,12 +8345,12 @@ document.addEventListener("click",function(ev){
   else if(action==="floorChapter"){ var _ch=clamp(parseInt(btn.getAttribute("data-chapter"),10)||0,0,9); if(_ch*10+1<=(state.portalFloor||1)) uiState.floorChapter=_ch; }
   else if(action==="goFloor"){
     p.floor=clamp(parseInt(btn.getAttribute("data-floor"),10)||1,1,state.portalFloor);
-    p.encounter=null; uiState.floorPickerOpen=false;
+    p.autoAnchorFloor=p.floor; p.encounter=null; uiState.floorPickerOpen=false;
     if(p.zone!=="town"&&p.zone!=="boss") startAutoHunt(state,true);
     pushLog(state,"經傳送門前往第 "+p.floor+" 層。");
   }
   else if(action==="go"){
-    enterZone(state,btn.getAttribute("data-zone"));
+    enterZone(state,btn.getAttribute("data-zone")); p.autoAnchorFloor=p.floor;
     if(p.zone==="town"){ manualReturnTown(state); pushLog(state,"返回 "+p.floor+"F 城鎮，自動狩獵保持開啟，不會自動跳回野外。"); }
     else{ startAutoHunt(state,true);
       pushLog(state,"前往 "+p.floor+"F "+zoneName(p.zone)+"，自動狩獵已開啟並開始搜怪。"); }
