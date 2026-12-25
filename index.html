@@ -1071,7 +1071,7 @@ details.stat-detail summary{cursor:pointer;font-size:12.5px;color:var(--accent2)
 .monster .mname,.monster .mhp,.monster .mhit,.monster .muted{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:17px;max-height:none}
 @media(max-width:900px){.monsters{grid-template-rows:repeat(2,96px);height:198px}.monsters.rows-3{grid-template-rows:repeat(3,96px);height:300px}.monsters.rows-4{grid-template-rows:repeat(4,96px);height:402px}}
 
-/* v5.0 首殺完整／鐵鋪標價／市集雙欄／待處理獨立亮橘；主架構不變 */
+/* v5.1 職業切換／通用軸常駐／BOSS四欄固定紀錄／浮窗右側；主架構不變 */
 .char-stats .stat-row{white-space:normal}
 .char-stats .stat-row span,.char-stats .stat-row b{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;word-break:break-word}
 .char-stats .stat-row b{text-align:right}
@@ -1082,11 +1082,21 @@ details.stat-detail summary{cursor:pointer;font-size:12.5px;color:var(--accent2)
 .market-cards .eq-meta,.market-cards .eq-name{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
 .market-wants .kv{grid-template-columns:minmax(0,1fr);gap:4px}
 @media(max-width:900px){.market-cards,.market-wants{grid-template-columns:minmax(0,1fr)}}
+
+/* v5.1 具體計畫：BOSS血條隊伍4欄小卡紀錄固定捲動／浮窗固定右側不擋／市集整寬分段雙欄 */
+.arena-party,.arena-party.many{grid-template-columns:repeat(4,minmax(0,1fr))}
+.arena-party.solo{grid-template-columns:minmax(0,1fr)}
+.arena-log{height:180px;max-height:180px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
+.eq-tip{position:fixed;left:auto;right:12px;top:72px;transform:none;width:min(520px,38vw);z-index:120}
+.market-grid{display:block}
+.market-section{width:100%;margin-bottom:8px}
+.skill-axis-head{margin:8px 0 2px;font-weight:800;color:var(--accent)}
+@media(max-width:900px){.arena-party,.arena-party.many{grid-template-columns:repeat(2,minmax(0,1fr))}.eq-tip{right:4vw;width:92vw;top:auto;bottom:12px}}
 </style>
 </head>
 <body>
 <header>
-  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v5.0（1–100F）</span></div>
+  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v5.1（1–100F）</span></div>
   <div id="topStatus" class="top-status" aria-live="polite"></div>
   <div class="row">
     <span id="clock" class="tag"></span>
@@ -1211,9 +1221,35 @@ function chooseSupportBranch(state,slotIdx,side){
 function defaultSkillTree(){return {learned:{},config:[],supportConfig:[],supportBranches:[null,null,null,null],mastery:{},casts:{},cooldowns:{}};}
 var STYLE_AXIS={swordsman:"sword",berserker:"sword",archer:"bow",mage:"staff",shield:"shield",priest:"medicine",assassin:"general"};
 function mainAxisForStyle(style){return STYLE_AXIS[style]||"sword";}
+function allowedSkillAxes(style){var main=mainAxisForStyle(style);return main==="general"?["general"]:[main,"general"];}
 function visibleSkillAxes(state,showAll){
-  var main=mainAxisForStyle(state&&state.player?state.player.style:"swordsman");
-  return SKILL_AXES.filter(function(ax){return ax.key===main;});
+  var allowed=allowedSkillAxes(state&&state.player?state.player.style:"swordsman");
+  return SKILL_AXES.filter(function(ax){return allowed.indexOf(ax.key)>=0;});
+}
+function changeStyleCost(state){var p=state&&state.player;return !p||p.level<10?0:Math.round(p.level*200*townScale(state));}
+function weaponMismatchWarning(state){
+  var p=state&&state.player; if(!p||!p.equipment||!p.equipment.weapon) return "";
+  return weaponFitsStyle(p.equipment.weapon,p.style)?"":"⚠ 武器不符：目前武器「"+p.equipment.weapon.name+"」（"+(p.equipment.weapon.sub||"")+"）不是"+STYLES[p.style].name+"適用武器（"+styleWeapons(p.style).join("／")+"），請換裝。";
+}
+function changeStyle(state,newStyle){
+  var p=state&&state.player; if(!p) return {ok:false,msg:"尚無角色"};
+  if(!STYLES[newStyle]) return {ok:false,msg:"未知職業"};
+  if(newStyle===p.style) return {ok:false,msg:"已是"+STYLES[newStyle].name};
+  if(p.zone!=="town") return {ok:false,msg:"切換職業只能在城鎮設施進行"};
+  var cost=changeStyleCost(state);
+  if(p.gold<cost) return {ok:false,msg:"魂米不足，切換職業需 "+cost+" 魂米（Lv10 前免費，之後等級×200×城鎮倍率）"};
+  var oldStyle=p.style, t=ensureSkillTree(state), allowed=allowedSkillAxes(newStyle), refunded=0;
+  Object.keys(t.learned).forEach(function(id){var n=SKILL_NODE_BY_ID[id];
+    if(!n||allowed.indexOf(n.axis)<0){refunded+=t.learned[id]||0;delete t.learned[id];}});
+  t.config=t.config.filter(function(id){return !!t.learned[id];});
+  t.supportBranches=(t.supportBranches||[]).map(function(b){return b&&t.learned[b.activeId]?b:null;});
+  var oldStats=playerStats(state), hpRatio=oldStats&&oldStats.maxHp?clamp(p.hp/oldStats.maxHp,0,1):1;
+  if(cost) addGold(state,-cost,"切換職業");
+  p.style=newStyle; p.baseHp=STYLES[newStyle].hp; p.baseAtk=STYLES[newStyle].atk; p.baseDef=STYLES[newStyle].def;
+  var ns=playerStats(state); if(ns) p.hp=Math.max(1,Math.round(ns.maxHp*hpRatio));
+  var warn=weaponMismatchWarning(state);
+  pushLog(state,"在城鎮切換職業："+STYLES[oldStyle].name+" → "+STYLES[newStyle].name+(cost?"，花費 "+cost+" 魂米":"（免費）")+"；舊職業專屬技能退回 "+refunded+" 點，通用軸技能保留。"+(warn?" "+warn:""));
+  return {ok:true,msg:"已切換為"+STYLES[newStyle].name+"，專屬退回 "+refunded+" 點，通用保留"+(warn?"。"+warn:""),refunded:refunded,cost:cost,warning:warn};
 }
 function ensureSkillTree(state){
   var p=state&&state.player; if(!p) return defaultSkillTree();
@@ -1250,6 +1286,7 @@ function skillPointsLeft(state){
 function skillNodeStatus(state,node){
   var p=state&&state.player, t=ensureSkillTree(state);
   if(!node) return "unknown";
+  if(p&&allowedSkillAxes(p.style).indexOf(node.axis)<0) return "axis";
   if((t.learned[node.id]||0)>=(node.maxPoints||1)) return "maxed";
   if(node.prereq&&!t.learned[node.prereq]) return "prereq";
   if(p&&p.level<node.levelReq) return "level";
@@ -1260,6 +1297,7 @@ function learnSkill(state,nodeId){
   var p=state.player; if(!p) return {ok:false,msg:"尚無角色"};
   var node=SKILL_NODE_BY_ID[nodeId]; if(!node) return {ok:false,msg:"未知技能節點"};
   var t=ensureSkillTree(state);
+  if(allowedSkillAxes(p.style).indexOf(node.axis)<0) return {ok:false,msg:"「"+node.name+"」是"+node.axisName+"專屬技能，"+STYLES[p.style].name+"不能跨職業點；共通技能請點通用軸。"};
   if((t.learned[nodeId]||0)>=(node.maxPoints||1)) return {ok:false,msg:"「"+node.name+"」已點滿 "+node.maxPoints+"／"+node.maxPoints+" 點"};
   if(node.prereq&&!t.learned[node.prereq])
     return {ok:false,msg:"需先點亮父節點「"+SKILL_NODE_BY_ID[node.prereq].name+"」，才能往"+(node.side==="left"?"左":node.side==="right"?"右":"下")+"發展到「"+node.name+"」"};
@@ -4859,7 +4897,7 @@ if(typeof module!=="undefined"&&module.exports){
     skillPassiveBonus:skillPassiveBonus,castConfiguredSkill:castConfiguredSkill,
     questDestination:questDestination,goToQuest:goToQuest,acceptStoryQuest:acceptStoryQuest,
     normalizeInventory:normalizeInventory,normalizeWarehouse:normalizeWarehouse,pruneDeadMonsters:pruneDeadMonsters,
-    visibleSkillAxes:visibleSkillAxes,mainAxisForStyle:mainAxisForStyle,
+    visibleSkillAxes:visibleSkillAxes,mainAxisForStyle:mainAxisForStyle,allowedSkillAxes:allowedSkillAxes,changeStyle:changeStyle,changeStyleCost:changeStyleCost,weaponMismatchWarning:weaponMismatchWarning,
     chooseSupportBranch:chooseSupportBranch,supportTierFor:supportTierFor,activeSkillTier:activeSkillTier,
     skillMasteryLevelOf:skillMasteryLevelOf,skillMasteryProgress:skillMasteryProgress,questMetric:questMetric,playerStats:playerStats,combatRound:combatRound,skillMasteryCasts:skillMasteryCasts,skillResetCost:skillResetCost,
     isTwoHanded:isTwoHanded,enforceTwoHandShield:enforceTwoHandShield,
@@ -5386,8 +5424,10 @@ function marketHtml(){
     var price=marketPrice(Math.max(10,Math.round(equipScore(eq)*7)),state.market.factor);
     return equipCardHtml(eq,eq.slot,'<button data-action="sellItem" data-id="'+eq.id+'" type="button">賣出 '+fmtNum(price)+' 魂米</button>');
   }).join("")||'<p class="muted">背包目前沒有可出售裝備；狩獵取得後會列在這裡。</p>';
-  return ''+
-    '<div class="market-grid"><div><h3>上架裝備</h3><div class="market-cards">'+listings+'</div>'+moreBtnHtml("market",listingsAll.length)+'</div><div><h3>求購素材</h3><div class="market-wants">'+wants+'</div><h3>出售背包裝備</h3><div class="market-cards">'+sellable+'</div>'+moreBtnHtml("marketSell",p.inventory.length)+'</div></div>';
+  return '<div class="market-grid">'+
+    '<section class="market-section"><h3>上架裝備</h3><div class="market-cards">'+listings+'</div>'+moreBtnHtml("market",listingsAll.length)+'</section>'+
+    '<section class="market-section"><h3>求購素材</h3><div class="market-wants">'+wants+'</div></section>'+
+    '<section class="market-section"><h3>出售背包裝備</h3><div class="market-cards">'+sellable+'</div>'+moreBtnHtml("marketSell",p.inventory.length)+'</section></div>';
 }
 function storyHtml(){
   var flat=storyFlat(), cur=state.story?state.story.idx:0;
@@ -5498,7 +5538,7 @@ function manualHtml(){
   '<h3>死亡與繼承</h3><ul><li>主角真死刪角，繼承者親自抽籤接手一半魂米、一半裝備與 20% 技能點；稱號成就、劇情進度、榮譽榜保留。</li><li>NPC 隊友會真死，可再招募；真人影子隊友只是影子，倒下不影響對方本體。</li><li>競技場影子對戰不真死，也不扣本體生命。</li></ul>'+
   '<h3>離線與世界推進</h3><ul><li>離線結算上限 1 天，超過凍結不補算。</li><li>攻略組會推層開傳送門；私服任一玩家在線時進度同步共享世界，全員離線雲端世界靜止。</li><li>主線流程：事件→劇情（可略過重讀、不中斷掛機）→接任務→完成→回城報告領獎→下一段劇情送達。目標可用傳送門或個人進度達成。</li></ul>'+
   '<h3>招募與真人組隊</h3><ul><li>NPC 招募請客三檔，失敗累積好感；攻略組成員不可招募。</li><li>隊伍上限含主角開局 6 人，傳送門 35／50／75／90F 擴充至 8／10／12／16 人；真人影子佔名額。招募隊友有品質分級（普通／優良／稀有／史詩／傳說），請客價依等級與品質計算；隊友全部數據與 8 部位真裝備可看，可手動換裝／卸下、城鎮強化（最高 +10、失敗降級不爆裝），系統設定可勾選隊友自動換裝（只換更強、鎖定不動）。自帶藥水 10 瓶、回城補給扣主角魂米。</li><li>每名隊友（含影子）經驗 +5%；遭遇怪物數量與強度隨實際隊伍人數增加（1人最多5隻、3人7隻、6人10隻、10人14隻、12人以上最多4行16隻），怪物生命／攻擊也隨人數放大。經驗、魂米、城鎮費用、石頭／藥水階級（每10層一階，需對應等級）都隨樓層與等級成長；武器／防具店陳列有機率出現好品質。</li></ul>'+
-  '<h3>技能樹</h3><ul><li>六軸（劍／弓／杖／盾／藥／通用）自由配點共 99 節點，左右分支節點：根節點往下分左／右，再往下再分支；每層有角色等級門檻（Lv1／5／12／25／45），等級到了且父節點已點才能往下，可往左或往右發展，點左不鎖死右，但技能點總量不足點滿全樹。</li><li>技能頁預設只顯示本職業主軸＋通用軸，跨軸需明確展開；主動配置 4 格依優先序與獨立 CD 施放；輔助 4 組綁主動左右分支；被動不佔欄。</li><li>每級 1 點共用池；安全區重置返還全部點數，Lv10 前免費、之後等級×100 魂米，熟練保留；真死繼承技能點 20%。</li><li>主動 1-5 階、熟練 Lv1-10 每 500 次施放升 1 級、每級技能強度 +5%；輔助 4 組與主動一對一左右分支擇一，母熟練 Lv3/6/10（1000/2500/4500 次）解鎖 1-3 階；被動不佔欄。</li></ul>'+
+  '<h3>技能樹</h3><ul><li>六軸（劍／弓／杖／盾／藥／通用）自由配點共 99 節點，左右分支節點：根節點往下分左／右，再往下再分支；每層有角色等級門檻（Lv1／5／12／25／45），等級到了且父節點已點才能往下，可往左或往右發展，點左不鎖死右，但技能點總量不足點滿全樹。</li><li>技能頁顯示本職業主軸＋通用軸常駐，通用共通可點、職業專屬不能跨；城鎮可切換職業，專屬退點、通用保留；主動配置 4 格依優先序與獨立 CD 施放；輔助 4 組綁主動左右分支；被動不佔欄。</li><li>每級 1 點共用池；安全區重置返還全部點數，Lv10 前免費、之後等級×100 魂米，熟練保留；真死繼承技能點 20%。</li><li>主動 1-5 階、熟練 Lv1-10 每 500 次施放升 1 級、每級技能強度 +5%；輔助 4 組與主動一對一左右分支擇一，母熟練 Lv3/6/10（1000/2500/4500 次）解鎖 1-3 階；被動不佔欄。</li></ul>'+
   '<h3>首領與卷軸藥水</h3><ul><li>首領機制含階段預告、70% 召喚、40% 異常、15% 連擊；點頭目房節點進入首領房後按「開打」，戰死真死；重複挑戰勝利同層冷卻 3 分鐘。</li><li>回復藥水 5 秒 CD；回城卷軸便宜一般場域用，逃生卷軸貴、秘境／禁域可用並清異常，首領房兩者皆不可。</li><li>背包 100→120/150/200、倉庫 20→40/60/100 依通關樓層魂米永久擴充；滿包掉落直接消失；獎勵防重複領取。</li></ul>'+
   '<h3>強化與經濟</h3><ul><li>強化 +1～+5 必成，+6 起失敗降級不爆裝，上限 +10；消耗強化石＋魂米，無石時代購價。</li><li>市價因子 0.7～1.5 倍浮動；市場情報在市集分頁與右欄追蹤顯示。</li></ul>'+
   '<h3>自動化規則（明文允許）</h3><ul><li>內建掛機與自動化功能全面允許，每項可獨立勾選：自動喝藥、換裝、挑戰首領、招募補滿、回程補給、料理、掉落過濾；自動販售／熔解為額度制便利功能，保護清單（史詩以上、鎖定、穿戴中、套裝拼圖）永不售熔。</li><li>外部自動化工具亦允許使用，本遊戲不因自動化停權；但請自行承擔真死風險，門檻設太激進死了不回溯。</li><li>離線結算上限 1 天，離線模式可在設定選擇繼續狩獵、回城休整或暫停世界。</li></ul>'+
@@ -5535,7 +5575,7 @@ function trackingHtml(){
        '<button class="primary" data-action="trackQuest" data-kind="main" type="button">追蹤帶路</button>')+'</div></div>';
   }
   if(sq.accepted){
-    html+='<div class="quest-left-row"><div><b>系統・討伐「'+esc(sq.monster)+'」</b><div class="muted">'+Math.min(sq.progress,sq.goal)+'／'+sq.goal+'・第 '+sq.floor+' 層</div></div><div class="quest-left-actions"><button data-action="trackQuest" data-kind="system" type="button">帶路</button>'+
+    html+='<div class="quest-left-row"><div><b>系統・討伐「'+esc(sq.monster)+'」</b><div class="muted">進度 <span class="num">（'+Math.min(sq.progress,sq.goal)+'／'+sq.goal+'）</span>・第 '+sq.floor+' 層</div></div><div class="quest-left-actions"><button data-action="trackQuest" data-kind="system" type="button">帶路</button>'+
       '<button data-action="claimSystemQuest" type="button"'+(sq.progress>=sq.goal&&state.player.zone==="town"?' class="primary"':' disabled title="'+(sq.progress<sq.goal?"討伐尚未完成":"限城鎮交付")+'"')+'>交付</button></div></div>';
   }else{
     html+='<div class="quest-left-row"><div><b>系統・討伐「'+esc(offer.monster)+'」</b><div class="muted">到第 '+offer.floor+' 層城鎮接取</div></div><div class="quest-left-actions"><button data-action="trackQuest" data-kind="system" type="button">帶路</button>'+
@@ -5543,15 +5583,15 @@ function trackingHtml(){
   }
   html+='<h3>支線・百層見聞錄（接近完成）</h3>'+SIDE_QUESTS.filter(function(q){return !state.quests.sideClaimed[q.id];}).sort(function(a,b){return questMetric(state,b.metric)/b.goal-questMetric(state,a.metric)/a.goal;}).slice(0,3).map(function(q){
     var curq=questMetric(state,q.metric), claimed=!!state.quests.sideClaimed[q.id];
-    return '<div class="quest-left-row"><div><b>'+esc(q.title)+'</b><div class="muted">'+esc(q.desc)+' <span class="num">'+Math.min(curq,q.goal)+'／'+q.goal+'</span></div></div><div class="quest-left-actions"><button data-action="trackQuest" data-kind="side" data-id="'+q.id+'" type="button">帶路</button>'+
+    return '<div class="quest-left-row"><div><b>'+esc(q.title)+'</b><div class="muted">'+esc(q.desc)+' <span class="num">（'+Math.min(curq,q.goal)+'／'+q.goal+'）</span></div></div><div class="quest-left-actions"><button data-action="trackQuest" data-kind="side" data-id="'+q.id+'" type="button">帶路</button>'+
       (claimed?'<span class="muted">已領</span>':'<button data-action="claimQuest" data-line="side" data-id="'+q.id+'" type="button"'+(curq>=q.goal?' class="primary"':' disabled title="尚未完成"')+'>領獎</button>')+'</div></div>';
   }).join("");
   var w=state.quests.weekly;
   html+='<h3>週常・星環巡禮</h3>'+WEEKLY_QUESTS.map(function(q){
     var curq=w[q.key]||0, claimed=!!w.claimed[q.id];
-    return '<div class="quest-left-row"><div><b>'+esc(q.title)+'</b><div class="muted">'+esc(q.desc)+' <span class="num">'+Math.min(curq,q.goal)+'／'+q.goal+'</span></div></div><div class="quest-left-actions"><button data-action="trackQuest" data-kind="weekly" data-id="'+q.id+'" type="button">帶路</button>'+
+    return '<div class="quest-left-row"><div><b>'+esc(q.title)+'</b><div class="muted">'+esc(q.desc)+' <span class="num">（'+Math.min(curq,q.goal)+'／'+q.goal+'）</span></div></div><div class="quest-left-actions"><button data-action="trackQuest" data-kind="weekly" data-id="'+q.id+'" type="button">帶路</button>'+
       (claimed?'<span class="muted">已領</span>':'<button data-action="claimQuest" data-line="weekly" data-id="'+q.id+'" type="button"'+(curq>=q.goal?' class="primary"':' disabled title="尚未完成"')+'>領獎</button>')+'</div></div>';
-  }).join("")+'<div class="quest-left-row"><div><b>守望者手記回顧</b><div class="muted">已通過 '+Math.min(state.story.idx,41)+'／41 節</div></div><div class="quest-left-actions"><button data-action="storyReviewOpen" type="button">回顧</button></div></div></div>';
+  }).join("")+'<div class="quest-left-row"><div><b>守望者手記回顧</b><div class="muted">已通過 <span class="num">（'+Math.min(state.story.idx,41)+'／41）</span> 節</div></div><div class="quest-left-actions"><button data-action="storyReviewOpen" type="button">回顧</button></div></div></div>';
   return html;
 }
 
@@ -5932,7 +5972,7 @@ function pendingHtml(){
   if(!uiState.pendingOpen) return "";
   var items=pendingItems();
   var priLabel=["最優先","生存／容量","可領／可提升","邀請／成交"];
-  return '<section class="pending-panel" aria-label="待處理中心"><div class="drawer-head"><h2>待處理中心（'+items.length+'）</h2>'+
+  return '<section class="pending-panel" aria-label="待處理中心"><div class="drawer-head"><span class="muted">共 '+items.length+' 項</span>'+
     '<button data-action="pendingToggle" type="button">關閉</button></div>'+
     (items.length?items.map(function(it){
       return '<div class="pending-item"><span class="pri pri-'+it.pri+'">'+priLabel[it.pri]+'</span>'+
@@ -6164,7 +6204,7 @@ function renderGame(app){
   }).join("");
 var skillTree=ensureSkillTree(state);
   var mainAxis=mainAxisForStyle(p.style);
-  var talentNodes=SKILL_NODES.filter(function(n){return n.axis===mainAxis;});
+  var talentNodes=SKILL_NODES.filter(function(n){return allowedSkillAxes(p.style).indexOf(n.axis)>=0;});
   var maxDepth=Math.max.apply(null,talentNodes.map(function(n){return n.depth;}));
   function nodeEff(n,plus){
     var pts=skillNodePoints(state,n), shown=plus?Math.min(n.maxPoints,pts+1):pts;
@@ -6176,7 +6216,7 @@ var skillTree=ensureSkillTree(state);
     var stt=skillNodeStatus(state,n);
     return stt==="maxed"?"✓ 點滿":stt==="available"?"":stt==="level"?"🔒 Lv"+n.levelReq:stt==="points"?"點數不足":"🔒";
   }
-  var selNode=SKILL_NODE_BY_ID[uiState.skillSel]&&SKILL_NODE_BY_ID[uiState.skillSel].axis===mainAxis?SKILL_NODE_BY_ID[uiState.skillSel]:talentNodes[0];
+  var selNode=SKILL_NODE_BY_ID[uiState.skillSel]&&allowedSkillAxes(p.style).indexOf(SKILL_NODE_BY_ID[uiState.skillSel].axis)>=0?SKILL_NODE_BY_ID[uiState.skillSel]:talentNodes[0];
   function talentNodeHtml(n,spine){
     var stt=skillNodeStatus(state,n);
     var shape=n.type==="active"?"◆":n.type==="support"?"●":"■";
@@ -6187,8 +6227,13 @@ var skillTree=ensureSkillTree(state);
       '<span class="n2"><span class="dots">'+dots+'</span><span>'+pts+'／'+n.maxPoints+(nodeStatusText(n)?'・'+nodeStatusText(n):'')+'</span></span></button>';
   }
   var talentRows="";
-  for(var depth=0;depth<=maxDepth;depth++){
-    var layer=talentNodes.filter(function(n){return n.depth===depth;}).sort(function(a,b){return a.pos-b.pos;});
+  allowedSkillAxes(p.style).forEach(function(axisKey){
+   var axisNodes=talentNodes.filter(function(n){return n.axis===axisKey;});
+   var axisDef=SKILL_AXES.filter(function(a){return a.key===axisKey;})[0];
+   talentRows+='<div class="skill-axis-head">'+axisDef.name+(axisKey==="general"?"（共通・常駐・切換職業保留）":"（"+STYLES[p.style].name+"專屬・不能跨職業）")+'</div>';
+   var axisMaxDepth=Math.max.apply(null,axisNodes.map(function(n){return n.depth;}));
+   for(var depth=0;depth<=axisMaxDepth;depth++){
+    var layer=axisNodes.filter(function(n){return n.depth===depth;}).sort(function(a,b){return a.pos-b.pos;});
     var spineNode=layer.filter(function(n){return n.type==="active";})[Math.floor(layer.filter(function(n){return n.type==="active";}).length/2)]||layer[Math.floor(layer.length/2)];
     var leftNodes=layer.filter(function(n){return n.pos<spineNode.pos;});
     var rightNodes=layer.filter(function(n){return n.pos>spineNode.pos;});
@@ -6197,7 +6242,8 @@ var skillTree=ensureSkillTree(state);
       '<div class="branch-side left">'+leftNodes.map(function(n){return talentNodeHtml(n,false);}).join("")+'</div>'+
       talentNodeHtml(spineNode,true)+
       '<div class="branch-side right">'+rightNodes.map(function(n){return talentNodeHtml(n,false);}).join("")+'</div></div>';
-  }
+   }
+  });
   var selPts=skillNodePoints(state,selNode), selLearned=selPts>0, selStatus=skillNodeStatus(state,selNode);
   var selInConfig=skillTree.config.indexOf(selNode.id)>=0;
   var childText=selNode.children.length?selNode.children.map(function(id){var c=SKILL_NODE_BY_ID[id];return (c.side==="left"?"左":"右")+"「"+c.name+"」Lv"+c.levelReq;}).join("／"):"末端節點";
@@ -6222,11 +6268,11 @@ var skillTree=ensureSkillTree(state);
       '<button class="capsule" data-action="configSkill" data-id="'+node.id+'" type="button">卸下</button></div>':
       '<span class="muted">空（點節點配置）</span>')+'</div>';
   }).join("");
-  var skillHtml='<div class="group skill-v4"><h3>天賦・'+STYLES[p.style].name+'（只顯示當前職業）</h3>'+
+  var skillHtml='<div class="group skill-v4"><h3>天賦・'+STYLES[p.style].name+'主軸＋通用軸常駐</h3><div class="muted">共通技能點通用軸，切換職業保留；職業專屬不能跨職業點。</div>'+
     '<div class="skill-top"><div class="config-slots">'+configSlots+'</div>'+
     '<div class="skill-points"><b>技能點 '+skillPointsLeft(state)+'／'+skillPointsTotal(p.level,p.bonusSkillPoints||0)+'</b>（已投入 '+skillPointsSpent(state)+'）<br>'+
     '<button data-action="resetSkills" type="button"'+(p.zone==="town"?"":" disabled")+'>重置（'+(skillResetCost(state)?skillResetCost(state)+" 魂米":"Lv10 前免費")+'）</button></div></div>'+
-    '<div class="skill-main"><div class="talent-tree-v4" aria-label="當前職業天賦樹">'+talentRows+'</div>'+detailHtml+'</div></div>';
+    '<div class="skill-main"><div class="talent-tree-v4" aria-label="當前職業主軸與通用軸天賦樹">'+talentRows+'</div>'+detailHtml+'</div></div>';
   var raidPct=clamp(state.raid.progress/state.raid.needed*100,0,100);
   var candRows=state.candidates.map(function(id){
     var n=npcById(state,id); if(!n||!n.alive||n.party) return "";
@@ -6494,6 +6540,8 @@ var skillTree=ensureSkillTree(state);
       return '<button data-action="enhance" data-slot="'+slot+'" type="button"'+(q.maxed?" disabled":"")+'>'+(q.maxed?"強化"+SLOT_LABELS[slot]+"已滿 +"+eq.enhance:"強化"+SLOT_LABELS[slot]+" +"+eq.enhance+"（"+fmtNum(q.cost)+" 魂米"+(q.useStone?"＋強化石1":"・代購")+"・成功 "+Math.round(q.rate*100)+"%）")+'</button>';}).join("")],
     ["旅店","立即休整回滿全隊",'<button class="primary" data-action="rest" type="button">立即休整（'+restCost(state)+' 魂米）</button>'],
     ["冒險者公會","任務與招募",'<button data-action="page" data-page="action" type="button">左欄任務追蹤</button><button data-action="centerTab" data-tab="recruit" type="button">招募登塔者</button>'],
+    ["職業切換","目前 "+STYLES[p.style].name+"・"+(changeStyleCost(state)?"費用 "+fmtNum(changeStyleCost(state))+" 魂米（等級×200×城鎮倍率）":"Lv10 前免費")+"・專屬技能退點、通用軸保留"+(weaponMismatchWarning(state)?"・"+weaponMismatchWarning(state):""),
+      Object.keys(STYLES).filter(function(k){return k!==p.style;}).map(function(k){return '<button data-action="changeStyle" data-style="'+k+'" type="button">切換'+STYLES[k].name+'（'+(changeStyleCost(state)?fmtNum(changeStyleCost(state))+" 魂米":"免費")+'）</button>';}).join("")],
     ["拍賣場","NPC 上架裝備競價",'<button data-action="centerTab" data-tab="market" type="button">前往拍賣場</button>'],
     ["市集","求購素材與每日情報",'<button data-action="centerTab" data-tab="market" type="button">前往市集</button>'],
     ["傳送門","已開啟至 "+state.portalFloor+"F，中央上方選樓層",'<span class="muted">蹭門練功或親手首殺，皆可。</span>'],
@@ -7128,6 +7176,7 @@ document.addEventListener("click",function(ev){
   else if(action==="skillShowAll"){ uiState.skillShowAll=!uiState.skillShowAll; }
   else if(action==="codexSearch"){ var cq=document.getElementById("codexQuery"); uiState.codexQuery=cq?cq.value:""; }
   else if(action==="codexFilter"){ uiState.codexFilter=btn.getAttribute("data-filter"); }
+  else if(action==="changeStyle") result=changeStyle(state,btn.getAttribute("data-style"));
   else if(action==="learnSkill") result=learnSkill(state,btn.getAttribute("data-id"));
   else if(action==="unlearnSkill") result=unlearnSkill(state,btn.getAttribute("data-id"));
   else if(action==="configSkill") result=configSkill(state,btn.getAttribute("data-id"));
