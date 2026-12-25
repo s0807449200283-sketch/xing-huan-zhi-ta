@@ -1209,7 +1209,7 @@ html[data-theme="bw"] header,html[data-theme="bw"] .top-nav,html[data-theme="bw"
 html[data-theme="bw"] .slot-tag,html[data-theme="bw"] .tag,html[data-theme="bw"] .locktag,
 html[data-theme="bw"] ul.feed,html[data-theme="bw"] .chat-msg,html[data-theme="bw"] .equip-card .eq-slim,
 html[data-theme="bw"] .monster-zone h3,html[data-theme="bw"] .page-title{filter:grayscale(1)}
-/* v5.8 手機/章節鎖定；主架構不變 */
+/* v5.9 寶石裝備內鑲嵌/價格平衡/雲端同步為準；主架構不變 */
 .codex-chapter.locked{opacity:.62}.codex-chapter.locked summary{cursor:not-allowed}
 @media(max-width:760px){body{font-size:14px}button{min-height:40px}input,select{min-height:40px;font-size:16px}
 .top-nav{overflow-x:auto;-webkit-overflow-scrolling:touch}.codex-table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
@@ -1220,7 +1220,7 @@ html[data-theme="bw"] .monster-zone h3,html[data-theme="bw"] .page-title{filter:
 </head>
 <body>
 <header>
-  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v5.8（1–100F）</span></div>
+  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v5.9（1–100F）</span></div>
   <div id="topStatus" class="top-status" aria-live="polite"></div>
   <div class="row">
     <span id="clock" class="tag"></span>
@@ -2606,10 +2606,10 @@ function refreshCandidatesPaid(state){
   pushLog(state,"花費 "+cost+" 魂米直接刷新招募名單（下次自動刷新12小時後）。");
   return {ok:true,msg:"已刷新招募名單",cost:cost};
 }
-function gemPrice(state){return Math.round(1200*gradePriceMult(townGrade(state))*state.market.factor);}
-function washPrice(state){return Math.round(900*gradePriceMult(townGrade(state))*state.market.factor);}
-function enhanceStonePrice(state){return Math.round(250*gradePriceMult(townGrade(state))*state.market.factor);}
-function scrollPrice(state,kind){return Math.round((kind==="escape"?300:120)*townScale(state)*state.market.factor);}
+function gemPrice(state){return Math.round(3600*gradePriceMult(townGrade(state))*state.market.factor);} /* v5.9 價格平衡：寶石不再便宜量產 */
+function washPrice(state){return Math.round(2400*gradePriceMult(townGrade(state))*state.market.factor);}
+function enhanceStonePrice(state){return Math.round(900*gradePriceMult(townGrade(state))*state.market.factor);}
+function scrollPrice(state,kind){return Math.round((kind==="escape"?900:350)*townScale(state)*state.market.factor);}
 function giftCost(state){return Math.round(500*townScale(state));}
 function bossLevel(floor){return 5 + floor*3;}
 function dungeonKillsNeed(floor){return 40 + floor*5;}
@@ -2927,6 +2927,20 @@ function socketGem(state,slot,gemType){
   pushLog(state,"鑲嵌"+def.name+"到「"+eq.name+"」。");
   return {ok:true,msg:"鑲嵌成功"};
 }
+function socketGemItem(state,itemId,gemType){
+  var p=state.player, def=GEM_TYPES[gemType];
+  var eq=p&&(p.inventory||[]).filter(function(x){return x.id===itemId;})[0];
+  if(!eq||!def) return {ok:false,msg:"背包找不到該裝備或寶石種類錯誤。"};
+  if(!p.gemBag) p.gemBag=defaultGemBag();
+  if((p.gemBag[gemType]||0)<=0) return {ok:false,msg:"沒有"+def.name+"（狩獵/挖礦/市集取得）。"};
+  if(!eq.gems) eq.gems=[];
+  if(eq.gems.length>=socketCount(eq))
+    return {ok:false,msg:eq.name+" 鑲嵌孔已滿或無孔（Q3 以上 1 孔、Q6 以上 2 孔，目前 "+eq.gems.length+"／"+socketCount(eq)+"）。"};
+  p.gemBag[gemType]--;
+  eq.gems.push({type:gemType,name:def.name,stat:def.stat,val:def.val});
+  pushLog(state,"鑲嵌"+def.name+"到背包「"+eq.name+"」。");
+  return {ok:true,msg:"鑲嵌成功"};
+}
 function unsocketGem(state,slot){
   var p=state.player, eq=p&&p.equipment[slot];
   if(!eq||!eq.gems||!eq.gems.length) return {ok:false,msg:"該裝備沒有鑲嵌寶石。"};
@@ -2987,7 +3001,7 @@ function ensureShopStock(state){
     if(!cur||cur.floor!==(p?p.floor:1)){
       var slot=kind==="weapon"?"weapon":pick(state,["shield","helmet","earring","necklace","ring","ring2","shoes"]);
       var eq=makeEquipment(state,slot,Math.max(1,p?p.floor:1),{zone:"shop"});
-      state.shopStock[kind]={eq:eq,floor:p?p.floor:1,cost:Math.round(Math.max(60,equipScore(eq)*12)*(1+((p?p.floor:1)-1)*0.03)*state.market.factor)};
+      state.shopStock[kind]={eq:eq,floor:p?p.floor:1,cost:Math.round(Math.max(300,equipScore(eq)*32)*(1+((p?p.floor:1)-1)*0.05)*state.market.factor)};
     }
   });
   return state.shopStock;
@@ -3950,7 +3964,7 @@ function recruit(state,npcId,tierIdx){
   pushLog(state,n.name+" 婉拒了邀請，但好感提升（目前 +"+n.affection+"%）。");
   return {ok:true,msg:"招募失敗，好感提升"};
 }
-function potionPrice(state){return Math.max(5,Math.round(20*townScale(state)*state.market.factor));}
+function potionPrice(state){return Math.max(5,Math.round(45*townScale(state)*state.market.factor));}
 function useHealthPotion(state,auto){
   var p=state.player; if(!p) return {ok:false,msg:"尚無角色"};
   var st=playerStats(state);
@@ -3997,11 +4011,13 @@ function buyPotions(state,count){
 function enhanceQuote(state,eq){
   var p=state.player; if(!p||!eq) return {cost:0,useStone:false,rate:0,maxed:false};
   var eqGrade=gradeForFloor(eq.floor||p.floor||1);
-  var useStone=(p.enhanceStones||0)>0;
-  var gradeMult=gradePriceMult(eqGrade)*(1+((eq.quality||1)-1)*0.25);
-  var cost=useStone?Math.round((60+eq.enhance*70)*gradeMult*state.market.factor)
-                   :Math.round((150+eq.enhance*180)*gradeMult*state.market.factor);
-  return {cost:cost,useStone:useStone,maxed:eq.enhance>=CONFIG.enhanceMax,
+  var stonesNeeded=eq.enhance>=8?3:eq.enhance>=6?2:1; /* v5.9 高強化吃更多石，衝裝放慢 */
+  var useStone=(p.enhanceStones||0)>=stonesNeeded;
+  var gradeMult=gradePriceMult(eqGrade)*(1+((eq.quality||1)-1)*0.35);
+  var base=220+eq.enhance*340+eq.enhance*eq.enhance*160; /* 指數成長：+0 約220、+7 約1.24萬（未乘階級品質） */
+  var cost=useStone?Math.round(base*gradeMult*state.market.factor)
+                   :Math.round((base+stonesNeeded*enhanceStonePrice(state)*1.3)*gradeMult*state.market.factor);
+  return {cost:cost,useStone:useStone,stonesNeeded:stonesNeeded,maxed:eq.enhance>=CONFIG.enhanceMax,
     rate:eq.enhance<5?1:clamp(0.85-(eq.enhance-4)*0.12,0.25,0.85)};
 }
 function enhanceEquipment(state,eq,ownerName){
@@ -4009,10 +4025,10 @@ function enhanceEquipment(state,eq,ownerName){
   if(eq.enhance>=CONFIG.enhanceMax) return {ok:false,msg:"已達強化上限 +"+CONFIG.enhanceMax+"。"};
   var q=enhanceQuote(state,eq), useStone=q.useStone, cost=q.cost;
   if(p.gold<cost) return {ok:false,msg:"魂米不足，強化需要 "+cost+" 魂米"+(useStone?"＋強化石 1 顆":"（無強化石，武器店代購價）")+"。"};
-  addGold(state,-cost,"強化"); if(useStone) p.enhanceStones--;
+  addGold(state,-cost,"強化"); if(useStone) p.enhanceStones-=(q.stonesNeeded||1);
   if(rand(state)<q.rate){
     eq.enhance++;
-    pushLog(state,"裝備強化成功："+(ownerName?ownerName+" 的":"")+eq.name+" → +"+eq.enhance+(useStone?"（消耗強化石 1 顆）":""));
+    pushLog(state,"裝備強化成功："+(ownerName?ownerName+" 的":"")+eq.name+" → +"+eq.enhance+(useStone?"（消耗強化石 "+(q.stonesNeeded||1)+" 顆）":""));
     return {ok:true,msg:"強化成功 +"+eq.enhance};
   }
   eq.enhance=Math.max(5,eq.enhance-1);
@@ -4923,7 +4939,7 @@ var SupabaseAdapter={
         self.playerName=rows[0].player_name||"";
         return Promise.all([self.world(),self.players()]).then(function(r){
           return {player:{id:invite,name:self.playerName},
-            hasSave:!!rows[0].save,
+            hasSave:!!rows[0].save, cloudSave:rows[0].save||null,
             cloudUpdatedAt:rows[0].updated_at||"",
             world:r[0].world, players:r[1].players};
         });
@@ -5121,7 +5137,7 @@ if(typeof module!=="undefined"&&module.exports){
     recordHonor:recordHonor,mergeHonors:mergeHonors,mergeArenaRatings:mergeArenaRatings,
     marketIntel:marketIntel,expPerHour:expPerHour,sourceIdFromInvite:sourceIdFromInvite,
     snapshotPower:snapshotPower,defaultArena:defaultArena,
-    GEM_TYPES:GEM_TYPES,socketCount:socketCount,setBonuses:setBonuses,socketGem:socketGem,
+    GEM_TYPES:GEM_TYPES,socketCount:socketCount,setBonuses:setBonuses,socketGem:socketGem,socketGemItem:socketGemItem,
     unsocketGem:unsocketGem,washAffixes:washAffixes,buyGem:buyGem,buyWashStone:buyWashStone,buyEnhanceStone:buyEnhanceStone,gradeForFloor:gradeForFloor,gradeUnlockLevel:gradeUnlockLevel,gradePriceMult:gradePriceMult,townScale:townScale,townGrade:townGrade,potionPrice:potionPrice,potionHealPct:potionHealPct,gemPrice:gemPrice,washPrice:washPrice,enhanceStonePrice:enhanceStonePrice,scrollPrice:scrollPrice,monsterExpGain:monsterExpGain,monsterGoldGain:monsterGoldGain,encounterStrengthMult:encounterStrengthMult,customNpcCost:customNpcCost,recruitRefreshCost:recruitRefreshCost,recruitJoinDelaySec:recruitJoinDelaySec,recruitStatusText:recruitStatusText,npcJoined:npcJoined,manualReturnTown:manualReturnTown,startAutoHunt:startAutoHunt,enterZone:enterZone,autoClearBag:autoClearBag,checkStory:checkStory,gainExp:gainExp,refreshCandidatesPaid:refreshCandidatesPaid,NPC_QUALITY:NPC_QUALITY,COMMON_SKILL_DEFS:COMMON_SKILL_DEFS,
     buyEquipment:buyEquipment,defaultWarehouse:defaultWarehouse,depositItem:depositItem,
     withdrawItem:withdrawItem,expandWarehouse:expandWarehouse,depositMaterials:depositMaterials,
@@ -5293,7 +5309,7 @@ function serverHtml(){
   var head='<p class="muted">五人私服（Supabase 雲端）：大家開同一個公開網頁，輸入各自邀請碼登入，'+
     '共享同一個世界（傳送門／攻略組／世界新聞／死亡名單）。登入後每 60 秒有變更自動同步存檔，'+
     '推開傳送門或死亡時即時同步；邀請碼會記在這台瀏覽器方便下次自動登入，可登出清除。'+
-    '未登入時單機照常，存檔在本機。私服已建好在雲端（Supabase），有網頁就能玩，你的電腦不用一直開著；換電腦／手機開同一網頁、輸入自己的邀請碼即可接續。自架 server/ 只是進階選項，不是必要條件。</p>'+'<div class="group"><h3>同步選邊是什麼？</h3><p class="muted">雲端版＝私服存檔（登入邀請碼後上傳的那份，5 人共享世界、各自角色存檔）；本機版＝這台瀏覽器裡的單機存檔。兩邊都有、且雲端較新時，系統先停住不覆蓋，讓你選：載入雲端＝以私服存檔取代本機；以本機覆蓋雲端＝以這台的進度取代私服存檔。不選也能先玩本機，只是自動上傳暫停，避免把另一邊洗掉。</p></div>';
+    '未登入時單機照常，存檔在本機。私服已建好在雲端（Supabase），有網頁就能玩，你的電腦不用一直開著；換電腦／手機開同一網頁、輸入自己的邀請碼即可接續。自架 server/ 只是進階選項，不是必要條件。</p>'+'<div class="group"><h3>同步選邊是什麼？</h3><p class="muted">雲端版＝私服存檔（登入邀請碼後上傳的那份，5 人共享世界、各自角色存檔）；本機版＝這台瀏覽器裡的單機存檔。已設定雲端同步為準：登入時雲端較新會直接自動載入雲端存檔，之後進度自動同步上雲端（5 人真人同一世界、各自角色），你的電腦關機沒差。手動按鈕仍保留給特殊情況：載入雲端＝以私服存檔取代本機；以本機覆蓋雲端＝以這台的進度取代私服存檔（請謹慎，會洗掉雲端進度）。</p></div>';
   if(!loggedIn){
     return '<div class="server-page">'+head+
       '<p><label>邀請碼 <input id="serverInvite" type="password" placeholder="向私服管理員索取"></label></p>'+
@@ -5304,7 +5320,7 @@ function serverHtml(){
   return '<div class="server-page">'+head+
     '<p>已登入：<b>'+esc(info.playerName||SupabaseAdapter.playerName||"玩家")+'</b>'+
     (info.lastSyncMs?"，上次同步 "+new Date(info.lastSyncMs).toLocaleString():"")+
-    '</p>'+(uiState.syncHold?'<div class="sync-choice" role="alert"><b>同步待選擇：本機（這台瀏覽器單機存檔）與雲端（私服存檔）都保留，尚未覆蓋任一邊。</b><div class="muted">載入雲端＝以私服存檔取代本機；以本機覆蓋雲端＝以這台進度取代私服存檔。不選也能繼續玩本機，自動上傳會暫停。</div><div class="row"><button data-action="serverDownload" type="button"'+(uiState.serverBusy?" disabled":"")+'>載入雲端存檔（取代本機）</button><button data-action="serverUpload" type="button"'+(uiState.serverBusy?" disabled":"")+'>以本機覆蓋雲端</button></div></div>':"")+
+    '</p>'+(uiState.syncHold?'<div class="sync-choice" role="alert"><b>同步異常待選擇（雲端存檔版本不符等特殊情況）：本機與雲端都保留，尚未覆蓋任一邊。</b><div class="muted">載入雲端＝以私服存檔取代本機；以本機覆蓋雲端＝以這台進度取代私服存檔。不選也能繼續玩本機，自動上傳會暫停。</div><div class="row"><button data-action="serverDownload" type="button"'+(uiState.serverBusy?" disabled":"")+'>載入雲端存檔（取代本機）</button><button data-action="serverUpload" type="button"'+(uiState.serverBusy?" disabled":"")+'>以本機覆蓋雲端</button></div></div>':"")+
     '<p><label>玩家名 <input id="serverPlayerName" maxlength="20" value="'+
     esc(info.playerName||SupabaseAdapter.playerName||"")+'"></label> '+
     '<button data-action="serverRename" type="button"'+(uiState.serverBusy?" disabled":"")+'>改名同步</button></p>'+
@@ -5786,7 +5802,7 @@ function manualHtml(){
   '<h3>招募與真人組隊</h3><ul><li>NPC 招募請客三檔，失敗累積好感；攻略組成員不可招募。</li><li>隊伍上限含主角開局 6 人，傳送門 35／50／75／90F 擴充至 8／10／12／16 人；真人影子佔名額。招募隊友有品質分級（普通／優良／稀有／史詩／傳說），請客價依等級與品質計算；隊友全部數據與 8 部位真裝備可看，可手動換裝／卸下、城鎮強化（最高 +10、失敗降級不爆裝），系統設定可勾選隊友自動換裝（只換更強、鎖定不動）。自帶藥水 10 瓶、回城補給扣主角魂米。</li><li>每名隊友（含影子）經驗 +5%；遭遇怪物數量與強度隨實際隊伍人數增加（1人最多5隻、3人7隻、6人10隻、10人14隻、12人以上最多4行16隻），怪物生命／攻擊也隨人數放大。經驗、魂米、城鎮費用、石頭／藥水階級（每10層一階，需對應等級）都隨樓層與等級成長；武器／防具店陳列有機率出現好品質。</li></ul>'+
   '<h3>技能樹</h3><ul><li>六軸（劍／弓／杖／盾／藥／通用）自由配點共 99 節點，左右分支節點：根節點往下分左／右，再往下再分支；每層有角色等級門檻（Lv1／5／12／25／45），等級到了且父節點已點才能往下，可往左或往右發展，點左不鎖死右，但技能點總量不足點滿全樹。</li><li>技能頁分頁：職業技／共通技（生存・移動・資源），共通全職業可點、職業專屬不能跨；城鎮可切換職業，專屬退點、通用保留；主動配置 4 格依優先序與獨立 CD 施放；輔助 4 組綁主動左右分支；被動不佔欄。</li><li>每級 1 點共用池；安全區重置返還全部點數，Lv10 前免費、之後等級×100 魂米，熟練保留；真死繼承技能點 20%。</li><li>主動 1-5 階、熟練 Lv1-10 每 500 次施放升 1 級、每級技能強度 +5%；輔助 4 組與主動一對一左右分支擇一，母熟練 Lv3/6/10（1000/2500/4500 次）解鎖 1-3 階；被動不佔欄。</li></ul>'+
   '<h3>首領與卷軸藥水</h3><ul><li>首領機制含階段預告、70% 召喚、40% 異常、15% 連擊；點頭目房節點進入首領房後按「開打」，戰死真死；重複挑戰勝利同層冷卻 3 分鐘。</li><li>回復藥水 5 秒 CD；回城卷軸便宜一般場域用，逃生卷軸貴、秘境／禁域可用並清異常，首領房兩者皆不可。</li><li>背包 100→120/150/200、倉庫 20→40/60/100 依通關樓層魂米永久擴充；滿包掉落直接消失；獎勵防重複領取。</li></ul>'+
-  '<h3>強化與經濟</h3><ul><li>強化 +1～+5 必成，+6 起失敗降級不爆裝，上限 +10；消耗強化石＋魂米，無石時代購價。</li><li>市價因子 0.7～1.5 倍浮動；市場情報在市集分頁與右欄追蹤顯示。</li></ul>'+
+  '<h3>強化與經濟</h3><ul><li>強化 +1～+5 必成，+6 起失敗降級不爆裝，上限 +10；費用隨強化值指數成長，+6 起需 2 顆、+8 起需 3 顆強化石（無石時代購價更高），衝高強化要長期累積。商店商品（寶石／洗鍊石／強化石／裝備）價格已平衡，不再便宜量產。</li><li>市價因子 0.7～1.5 倍浮動；市場情報在市集分頁與右欄追蹤顯示。</li></ul>'+
   '<h3>自動化規則（明文允許）</h3><ul><li>內建掛機與自動化功能全面允許，每項可獨立勾選：自動喝藥、換裝、挑戰首領、招募補滿、回程補給、料理、掉落過濾；自動販售／熔解為額度制便利功能，保護清單（史詩以上、鎖定、穿戴中、套裝拼圖）永不售熔。</li><li>外部自動化工具亦允許使用，本遊戲不因自動化停權；但請自行承擔真死風險，門檻設太激進死了不回溯。</li><li>離線結算上限 1 天，離線模式可在設定選擇繼續狩獵、回城休整或暫停世界。</li></ul>'+
   '<h3>聊天與隱私</h3><ul><li>私服聊天分世界／隊伍／系統，保留最近 50 則，稱號徽章顯示在名字前。</li><li>邀請碼不要公開；玩家名與角色名勿放私人資料。</li></ul></div>';
 }
@@ -6154,7 +6170,13 @@ function stackEquipment(list){
 }
 
 function bagActionsHtml(eq){
-  return '<button data-action="equip" data-id="'+eq.id+'" type="button">裝備</button>'+
+  var p=state&&state.player, holes=socketCount(eq), usedG=(eq.gems||[]).length, gemBtns="";
+  if(p) Object.keys(GEM_TYPES).forEach(function(gk){
+    var gn=(p.gemBag&&p.gemBag[gk])||0, canG=usedG<holes&&gn>0;
+    var whyG=usedG>=holes?(holes===0?'無鑲嵌孔（Q3 以上 1 孔、Q6 以上 2 孔）':'鑲嵌孔已滿（'+usedG+'／'+holes+'）'):'沒有'+GEM_TYPES[gk].name;
+    gemBtns+='<button data-action="socketGemItem" data-id="'+eq.id+'" data-gem="'+gk+'" type="button"'+(canG?'':' disabled data-reason="'+whyG+'"')+'>鑲嵌'+GEM_TYPES[gk].name+' x'+gn+'（孔 '+usedG+'／'+holes+'）</button>';
+  });
+  return '<button data-action="equip" data-id="'+eq.id+'" type="button">裝備</button>'+gemBtns+
     '<button data-action="lockItem" data-id="'+eq.id+'" type="button">'+(eq.locked?"🔒 已鎖定":"鎖定")+'</button>'+
     (state&&state.player&&state.player.zone==="town"?'<button data-action="depositItem" data-id="'+eq.id+'" type="button">存倉庫</button>':"");
 }
@@ -6408,7 +6430,7 @@ function renderGame(app){
         ' <span class="muted">'+esc(eq.sub||SLOT_LABELS[slot])+'・'+QUALITY[eq.quality-1].name+'・Lv'+equipLevel(eq)+'・'+eq.quality+'階・威力 '+eq.power+'・分 '+Math.round(equipScore(eq))+'<br>詞綴：'+esc(aff)+'</span>':'<span class="muted">未穿戴</span>')+
         '<div class="row"><select id="mateEquip-'+n.id+'-'+slot+'" aria-label="'+esc(n.name)+SLOT_LABELS[slot]+'候選裝備">'+(opts||'<option value="">背包無同部位'+(slot==="weapon"?"（限"+styleWeapons(n.style).join("／")+"）":"")+'裝備</option>')+'</select>'+
         '<button data-action="equipMate" data-id="'+n.id+'" data-slot="'+slot+'" type="button"'+(cands.length?"":" disabled")+'>手動換上</button>'+
-        (eq?'<button data-action="enhanceMate" data-id="'+n.id+'" data-slot="'+slot+'" type="button"'+(p.zone==="town"&&!enhanceQuote(state,eq).maxed?"":" disabled")+'>'+(enhanceQuote(state,eq).maxed?"強化已滿 +"+eq.enhance:"強化 +"+eq.enhance+"（"+fmtNum(enhanceQuote(state,eq).cost)+" 魂米"+(enhanceQuote(state,eq).useStone?"＋強化石1":"・代購")+"・成功 "+Math.round(enhanceQuote(state,eq).rate*100)+"%）")+'</button>'+
+        (eq?'<button data-action="enhanceMate" data-id="'+n.id+'" data-slot="'+slot+'" type="button"'+(p.zone==="town"&&!enhanceQuote(state,eq).maxed?"":" disabled")+'>'+(enhanceQuote(state,eq).maxed?"強化已滿 +"+eq.enhance:"強化 +"+eq.enhance+"（"+fmtNum(enhanceQuote(state,eq).cost)+" 魂米"+(enhanceQuote(state,eq).useStone?"＋強化石"+(enhanceQuote(state,eq).stonesNeeded||1):"・代購")+"・成功 "+Math.round(enhanceQuote(state,eq).rate*100)+"%）")+'</button>'+
         '<button data-action="unequipMate" data-id="'+n.id+'" data-slot="'+slot+'" type="button">卸下</button>':"")+'</div></div>';
     }).join("");
     var mateHpPct=clamp(n.hpPct===undefined?100:n.hpPct,0,100), mateExpPct=clamp((n.exp||0)/expNeed(n.level)*100,0,100);
@@ -6496,8 +6518,16 @@ function renderGame(app){
     var gemBtns="";
     if(eq){
       var q=enhanceQuote(state,eq);
-      gemBtns+='<button data-action="enhance" data-slot="'+slot+'" type="button"'+(q.maxed?' disabled data-reason="已達強化上限 +'+CONFIG.enhanceMax+'。"':"")+'>'+(q.maxed?"強化已滿 +"+eq.enhance:"直接強化 +"+eq.enhance+"→+"+(eq.enhance+1)+"（"+fmtNum(q.cost)+" 魂米"+(q.useStone?"＋強化石1":"・無石代購")+"・成功 "+Math.round(q.rate*100)+"%）")+'</button>';
+      gemBtns+='<button data-action="enhance" data-slot="'+slot+'" type="button"'+(q.maxed?' disabled data-reason="已達強化上限 +'+CONFIG.enhanceMax+'。"':"")+'>'+(q.maxed?"強化已滿 +"+eq.enhance:"直接強化 +"+eq.enhance+"→+"+(eq.enhance+1)+"（"+fmtNum(q.cost)+" 魂米"+(q.useStone?"＋強化石"+(q.stonesNeeded||1):"・無石代購")+"・成功 "+Math.round(q.rate*100)+"%）")+'</button>';
       gemBtns+='<button data-action="wash" data-slot="'+slot+'" type="button"'+((p.washStones||0)<=0?' disabled data-reason="沒有洗鍊石：城鎮雜貨店可買，狩獵／煉金也會掉。"':"")+'>洗鍊詞綴（洗鍊石 x'+(p.washStones||0)+'，用 1 顆重抽）</button>';
+      /* v5.9 寶石直接在裝備面板內鑲嵌，不用先選寶石再找裝備 */
+      var holes=socketCount(eq), usedG=(eq.gems||[]).length;
+      gemBtns+='<span class="muted">鑲嵌孔 '+usedG+'／'+holes+(holes===0?'（Q3 以上才有孔）':'')+((eq.gems||[]).length?'・已鑲：'+eq.gems.map(function(g){return g.name;}).join('、'):'')+'</span>';
+      Object.keys(GEM_TYPES).forEach(function(gk){
+        var gn=(p.gemBag&&p.gemBag[gk])||0, canG=usedG<holes&&gn>0;
+        var whyG=usedG>=holes?(holes===0?'無鑲嵌孔（Q3 以上 1 孔、Q6 以上 2 孔）':'鑲嵌孔已滿（'+usedG+'／'+holes+'）'):'沒有'+GEM_TYPES[gk].name+'（狩獵／挖礦／雜貨店取得）';
+        gemBtns+='<button data-action="socketGem" data-slot="'+slot+'" data-gem="'+gk+'" type="button"'+(canG?'':' disabled data-reason="'+whyG+'"')+'>鑲嵌'+GEM_TYPES[gk].name+' x'+gn+'</button>';
+      });
       if((eq.gems||[]).length) gemBtns+='<button data-action="unsocketGem" data-slot="'+slot+'" type="button">取下寶石</button>';
     }
     return equipCardHtml(eq,slot,gemBtns,"","worn");
@@ -7141,14 +7171,31 @@ function doServerLogin(invite,auto){
     state.server.playerName=data.player.name;
     applyServerData(data);
     clearFormDraft("serverInvite");
-    /* 雲端有存檔且比本機上次同步新：先暫停自動上傳，避免新裝置空白存檔覆蓋雲端 */
+    /* v5.9 雲端同步為準：雲端較新時直接載入雲端存檔，不再停住選邊；
+       本機進度會被雲端取代（使用者已定案雲端版）。載入失敗才保留本機並提示。 */
     var cloudMs=data.cloudUpdatedAt?Date.parse(data.cloudUpdatedAt):0;
-    uiState.syncHold=!!(data.hasSave&&(!state.server.lastSyncMs||cloudMs>state.server.lastSyncMs+5000));
+    var cloudNewer=!!(data.hasSave&&data.cloudSave&&(!state.server.lastSyncMs||cloudMs>state.server.lastSyncMs+5000));
+    uiState.syncHold=false;
+    if(cloudNewer){
+      var loadedCloud=migrateSave(JSON.parse(JSON.stringify(data.cloudSave)));
+      if(loadedCloud){
+        var keepName2=data.player.name;
+        state=loadedCloud;
+        if(!state.server) state.server=defaultServerInfo();
+        state.server.mode="supabase"; state.server.connected=true;
+        state.server.playerId=data.player.id; state.server.playerName=keepName2;
+        applyServerData(data);
+        settleOffline(state,Date.now());
+        uiState.cloudAdopted=true;
+      }else uiState.syncHold=true; /* 雲端存檔版本不符才停住，避免洗掉任一邊 */
+    }
     uiState.syncHash=stateFingerprint(state);
     uiState.syncLastMs=Date.now();
     uiState.serverStatus="已登入私服："+data.player.name+"。共享世界傳送門至 "+state.portalFloor+"F。"+
-      (uiState.syncHold?"雲端有你的存檔，請選「從伺服器載入」接續，或「同步存檔到伺服器」以本機覆蓋。":
-        (data.hasSave?"":"雲端尚無存檔，進度會自動同步上去。"));
+      (uiState.syncHold?"雲端存檔版本不符，已保留本機，請到私服帳號手動選擇。":
+        uiState.cloudAdopted?"雲端同步為準：已自動載入雲端較新存檔，之後進度自動同步上雲端，電腦關機沒差。":
+        (data.hasSave?"雲端與本機一致，進度自動同步中。":"雲端尚無存檔，進度會自動同步上去。"));
+    uiState.cloudAdopted=false;
     save(); render();
   }).catch(function(e){
     uiState.serverBusy=false;
@@ -7463,9 +7510,10 @@ document.addEventListener("click",function(ev){
   }
   else if(action==="storyToastGo"){ state.storyToast=""; uiState.page="action"; uiState.storyModalOpen=true; uiState.storyModalClosedIdx=-1; uiState.storyModalIdx=state.story?state.story.idx:-1; }
   else if(action==="storyToastClose") state.storyToast="";
-  else if(action==="socketGem"||action==="unsocketGem"||action==="buyGem"||action==="buyWash"||action==="buyEnhanceStone"||action==="buyEquip"||action==="claimMail"||action==="sendGift"||action==="depositItem"||action==="withdrawItem"||action==="expandWarehouse"||action==="depositMats"||action==="withdrawMats"){
+  else if(action==="socketGem"||action==="socketGemItem"||action==="unsocketGem"||action==="buyGem"||action==="buyWash"||action==="buyEnhanceStone"||action==="buyEquip"||action==="claimMail"||action==="sendGift"||action==="depositItem"||action==="withdrawItem"||action==="expandWarehouse"||action==="depositMats"||action==="withdrawMats"){
     if(p.zone!=="town"&&action!=="claimMail") result={ok:false,msg:"城鎮設施要在城鎮使用，先回城吧。"};
     else if(action==="socketGem"){ result=socketGem(state,btn.getAttribute("data-slot"),btn.getAttribute("data-gem")); if(result&&result.ok){uiState.gemUseOpen=false;uiState.gemUse=null;} }
+    else if(action==="socketGemItem") result=socketGemItem(state,btn.getAttribute("data-id"),btn.getAttribute("data-gem"));
     else if(action==="unsocketGem") result=unsocketGem(state,btn.getAttribute("data-slot"));
     else if(action==="buyGem") result=buyGem(state,btn.getAttribute("data-gem"));
     else if(action==="buyWash") result=buyWashStone(state);
