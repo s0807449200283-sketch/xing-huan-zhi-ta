@@ -888,11 +888,46 @@ main.v32-main>.col,#colLeft,#colCenter,#colRight>section.panel{scrollbar-gutter:
 .skill-detail h4{margin:0 0 4px;font-size:15px}
 .skill-detail .kv{margin:2px 0}
 @media(max-width:900px){.char-equip-layout{grid-template-columns:minmax(0,1fr)!important}.char-side,.equip-main{grid-column:1}.skill-main{grid-template-columns:minmax(0,1fr)}.skill-detail{position:static}.strategy-grid{grid-template-columns:minmax(0,1fr)}.talent-node-v4{width:112px}}
+
+/* v4.1 列點：文字不截斷換行／背包右欄首屏緊湊 */
+header{height:auto;min-height:30px;flex-wrap:wrap;overflow:visible}
+header h1,header .sub,header .row,.top-status,.top-status .who,.top-chip,.top-meter{white-space:normal;overflow:visible;text-overflow:clip;flex-wrap:wrap}
+section.panel h2,section.panel h3,.page-title,.card>b,.arena-title,.arena-vs,.boss-hp,.phase-tag,.heal-note,.locktag,.tag,button,label,.capsule,.expand-reason,.invrow .item-sub,ul.feed li .muted{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.kv>span,.kv>b,.stat-row,.stat-row span,.stat-row b,.char-grid .kv>span,.track-box .kv>b{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.kv{grid-template-columns:minmax(0,1fr) minmax(0,auto)}
+#colLeft .kv{grid-template-columns:minmax(0,1fr) minmax(0,auto)}
+.monster .mname,.monster .mname .mname-t,.monster .mhp,.monster .mhit,.pcard .pname,.pcard .php{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;flex-wrap:wrap}
+.monsters{height:auto;grid-template-rows:none;overflow:visible}
+.monster{height:auto;min-height:74px;max-height:none;overflow:visible}
+.battle-anim{height:auto;max-height:none;overflow:visible;flex-wrap:wrap}
+.znode small,.explore-node small,.floor-chapters button,.floor-matrix button,.floor-matrix button small,.weapon-sub-btns button,.equip-slot-btns button,.quick-bar .quick-wide,.talent-node .node-name,.talent-node .muted,.talent-node-v4 .n1,.talent-node-v4 .n2,.bag-list .eq-meta,.bag-list .eq-affix,.eq-slim .eq-name,.eq-slim .eq-meta,.eq-total-grid span,.gem-summary span,.boss-row-actions label{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.top-nav .nav-subs{overflow:visible;flex-wrap:wrap}
+.top-nav .nav-subs button{white-space:normal;height:auto;min-height:30px}
+section.panel,.group,.card,.facility,.life-cell,.skill-slot,.config-slot,.axis-card,.ach-row,.codex-item,.talent-node-v4,.equip-card{min-width:0;overflow-wrap:anywhere}
+.worn-grid .equip-card,.bag-list .equip-card{height:auto;min-height:52px;max-height:none;overflow:visible;padding:5px 7px}
+.char-equip-layout{display:grid;grid-template-columns:minmax(0,38fr) minmax(0,62fr)!important;grid-template-areas:"side bag";gap:8px;align-items:start}
+.char-side{grid-area:side;grid-column:auto;min-width:0}
+.equip-main{grid-area:bag;grid-column:auto;min-width:0}
+.bag-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-bottom:4px}
+.bag-head h3{margin:0}
+.bag-tabs{margin:0;flex-wrap:wrap;align-items:center}
+.bag-tools{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:0 0 4px}
+.bag-tools .list-tools{margin:0;flex:1 1 140px}
+.bag-tools .list-tools input[type="search"]{width:100%;min-width:0}
+.bag-tools button{margin:0}
+.equip-main .equip-slot-btns{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:0 0 4px}
+.equip-main .equip-slot-btns button,.equip-main .weapon-sub-btns button{min-height:26px;padding:2px 4px;font-size:12px}
+.equip-main .weapon-sub-btns{margin:0 0 4px;gap:4px}
+.equip-main .quality-tabs{margin:0 0 2px;gap:4px;flex-wrap:wrap}
+.equip-main .quality-tabs button{min-height:24px;padding:1px 7px;font-size:12px}
+.equip-main .count-line{margin:1px 0 4px}
+.equip-main .bag-list{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px;align-items:stretch}
+@media(max-width:900px){.char-equip-layout{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"side" "bag"}.equip-main .bag-list{grid-template-columns:minmax(0,1fr)!important}}
 </style>
 </head>
 <body>
 <header>
-  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v4.0（1–100F）</span></div>
+  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v4.1（1–100F）</span></div>
   <div id="topStatus" class="top-status" aria-live="polite"></div>
   <div class="row">
     <span id="clock" class="tag"></span>
@@ -5601,7 +5636,6 @@ var skillTree=ensureSkillTree(state);
   var mainAxis=mainAxisForStyle(p.style);
   var talentNodes=SKILL_NODES.filter(function(n){return n.axis===mainAxis;});
   var maxDepth=Math.max.apply(null,talentNodes.map(function(n){return n.depth;}));
-  var setS=ensureSettings(state.settings);
   function nodeEff(n,plus){
     if(n.type==="passive") return {atk:"攻擊",hp:"生命",def:"防禦",exp:"經驗"}[n.passiveStat]+" +"+(plus?"1.0":"0.5")+"% 常駐";
     if(n.type==="support") return "輔助觸發・CD "+n.cd+" 秒"+(plus?"・效果 +10%":"");
@@ -5654,20 +5688,10 @@ var skillTree=ensureSkillTree(state);
       '<button class="capsule" data-action="configSkill" data-id="'+node.id+'" type="button">卸下</button></div>':
       '<span class="muted">空（點節點配置）</span>')+'</div>';
   }).join("");
-  var strategyHtml='<div class="strategy-grid">'+
-    '<div class="strategy-card"><h4>施放策略</h4><div class="capsules">'+
-    '<label class="capsule"><input type="checkbox" id="autoCast" '+(setS.autoCast?"checked":"")+'> 自動施放</label>'+
-    '<label class="capsule"><input type="checkbox" id="autoSearch" '+(setS.autoSearch?"checked":"")+'> 自動搜怪</label>'+
-    '<label class="capsule"><input type="checkbox" id="autoEquip" '+(setS.autoEquip?"checked":"")+'> 自動換裝</label></div></div>'+
-    '<div class="strategy-card"><h4>生存策略</h4><div class="capsules">'+
-    '<label class="capsule"><input type="checkbox" id="autoPotion" '+(setS.autoPotion?"checked":"")+'> 自動用藥</label>'+
-    '<label class="capsule">喝藥 <input type="number" id="potionPct" min="5" max="95" value="'+setS.potionPct+'">%</label>'+
-    '<label class="capsule">回城 <input type="number" id="retreatPct" min="1" max="90" value="'+setS.retreatPct+'">%</label></div></div></div>';
   var skillHtml='<div class="group skill-v4"><h3>天賦・'+STYLES[p.style].name+'（只顯示當前職業）</h3>'+
     '<div class="skill-top"><div class="config-slots">'+configSlots+'</div>'+
     '<div class="skill-points"><b>技能點 '+skillPointsLeft(state)+'／'+skillPointsTotal(p.level,p.bonusSkillPoints||0)+'</b>（已投入 '+skillPointsSpent(state)+'）<br>'+
     '<button data-action="resetSkills" type="button"'+(p.zone==="town"?"":" disabled")+'>重置（'+(skillResetCost(state)?skillResetCost(state)+" 魂米":"Lv10 前免費")+'）</button></div></div>'+
-    strategyHtml+
     '<div class="skill-main"><div class="talent-tree-v4" aria-label="當前職業天賦樹">'+talentRows+'</div>'+detailHtml+'</div></div>';
   var raidPct=clamp(state.raid.progress/state.raid.needed*100,0,100);
   var candRows=state.candidates.map(function(id){
@@ -5791,17 +5815,15 @@ var skillTree=ensureSkillTree(state);
         var worn=p.equipment[eq.slot], diff=Math.round(equipScore(eq)-(worn?equipScore(worn):0));
         var cmp="";
         return equipCardHtml(eq,eq.slot,bagActionsHtml(eq),cmp);}).join("")||'<p class="muted">此篩選分類目前沒有裝備；清除搜尋／篩選可看全部，未取得裝備只在手冊圖鑑。</p>';
-      equipBody=''+
-        searchBoxHtml("bag","搜尋背包裝備")+sortTools+
+      equipBody='<div class="bag-tools">'+searchBoxHtml("bag","搜尋背包裝備")+sortTools+
         '<button data-action="equipReplaceOnly" type="button"'+(uiState.equipReplaceOnly?' class="primary"':"")+'>'+
-        (uiState.equipReplaceOnly?"✓ 只看可替換（點此取消）":"只看可替換")+'</button></div>'+
-        '<div class="equip-slot-btns">'+slotFilters+'</div>'+weaponSubHtml+'<div class="filter-tabs">'+qFilters+'</div>'+
-        ''+
+        (uiState.equipReplaceOnly?"✓ 只看可替換":"只看可替換")+'</button></div>'+
+        '<div class="equip-slot-btns">'+slotFilters+'</div>'+weaponSubHtml+'<div class="filter-tabs quality-tabs">'+qFilters+'</div>'+
         '<p class="muted count-line">背包 '+p.inventory.length+' 件（篩選 '+filtered.length+' 件・堆疊 '+filteredStacked.length+' 組）</p><div class="bag-list">'+filteredHtml+'</div>'+moreBtnHtml("bag",filteredStacked.length)+
         '<button data-action="sell" type="button">出售背包裝備（保護清單保留）</button>';
     }else if(curTab==="warehouse"){
-      equipBody=searchBoxHtml("warehouse","搜尋倉庫裝備")+sortTools+
-        '<div class="equip-slot-btns">'+slotFilters+'</div>'+weaponSubHtml+'<div class="filter-tabs">'+qFilters+'</div>'+'<p class="muted count-line">倉庫 '+wh.items.length+' 件（篩選 '+whFiltered.length+' 件・堆疊 '+whStacked.length+' 組）</p><div class="bag-list">'+whItems+'</div>'+moreBtnHtml("warehouse",whStacked.length)+
+      equipBody='<div class="bag-tools">'+searchBoxHtml("warehouse","搜尋倉庫裝備")+sortTools+'</div>'+
+        '<div class="equip-slot-btns">'+slotFilters+'</div>'+weaponSubHtml+'<div class="filter-tabs quality-tabs">'+qFilters+'</div>'+'<p class="muted count-line">倉庫 '+wh.items.length+' 件（篩選 '+whFiltered.length+' 件・堆疊 '+whStacked.length+' 組）</p><div class="bag-list">'+whItems+'</div>'+moreBtnHtml("warehouse",whStacked.length)+
         '<div class="kv"><span>倉庫素材</span><b>'+whMats+'</b></div>'+
         '<div class="row"><button data-action="depositMats" type="button">素材存入倉庫</button>'+
         '<button data-action="withdrawMats" type="button">素材取出</button>'+
@@ -5819,7 +5841,7 @@ var skillTree=ensureSkillTree(state);
       '<div class="worn-pinned"><h3>目前穿戴（8 件・雙戒指）</h3>'+setLines+loadoutHtml+
       '<div class="row"><button data-action="openGemUse" type="button">使用寶石鑲嵌</button><span class="muted">洗鍊石 x'+(p.washStones||0)+'</span></div>'+gemUseHtml+
       '<div class="equip-grid worn-grid">'+equipHtml+'</div></div></aside>'+
-      '<section class="equip-main" data-scroll-key="equip-main"><h3>'+(inTown?'背包／倉庫':'背包')+'</h3><div class="filter-tabs">'+equipTabs+'</div>'+equipBody+
+      '<section class="equip-main" data-scroll-key="equip-main"><div class="bag-head"><h3>'+(inTown?'背包／倉庫':'背包')+'</h3><div class="filter-tabs bag-tabs">'+equipTabs+'</div></div>'+equipBody+
       (state.inventoryReport?(state.inventoryReportOpen?'<div class="warn">'+esc(state.inventoryReport)+
       ' <button data-action="closeInventoryReport" type="button">關閉報告</button></div>':
       '<div class="row"><button data-action="openInventoryReport" type="button">查看容量整理報告</button></div>'):"")+'</section></div>';
@@ -5973,22 +5995,11 @@ var skillTree=ensureSkillTree(state);
   else if(uiState.centerTab==="recruit") centerTabBody=recruitHtml;
   else centerTabBody=townHtml;
   var pageTabs=navHtml("sub");
-  var bossNeed=dungeonKillsNeed(p.floor), bossGot=Math.min(p.dungeonKills[p.floor]||0,bossNeed), bossReady=!!p.bossReady[p.floor];
-  var bossTop='<details class="boss-pop"><summary>'+(bossReady?"⚔":"🔒")+' 守層首領「'+bossName(p.floor)+'」Lv'+bossLevel(p.floor)+'・'+(p.zone==="boss"?"已進入首領房":bossReady?"首領房已開啟，點頭目房節點進入":"未開啟 "+bossGot+"／"+bossNeed+"（迷宮／禁域擊倒）")+'</summary><div class="boss-compact"><div class="boss-row boss-row-main"><b>守層首領「'+bossName(p.floor)+'」Lv'+bossLevel(p.floor)+'</b>'+
-    '<span class="muted">迷宮／禁域 '+bossGot+'／'+bossNeed+(bossReady?"・首領房已開啟":"・還差 "+(bossNeed-bossGot)+" 隻")+'</span>'+
-    '<span class="progress"><i style="width:'+Math.round(bossGot/bossNeed*100)+'%"></i></span></div><div class="boss-row boss-row-actions">'+
-    (bossReady&&p.zone!=="boss"?'<button class="primary" data-action="enterBoss" type="button">進入首領房</button>':
-     '<button class="primary" data-action="boss" type="button"'+(bossReady?"":' disabled title="首領房尚未開啟，先在迷宮／禁域累計擊倒"')+'>'+(bossReady?"⚔ 開打":"🔒 開打")+'</button>')+
-    '<button data-action="bossPractice" type="button"'+(bossReady?"":' disabled title="首領房尚未開啟"')+'>'+(bossReady?"練習 70%":"🔒 練習 70%")+'</button>'+
-    (bossReady?"":'<button data-action="go" data-zone="dungeon" type="button">去迷宮累計</button>')+
-    '<label><input type="checkbox" id="autoBossQuick" '+(ensureSettings(state.settings).autoBoss?"checked":"")+'> 自動挑戰（門檻 '+ensureSettings(state.settings).autoBossPct+'%）</label>'+
-    '<span class="tag" title="機制：'+esc(bossMechanics(p.floor).join("／"))+'">機制 ⓘ</span>'+
-    (p.floor===100?'<span class="tag">100F 資格：'+(floor100Qualification(state).qualified?"已具備":"未齊備")+'</span>':"")+'</div></div></details>';
   var battleHtml='<div class="battle-fixed">'+
     '<div class="battle-topbar"><div class="battle-toprow"><b>冒險</b><span class="muted">'+p.floor+'F '+floorTheme(p.floor)+'・'+zoneName(p.zone)+'</span><span class="spacer"></span>'+
     '<span class="floor-picker"><button data-action="floorPicker" type="button" aria-expanded="'+(!!uiState.floorPickerOpen)+'">'+p.floor+'F '+floorTheme(p.floor)+' ▾</button>'+
     (uiState.floorPickerOpen?floorPickerHtml():"")+'</span><span class="muted">傳送門至 '+state.portalFloor+'F</span></div>'+
-    explorationMapHtml()+bossTop+'</div>'+warnHtml+
+    explorationMapHtml()+'</div>'+warnHtml+
     (uiState.bossReplay?bossArenaHtml():monsterCardsHtml())+
     '<div class="skill-row" aria-label="主動技能四格">'+[0,1,2,3].map(function(i){
       var nd=SKILL_NODE_BY_ID[ensureSkillTree(state).config[i]];
