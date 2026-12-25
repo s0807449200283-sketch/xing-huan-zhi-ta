@@ -5,69 +5,88 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>星環之塔</title>
 <style>
+:root{--gap:.5rem;--pad:.6rem;--pad-s:.45rem;--radius:9px;--fs-title:1.02rem;--fs-body:.92rem;--fs-small:.83rem;--fs-xs:.78rem;
+--bg:#0d1020;--panel:#171b31;--panel2:#1f2442;--text:#e8eaf6;--muted:#a7b0d4;--accent:#ffb454;--accent2:#6ee7c8;--danger:#ff8095;--border:#2e3566;--bar:#ffb454}
+html[data-theme="bw"]{--bg:#0d0d0d;--panel:#181818;--panel2:#212121;--text:#f4f4f4;--muted:#bcbcbc;--accent:#fff;--accent2:#e2e2e2;--danger:#fff;--border:#4a4a4a;--bar:#fff}
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
-body{font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
-:root{--bg:#0d1020;--panel:#171b31;--panel2:#1f2442;--text:#e8eaf6;--muted:#9aa3c7;--accent:#ffb454;--accent2:#6ee7c8;--danger:#ff6b81;--border:#2c3260;--bar:#ffb454}
-html[data-theme="bw"]{--bg:#111;--panel:#1a1a1a;--panel2:#222;--text:#f2f2f2;--muted:#aaa;--accent:#fff;--accent2:#ddd;--danger:#fff;--border:#444;--bar:#fff}
-header{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;justify-content:space-between;padding:.6rem 1rem;border-bottom:1px solid var(--border);background:var(--panel)}
-header h1{font-size:1.25rem;margin:0;letter-spacing:.15em}
-header .sub{color:var(--muted);font-size:.85rem}
-main{display:grid;grid-template-columns:minmax(0,18fr) minmax(0,65fr) minmax(0,17fr);gap:.7rem;padding:.7rem;max-width:1600px;margin:0 auto;align-items:start}
-.col{min-width:0;display:flex;flex-direction:column;gap:.7rem}
-.monsters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55rem;margin:.5rem 0}
-.monster{border:1px solid var(--border);border-radius:10px;padding:.6rem;background:var(--panel2);min-width:0}
-.monster.locked{outline:2px solid var(--accent);outline-offset:1px}
-.monster.dead{opacity:.45;filter:grayscale(1)}
-.monster .mname{font-weight:700;font-size:1rem}
-.locktag{color:var(--accent);font-weight:700;font-size:.8rem}
-.tabs{display:flex;gap:.3rem;flex-wrap:wrap;margin-bottom:.5rem}
-.tabs button.active{background:var(--accent);color:#141414;font-weight:700}
-.mobile-status{display:none}
-.bottomnav{display:none}
-.warn{border:1px solid var(--danger);border-radius:8px;padding:.45rem .6rem;margin:.4rem 0}
-@media(max-width:1150px){main{grid-template-columns:minmax(0,22fr) minmax(0,78fr)}#colRight{grid-column:1/-1}}
-@media(max-width:760px){
- main{grid-template-columns:minmax(0,1fr);padding:.5rem .5rem 4.6rem}
- #colCenter{order:1}#colLeft{order:2}#colRight{order:3;grid-column:auto}
- .mobile-status{display:block}
- .monsters{grid-template-columns:repeat(2,minmax(0,1fr))}
- .bottomnav{display:flex;position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--border);z-index:20}
- .bottomnav button{flex:1;margin:0;border:0;border-radius:0;padding:.75rem 0;background:transparent}
-}
-section.panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:.8rem;min-width:0;overflow-wrap:anywhere}
-section.panel h2{font-size:1rem;margin:.1rem 0 .6rem;color:var(--accent)}
-section.panel h3{font-size:.92rem;margin:.8rem 0 .4rem;color:var(--accent2)}
-button{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:.38rem .7rem;cursor:pointer;font-size:.9rem;margin:.15rem .15rem .15rem 0}
+body{font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--text);line-height:1.5;font-size:var(--fs-body);font-variant-numeric:tabular-nums}
+header{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;justify-content:space-between;padding:.45rem .8rem;border-bottom:1px solid var(--border);background:var(--panel)}
+header h1{display:inline;font-size:1.2rem;margin:0 .6rem 0 0;letter-spacing:.14em;white-space:nowrap}
+header .sub{color:var(--muted);font-size:var(--fs-small);white-space:nowrap}
+main{display:grid;grid-template-columns:minmax(0,19fr) minmax(0,56fr) minmax(0,25fr);gap:var(--gap);padding:var(--gap);max-width:1920px;margin:0 auto;align-items:stretch}
+.col{min-width:0;display:flex;flex-direction:column;gap:var(--gap)}
+.col>section.panel{flex:0 1 auto}
+#colRight>section.panel{flex:1 1 auto;display:flex;flex-direction:column;min-height:0}
+#colRight ul.feed{flex:1 1 auto;max-height:none;min-height:12rem}
+section.panel{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:var(--pad);min-width:0}
+section.panel h2{font-size:var(--fs-title);margin:0 0 .45rem;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+section.panel h3{font-size:.9rem;margin:.55rem 0 .3rem;color:var(--accent2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+section.panel h3>button{width:100%;text-align:left;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+p{margin:.35rem 0}
+button{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:7px;padding:.32rem .6rem;cursor:pointer;font-size:.88rem;margin:.12rem .12rem .12rem 0;white-space:nowrap;line-height:1.35}
 button:hover{border-color:var(--accent)}
 button:disabled{opacity:.45;cursor:not-allowed}
 button.primary{background:var(--accent);color:#141414;font-weight:700;border-color:var(--accent)}
 html[data-theme="bw"] button.primary{color:#111}
-input,select{background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:.35rem .5rem;max-width:100%}
+input,select{background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:.3rem .45rem;max-width:100%;font-size:.9rem}
 label{font-size:.88rem;color:var(--muted)}
-.row{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
-.kv{display:flex;justify-content:space-between;gap:1rem;font-size:.92rem;padding:.12rem 0}
-.kv b{text-align:right}
-.muted{color:var(--muted);font-size:.85rem}
-.bar{height:10px;background:var(--bg);border:1px solid var(--border);border-radius:5px;overflow:hidden;margin:.2rem 0 .5rem}
+.row{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.6rem;align-items:center;font-size:.9rem;padding:.14rem 0;border-bottom:1px dotted color-mix(in srgb,var(--border) 55%,transparent)}
+.kv:last-child{border-bottom:0}
+.kv>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kv>b{text-align:right;white-space:nowrap;font-weight:600}
+.kv.wrap>span{white-space:normal}
+.muted{color:var(--muted);font-size:var(--fs-small)}
+.bar{height:9px;background:var(--bg);border:1px solid var(--border);border-radius:5px;overflow:hidden;margin:.15rem 0 .4rem}
 .bar>i{display:block;height:100%;background:var(--bar)}
 .bar.hp>i{background:var(--danger)}
 html[data-theme="bw"] .bar.hp>i{background:#fff}
-ul.feed{list-style:none;margin:0;padding:0;font-size:.86rem;max-height:46vh;overflow:auto}
-ul.feed li{padding:.28rem 0;border-bottom:1px dashed var(--border)}
-.tag{display:inline-block;border:1px solid var(--border);border-radius:20px;padding:0 .5rem;font-size:.78rem;color:var(--muted);margin-right:.25rem}
-.card{border:1px solid var(--border);border-radius:8px;padding:.55rem;margin:.45rem 0;background:var(--panel2)}
-.center{max-width:640px;margin:2rem auto;padding:1rem}
-.center .panel{margin-bottom:1rem}
-.stylegrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.5rem}
-.stylegrid label{border:1px solid var(--border);border-radius:8px;padding:.6rem;color:var(--text);cursor:pointer;background:var(--panel2)}
+ul.feed{list-style:none;margin:0;padding:0;font-size:var(--fs-small);max-height:46vh;overflow:auto;scrollbar-width:thin}
+ul.feed li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.45rem;padding:.22rem 0;border-bottom:1px dashed var(--border);line-height:1.45}
+ul.feed li .muted{white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:.3rem;margin:.3rem 0}
+.tag{display:inline-block;border:1px solid var(--border);border-radius:20px;padding:.02rem .5rem;font-size:var(--fs-xs);color:var(--muted);white-space:nowrap;line-height:1.5}
+.card{border:1px solid var(--border);border-radius:8px;padding:var(--pad-s) .55rem;margin:.35rem 0;background:var(--panel2);min-width:0}
+.card>b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:inline-block;max-width:100%;vertical-align:bottom}
+.monsters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.45rem;margin:.4rem 0}
+.monster{border:1px solid var(--border);border-radius:9px;padding:.5rem .55rem;background:var(--panel2);min-width:0}
+.monster.locked{outline:2px solid var(--accent);outline-offset:1px}
+.monster.dead{opacity:.45;filter:grayscale(1)}
+.monster .mname{font-weight:700;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.monster .mhp{display:flex;justify-content:space-between;gap:.5rem;white-space:nowrap;font-size:var(--fs-small);color:var(--muted)}
+.monster .bar{margin:.25rem 0}
+.locktag{color:var(--accent);font-weight:700;font-size:var(--fs-xs);white-space:nowrap}
+.tabs{display:flex;gap:.3rem;flex-wrap:nowrap;overflow-x:auto;margin-bottom:.45rem;padding-bottom:.1rem}
+.tabs button{flex:0 0 auto}
+.tabs button.active{background:var(--accent);color:#141414;font-weight:700}
+.mobile-status{display:none}
+.bottomnav{display:none}
+.warn{border:1px solid var(--danger);border-radius:8px;padding:.4rem .55rem;margin:.35rem 0}
+.heal-note{color:var(--accent2);font-weight:600;white-space:nowrap}
+.center{max-width:640px;margin:1.2rem auto;padding:.6rem}
+.center .panel{margin-bottom:.6rem}
+.stylegrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.45rem}
+.stylegrid label{border:1px solid var(--border);border-radius:8px;padding:.5rem;color:var(--text);cursor:pointer;background:var(--panel2)}
 .danger{color:var(--danger)}
 a{color:var(--accent2)}
+@media(max-width:1150px){main{grid-template-columns:minmax(0,24fr) minmax(0,76fr)}#colRight{grid-column:1/-1}#colRight ul.feed{max-height:38vh}}
+@media(max-width:760px){
+ main{grid-template-columns:minmax(0,1fr);padding:.4rem .4rem 4.2rem;gap:.4rem}
+ .col{gap:.4rem}
+ #colCenter{order:1}#colLeft{order:2}#colRight{order:3;grid-column:auto}
+ .mobile-status{display:block}
+ .monsters{grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem}
+ header{padding:.4rem .55rem}header .sub{display:none}
+ section.panel{padding:.5rem}
+ .bottomnav{display:flex;position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--border);z-index:20}
+ .bottomnav button{flex:1;margin:0;border:0;border-radius:0;padding:.65rem 0;background:transparent}
+}
 </style>
 </head>
 <body>
 <header>
-  <div><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界（v0.6，五人私服骨架，開放完整 1–100F）</span></div>
+  <div><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界（v0.7，體驗修正版，開放完整 1–100F）</span></div>
   <div class="row">
     <span id="clock" class="muted"></span>
     <button data-action="theme" type="button">切換黑白／彩色</button>
@@ -102,7 +121,8 @@ var CONFIG = {
   potionCooldownSec: 6,
   expPerTeammate: 0.05,
   marketMin: 0.7, marketMax: 1.5,
-  enhanceMax: 10
+  enhanceMax: 10,
+  townHealPctPerSec: 0.05      // 城鎮回復：每秒最大生命 5%，約 20 秒回滿（v0.7）
 };
 var STYLES = {
   swordsman:{name:"劍士", weapon:"單手劍", desc:"均衡劍士・單手劍", hp:520, atk:52, def:15},
@@ -699,6 +719,8 @@ function combatRound(state){
   });
   if(state.party.length){
     dmgTaken*=0.72;
+    state.party.forEach(function(id){ var n=npcById(state,id);
+      if(n&&n.alive) n.hpPct=Math.max(5,(n.hpPct===undefined?100:n.hpPct)-alive.length*0.6); });
     var deathChance=(p.zone==="secret"?0.002:0.0003)*Math.max(1,alive.length);
     if(alive.length&&rand(state)<deathChance){
       var victimId=state.party[Math.floor(rand(state)*state.party.length)];
@@ -1000,6 +1022,32 @@ function buyEscapeScrolls(state,count){
   pushLog(state,"在藥水店買入逃生卷軸 x"+count+"，花費 "+cost+" 魂米。");
   return {ok:true,msg:"已買入逃生卷軸"};
 }
+function restCost(state){
+  var p=state.player; if(!p) return 0;
+  return Math.round((30+p.level*12)*state.market.factor);
+}
+function townHealEtaSec(state){
+  var p=state.player; if(!p||p.zone!=="town") return 0;
+  var st=playerStats(state);
+  var missing=Math.max(0,1-p.hp/st.maxHp);
+  state.party.forEach(function(id){ var n=npcById(state,id);
+    if(n&&n.alive) missing=Math.max(missing,1-(n.hpPct===undefined?100:n.hpPct)/100); });
+  return Math.ceil(missing/CONFIG.townHealPctPerSec);
+}
+function instantRest(state){
+  var p=state.player; if(!p) return {ok:false,msg:"尚無角色。"};
+  if(p.zone!=="town") return {ok:false,msg:"立即休整要在城鎮旅店進行，先回城吧。"};
+  var st=playerStats(state);
+  var partyHurt=state.party.some(function(id){var n=npcById(state,id);
+    return n&&n.alive&&(n.hpPct===undefined?100:n.hpPct)<100;});
+  if(p.hp>=st.maxHp&&!partyHurt) return {ok:false,msg:"全隊生命已滿，不需要休整。"};
+  var cost=restCost(state);
+  if(p.gold<cost) return {ok:false,msg:"魂米不足，立即休整需要 "+cost+" 魂米。"};
+  p.gold-=cost; p.hp=st.maxHp;
+  state.party.forEach(function(id){ var n=npcById(state,id); if(n&&n.alive) n.hpPct=100; });
+  pushLog(state,"在旅店立即休整，全隊生命回滿（花費 "+cost+" 魂米）。");
+  return {ok:true,msg:"全隊生命回滿"};
+}
 function useEscapeScroll(state){
   var p=state.player; if(!p) return {ok:false,msg:"尚無角色"};
   if(p.zone==="town") return {ok:false,msg:"已經在城鎮了。"};
@@ -1083,9 +1131,13 @@ function stepWorld(state,step){
   var p=state.player;
   if(p&&p.zone==="town"){
     var st=playerStats(state);
-    p.hp=Math.min(st.maxHp,p.hp+st.maxHp*step*0.02);
-    if(state.settings.autoReturn && !(state.life&&state.life.active) && p.hp>=st.maxHp*0.98 && p.lastZone && p.lastZone!=="town"){
-      p.zone=p.lastZone; p.encounterAt=1;
+    p.hp=Math.min(st.maxHp,p.hp+st.maxHp*CONFIG.townHealPctPerSec*step);
+    state.party.forEach(function(id){ var n=npcById(state,id);
+      if(n&&n.alive) n.hpPct=Math.min(100,(n.hpPct===undefined?100:n.hpPct)+CONFIG.townHealPctPerSec*100*step); });
+    var partyFull=state.party.every(function(id){var n=npcById(state,id);
+      return !n||!n.alive||(n.hpPct===undefined?100:n.hpPct)>=100;});
+    if(state.settings.autoReturn && !(state.life&&state.life.active) && p.hp>=st.maxHp && partyFull && p.lastZone && p.lastZone!=="town"){
+      p.zone=p.lastZone; p.encounterAt=0.5;
       pushLog(state,"休整完畢，自動返回第 "+p.floor+" 層繼續狩獵。");
     }
   }
@@ -1201,6 +1253,7 @@ function ensureV6(data){
   if(data.server.playerName===undefined) data.server.playerName="";
   if(data.server.connected===undefined) data.server.connected=false;
   if(data.server.lastSyncMs===undefined) data.server.lastSyncMs=0;
+  (data.npcs||[]).forEach(function(n){ if(n.hpPct===undefined) n.hpPct=100; });
   return data;
 }
 function migrateSave(data){
@@ -1325,7 +1378,7 @@ if(typeof module!=="undefined"&&module.exports){
     refreshMarket:refreshMarket,buyListing:buyListing,sellItemToMarket:sellItemToMarket,
     sellMaterialToWant:sellMaterialToWant,marketPrice:marketPrice,sellInventory:sellInventory,
     ServerAdapter:ServerAdapter,normalizeServerUrl:normalizeServerUrl,applySharedWorld:applySharedWorld,
-    defaultServerInfo:defaultServerInfo};
+    defaultServerInfo:defaultServerInfo,restCost:restCost,instantRest:instantRest,townHealEtaSec:townHealEtaSec};
 }
 
 /* ============================================================
@@ -1333,7 +1386,7 @@ if(typeof module!=="undefined"&&module.exports){
    ============================================================ */
 if(typeof document!=="undefined"){
 var state=null;
-var uiState={infoTab:"news",open:{},logExpanded:false,serverStatus:"",serverWorld:null,serverPlayers:null,serverBusy:false};
+var uiState={infoTab:"news",open:{town:true,equip:true},logExpanded:false,serverStatus:"",serverWorld:null,serverPlayers:null,serverBusy:false};
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function save(){ if(state){state.lastSeenMs=Date.now(); Storage.save(state);} }
 function applyTheme(){
@@ -1401,23 +1454,28 @@ function renderDeath(app){
 }
 function feedHtml(list){
   return '<ul class="feed">'+list.map(function(e){
-    return "<li><span class='muted'>"+fmtTime(e.t)+"</span> "+esc(e.msg)+"</li>";
+    return "<li><span class='muted'>"+fmtTime(e.t)+"</span><span>"+esc(e.msg)+"</span></li>";
   }).join("")+"</ul>";
 }
 function monsterCardsHtml(){
   var p=state.player, enc=p.encounter;
-  if(p.zone==="town") return '<p class="muted">你在城鎮休整中。前往野外、迷宮或秘境就會遭遇怪群。</p>';
+  if(p.zone==="town"){
+    var eta=townHealEtaSec(state);
+    return '<p class="muted">你在城鎮休整中。'+(eta>0?'<span class="heal-note">回復中，約 '+eta+' 秒回滿</span>（每秒回復最大生命 5%）。':'<span class="heal-note">全隊生命已滿。</span>')+
+      '前往野外、迷宮或秘境就會遭遇怪群。</p>'+
+      (eta>0?'<div class="row"><button class="primary" data-action="rest" type="button">旅店立即休整回滿（'+restCost(state)+' 魂米）</button></div>':"");
+  }
   if(!enc||!enc.monsters.length) return '<p class="muted">正在尋找敵人……</p>';
   var alive=enc.monsters.filter(function(m){return m.alive;}).length;
   var cards=enc.monsters.map(function(m,i){
     var pct=clamp(m.hp/m.maxHp*100,0,100);
     var locked=m.alive&&i===enc.targetIdx;
     return '<div class="monster'+(locked?" locked":"")+(m.alive?"":" dead")+'">'+
-      '<div class="mname">'+esc(m.name)+' '+esc(m.label)+' <span class="tag">Lv'+m.level+'</span></div>'+
+      '<div class="mname" title="'+esc(m.name)+' '+esc(m.label)+'">'+esc(m.name)+' '+esc(m.label)+' <span class="tag">Lv'+m.level+'</span></div>'+
       (locked?'<div class="locktag">◎ 鎖定攻擊中</div>':"")+
       (m.alive?"":'<div><b>擊倒</b></div>')+
       '<div class="bar hp"><i style="width:'+pct+'%"></i></div>'+
-      '<div class="muted">HP '+Math.ceil(m.hp)+'／'+m.maxHp+'</div>'+
+      '<div class="mhp"><span>HP</span><span>'+Math.ceil(m.hp)+'／'+m.maxHp+'</span></div>'+
       (m.lastHit?'<div class="muted">'+esc(m.lastHit)+'</div>':"")+'</div>';
   }).join("");
   return '<h3>敵人 '+alive+'／'+enc.monsters.length+'（'+p.floor+'F '+zoneName(p.zone)+'）</h3><div class="monsters">'+cards+'</div>';
@@ -1513,7 +1571,7 @@ function renderGame(app){
   var hpPct=clamp(p.hp/st.maxHp*100,0,100), expPct=clamp(p.exp/expNeed(p.level)*100,0,100);
   var partyHtml=state.party.map(function(id){
     var n=npcById(state,id); if(!n) return "";
-    return '<div class="kv"><span>'+esc(n.name)+' Lv'+n.level+'</span><button data-action="dismiss" data-id="'+n.id+'" type="button">離隊</button></div>';
+    return '<div class="kv"><span title="'+esc(n.name)+'">'+esc(n.name)+' Lv'+n.level+'・生命 '+Math.round(n.hpPct===undefined?100:n.hpPct)+'%</span><button data-action="dismiss" data-id="'+n.id+'" type="button">離隊</button></div>';
   }).join("")||'<p class="muted">尚無隊友，去城鎮招募吧。每名隊友經驗 +5%。</p>';
   var equipHtml=SLOTS.map(function(slot){
     var eq=p.equipment[slot];
@@ -1582,6 +1640,7 @@ function renderGame(app){
     '<div class="muted">'+STYLES[p.style].name+'・'+p.floor+'F '+floorTheme(p.floor)+'・'+zoneName(p.zone)+'</div>'+
     (currentTitle(state)?'<div><span class="tag">稱號：'+esc(currentTitle(state).name)+'</span></div>':"")+
     '<div class="kv"><span>生命</span><b>'+Math.ceil(p.hp)+'／'+st.maxHp+'</b></div><div class="bar hp"><i style="width:'+hpPct+'%"></i></div>'+
+    (p.zone==="town"&&townHealEtaSec(state)>0?'<div class="kv"><span>城鎮回復</span><b class="heal-note">約 '+townHealEtaSec(state)+' 秒回滿</b></div>':"")+
     '<div class="kv"><span>經驗</span><b>'+p.exp+'／'+expNeed(p.level)+'</b></div><div class="bar"><i style="width:'+expPct+'%"></i></div>'+
     '<div class="kv"><span>攻擊／防禦</span><b>'+st.atk+'（隊友 +'+st.partyAtk+'）／'+st.def+'</b></div>'+
     '<div class="kv"><span>魂米／回復藥水</span><b>'+p.gold+'／'+p.potions+' 瓶</b></div>'+
@@ -1632,6 +1691,8 @@ function renderGame(app){
     '<p class="muted">首領房禁止自動逃跑，戰死即真死。親手首殺有 4 倍賞金與永久加成；也可以等攻略組推開傳送門蹭門上樓。</p>'+
     (p.zone!=="town"?'<button data-action="useEscape" type="button">使用逃生卷軸回城（剩 '+(p.escapeScrolls||0)+' 張）</button>':"")+
     collapsible("town","城鎮設施（藥水店／鐵匠鋪／冒險者公會）",
+      '<h3>旅店</h3><div class="row"><button class="primary" data-action="rest" type="button">立即休整回滿（'+restCost(state)+' 魂米）</button></div>'+
+      '<p class="muted">城鎮自動回復每秒最大生命 5%（約 20 秒回滿），旅店可付費立即回滿全隊。</p>'+
       '<h3>藥水店</h3>'+
       '<div class="kv"><span>回復藥水市價（供需浮動）</span><b>'+potionPrice(state)+' 魂米／瓶（x'+state.market.factor.toFixed(2)+'）</b></div>'+
       '<div class="row"><button data-action="buyPotion" data-count="1" type="button">買回復藥水 x1</button>'+
@@ -1850,6 +1911,7 @@ document.addEventListener("click",function(ev){
     }
     else result=recruit(state,parseInt(btn.getAttribute("data-id"),10),parseInt(btn.getAttribute("data-tier"),10));
   }
+  else if(action==="rest") result=instantRest(state);
   else if(action==="useEscape") result=useEscapeScroll(state);
   else if(action==="lifeStop") result=stopLife(state);
   else if(action==="sellMats") result=sellMaterials(state);
