@@ -18,6 +18,7 @@ main{display:grid;grid-template-columns:minmax(0,19fr) minmax(0,56fr) minmax(0,2
 .col{min-width:0;display:flex;flex-direction:column;gap:var(--gap)}
 .col>section.panel{flex:0 1 auto}
 #colRight{position:sticky;top:var(--gap)}
+#colLeft{position:sticky;top:var(--gap);max-height:calc(100dvh - 4.2rem);overflow:auto;scrollbar-width:thin}
 #colRight>section.panel{display:flex;flex-direction:column;height:calc(100dvh - 4.2rem);min-height:24rem}
 #colRight .info-body{flex:0 1 auto;max-height:52vh;overflow:auto;min-height:0;scrollbar-width:thin}
 #colRight ul.feed{max-height:none}
@@ -32,7 +33,7 @@ main{display:grid;grid-template-columns:minmax(0,19fr) minmax(0,56fr) minmax(0,2
 .invrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.5rem;align-items:center;padding:.3rem 0;border-bottom:1px dotted color-mix(in srgb,var(--border) 55%,transparent)}
 .invrow:last-child{border-bottom:0}
 .invrow .item-name{font-weight:600;overflow-wrap:anywhere;line-height:1.4}
-.invrow .item-sub{color:var(--muted);font-size:var(--fs-small);line-height:1.4}
+.invrow .item-sub{color:var(--muted);font-size:var(--fs-small);line-height:1.4;white-space:nowrap}
 section.panel{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:var(--pad);min-width:0}
 section.panel h2{font-size:var(--fs-title);margin:0 0 .45rem;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 section.panel h3{font-size:.9rem;margin:.55rem 0 .3rem;color:var(--accent2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -84,7 +85,37 @@ ul.feed li .muted{white-space:nowrap}
 .stylegrid label{border:1px solid var(--border);border-radius:8px;padding:.5rem;color:var(--text);cursor:pointer;background:var(--panel2)}
 .danger{color:var(--danger)}
 a{color:var(--accent2)}
-@media(max-width:1150px){main{grid-template-columns:minmax(0,24fr) minmax(0,76fr)}#colRight{grid-column:1/-1;position:static}#colRight>section.panel{height:auto;min-height:0}#colRight .info-body{max-height:38vh}#colCenter>section.panel{min-height:0}}
+
+/* v0.9 BOSS 大框框對戰 */
+.arena{border:2px solid var(--accent);border-radius:12px;padding:.6rem;background:var(--panel2);margin:.35rem 0}
+.arena-head{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);padding-bottom:.4rem;margin-bottom:.5rem}
+.arena-title{font-size:1.08rem;font-weight:800;white-space:nowrap}
+.arena-vs{font-weight:800;color:var(--accent);white-space:nowrap}
+.arena-grid{display:grid;grid-template-columns:minmax(0,42fr) minmax(0,58fr);gap:.6rem;align-items:start}
+.arena-party{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem}
+.arena-party.solo{grid-template-columns:minmax(0,1fr)}
+.arena-party.many{grid-template-columns:repeat(2,minmax(0,1fr));font-size:.82rem}
+.pcard{border:1px solid var(--border);border-radius:8px;padding:.35rem .45rem;background:var(--panel);min-width:0}
+.pcard.me{outline:2px solid var(--accent2);outline-offset:1px}
+.pcard.down{opacity:.45;filter:grayscale(1)}
+.pcard .pname{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
+.pcard .php{display:flex;justify-content:space-between;gap:.4rem;white-space:nowrap;font-size:var(--fs-xs);color:var(--muted)}
+.pcard .bar{margin:.12rem 0 .15rem;height:8px}
+.boss-card{border:2px solid var(--danger);border-radius:10px;padding:.55rem .65rem;background:var(--panel);text-align:center}
+.boss-name{font-size:1.45rem;font-weight:900;letter-spacing:.06em;line-height:1.3;overflow-wrap:anywhere}
+.boss-card .bar{height:16px;margin:.3rem 0 .2rem}
+.boss-hp{font-weight:800;white-space:nowrap}
+.phase-tag{display:inline-block;border:1px solid var(--danger);color:var(--danger);border-radius:20px;padding:.02rem .6rem;font-size:var(--fs-xs);font-weight:800;white-space:nowrap}
+.phase-tag.enrage{background:var(--danger);color:#141414}
+html[data-theme="bw"] .phase-tag.enrage{color:#111}
+.guard-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5rem,1fr));gap:.35rem;margin-top:.4rem}
+.arena-log{margin-top:.55rem;border-top:1px solid var(--border);padding-top:.4rem;max-height:11rem;overflow:auto;scrollbar-width:thin;font-size:var(--fs-small)}
+.arena-log div{padding:.14rem 0;border-bottom:1px dashed var(--border);line-height:1.45}
+.arena-banner{margin-top:.55rem;border:2px solid var(--accent);border-radius:10px;padding:.55rem;text-align:center;font-weight:800;font-size:1.05rem}
+.arena-banner.lose{border-color:var(--danger);color:var(--danger)}
+.raid-vs{border:1px solid var(--border);border-radius:8px;padding:.4rem .5rem;background:var(--panel2)}
+.raid-vs .vs-line{display:flex;justify-content:space-between;gap:.4rem;white-space:nowrap;font-weight:700}
+@media(max-width:1150px){#colLeft{position:static;max-height:none;overflow:visible}}{main{grid-template-columns:minmax(0,24fr) minmax(0,76fr)}#colRight{grid-column:1/-1;position:static}#colRight>section.panel{height:auto;min-height:0}#colRight .info-body{max-height:38vh}#colCenter>section.panel{min-height:0}}
 @media(max-width:760px){
  main{grid-template-columns:minmax(0,1fr);padding:.4rem .4rem 4.2rem;gap:.4rem}
  .col{gap:.4rem}
@@ -97,12 +128,16 @@ a{color:var(--accent2)}
  .tabs button{font-size:.82rem}
  .bottomnav{display:flex;position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--border);z-index:20}
  .bottomnav button{flex:1;margin:0;border:0;border-radius:0;padding:.65rem 0;background:transparent}
+ #colLeft{position:static;max-height:none;overflow:visible}
+ .arena-grid{grid-template-columns:minmax(0,1fr)}
+ .arena-boss{order:-1}
+ .boss-name{font-size:1.2rem}
 }
 </style>
 </head>
 <body>
 <header>
-  <div><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界（v0.8，版面收尾版，開放完整 1–100F）</span></div>
+  <div><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界（v0.9，BOSS 大框框對戰版，開放完整 1–100F）</span></div>
   <div class="row">
     <span id="clock" class="muted"></span>
     <button data-action="theme" type="button">切換黑白／彩色</button>
@@ -778,8 +813,28 @@ function challengeBoss(state){
   for(var g=0;g<guards;g++) encMonsters.push({name:monsterName(floor,g+1)+"護衛",label:String.fromCharCode(65+g),level:blv-1,hp:guardHpEach,maxHp:guardHpEach,atk:18+blv*3,alive:true});
   p.encounter={zone:"boss",floor:floor,monsters:encMonsters,targetIdx:0};
   pushLog(state,"首領戰開始：第 "+floor+" 層「"+bossName(floor)+"」Lv"+blv+(guards?"（護衛 "+guards+" 隻）":"")+"（首領房禁止自動逃跑）");
+  // v0.9 BOSS 大框框：逐回合記錄戰況供回放（結算不變）
+  var arenaParty=[{name:p.name,style:STYLES[p.style].name,level:p.level,maxHp:st.maxHp,me:true}]
+    .concat(state.party.map(function(id){var n=npcById(state,id);
+      return n?{name:n.name,style:n.style?STYLES[n.style].name:"登塔者",level:n.level,maxHp:Math.round(400+n.level*55)}:{name:"?",style:"登塔者",level:1,maxHp:400};}));
+  var arena={floor:floor,boss:bossName(floor),bossLevel:blv,bossMaxHp:900+blv*260,
+    guards:encMonsters.slice(1).map(function(m){return {name:m.name,level:m.level,maxHp:m.maxHp};}),
+    party:arenaParty,frames:[],result:"",reward:""};
+  var totalPool=bossHp;
+  function arenaFrame(lines,lastHit){
+    var ratio=clamp(bossHp/totalPool,0,1);
+    arena.frames.push({round:rounds,phase:(rounds>0&&rounds%5===0)?"狂暴":"常態",
+      bossHp:Math.max(0,Math.round(arena.bossMaxHp*ratio)),
+      guardHp:arena.guards.map(function(g){return Math.max(0,Math.round(g.maxHp*ratio));}),
+      playerHp:Math.max(0,Math.ceil(p.hp)),
+      partyHpPct:state.party.map(function(id){var n=npcById(state,id);
+        return n&&n.alive?Math.round(n.hpPct===undefined?100:n.hpPct):0;}),
+      lines:lines,lastHit:lastHit||""});
+  }
+  arenaFrame(["首領戰開始：我方 "+arenaParty.length+" 人 vs 「"+bossName(floor)+"」"+(guards?"＋護衛 "+guards+" 隻":"")+"。"],"");
   while(bossHp>0 && p.hp>0 && rounds<60){
     rounds++;
+    var roundLines=[], lastHit="";
     var roundDps=dps;
     if(rand(state)<0.35){
       var bskills=unlockedSkills(p), bsk=bskills[Math.floor(rand(state)*bskills.length)];
@@ -787,34 +842,50 @@ function challengeBoss(state){
       if(p.style==="priest"&&/治療|群體|生命|復活|祝福|聖盾|神恩|天使/.test(bsk.name)){
         p.hp=Math.min(st.maxHp,p.hp+st.maxHp*0.08*(1+st.healPct));
         pushLog(state,p.name+" 施放「"+bsk.name+"」回復全隊。");
+        roundLines.push(p.name+" 施放「"+bsk.name+"」回復全隊。"); lastHit="「"+bsk.name+"」回復";
       }else{
         roundDps*=(1.3+bsk.idx*0.12)*(1+st.skillPct);
         pushLog(state,p.name+" 施放「"+bsk.name+"」攻擊首領！");
+        roundLines.push(p.name+" 施放「"+bsk.name+"」攻擊首領！"); lastHit="「"+bsk.name+"」";
       }
     }
-    bossHp-=roundDps*(0.85+rand(state)*0.4);
+    var dealt=roundDps*(0.85+rand(state)*0.4);
+    bossHp-=dealt;
+    roundLines.push("我方 "+arenaParty.length+" 人合擊，造成 "+Math.round(dealt)+" 傷害。");
+    if(!lastHit) lastHit="合擊 -"+Math.round(dealt); else lastHit+=" -"+Math.round(dealt);
     var dmg=Math.max(2,(bossAtk-st.def*0.5))*(state.party.length?0.75:1)*(1+guards*0.25)*(0.8+rand(state)*0.5);
-    if(rounds%5===0){ dmg*=1.6; pushLog(state,"首領進入狂暴階段，重擊全隊！"); }
+    if(rounds%5===0){ dmg*=1.6; pushLog(state,"首領進入狂暴階段，重擊全隊！");
+      roundLines.push("【狂暴】首領重擊全隊！"); }
     p.hp-=dmg;
+    roundLines.push("「"+bossName(floor)+"」反擊，"+p.name+" 受到 "+Math.round(dmg)+" 傷害。");
+    state.party.forEach(function(id){ var n=npcById(state,id);
+      if(n&&n.alive) n.hpPct=Math.max(5,(n.hpPct===undefined?100:n.hpPct)-dmg/st.maxHp*60); });
     if(p.hp/st.maxHp*100<state.settings.potionPct && p.potions>0 && state.worldTimeSec>=p.potionReadyAt){
       p.potions--; p.hp=Math.min(st.maxHp,p.hp+st.maxHp*CONFIG.potionHealPct);
       p.potionReadyAt=state.worldTimeSec+CONFIG.potionCooldownSec;
+      roundLines.push(p.name+" 喝下回復藥水。");
     }
     if(state.party.length && rand(state)<0.03){
-      killNpc(state,npcById(state,state.party[Math.floor(rand(state)*state.party.length)]),
-        "在第 "+floor+" 層首領戰中戰死");
+      var victim=npcById(state,state.party[Math.floor(rand(state)*state.party.length)]);
+      if(victim) roundLines.push(victim.name+" 在首領戰中倒下……");
+      killNpc(state,victim,"在第 "+floor+" 層首領戰中戰死");
     }
+    arenaFrame(roundLines,lastHit);
   }
   if(p.hp<=0){
+    arena.result="戰死"; arena.reward="真死刪角，繼承者接手一半魂米與最強一半裝備。";
+    state.lastBossArena=arena;
     pushBattleReport(state,{floor:floor,boss:bossName(floor),result:"戰死",participants:participants.join("、"),reward:"無"});
     killPlayer(state,"在第 "+floor+" 層首領戰中被「"+bossName(floor)+"」擊倒");
-    return {ok:true,msg:"戰死"};
+    return {ok:true,msg:"戰死",arena:arena};
   }
   if(bossHp>0){
+    arena.result="撤退（久戰未下）"; arena.reward="全隊被迫撤出首領房，回城休整。";
+    state.lastBossArena=arena;
     pushBattleReport(state,{floor:floor,boss:bossName(floor),result:"撤退（久戰未下）",participants:participants.join("、"),reward:"無"});
     pushLog(state,"與首領久戰未下，全隊被迫撤出首領房。");
     p.zone="town"; p.encounter=null;
-    return {ok:true,msg:"撤退"};
+    return {ok:true,msg:"撤退",arena:arena};
   }
   encMonsters.forEach(function(m){m.hp=0;m.alive=false;});
   p.bossReady[floor]=false; p.dungeonKills[floor]=0;
@@ -841,7 +912,10 @@ function challengeBoss(state){
   }else{
     pushNews(state,p.name+" 再次擊敗第 "+floor+" 層首領。");
   }
-  return {ok:true,msg:"勝利"};
+  arena.result=firstKill?"勝利（首殺）":"勝利";
+  arena.reward="賞金 "+bounty+" 魂米、掉落 "+drop.name+(firstKill?"、永久加成 +0.5%、傳送門開啟至 "+state.portalFloor+"F":"");
+  state.lastBossArena=arena;
+  return {ok:true,msg:"勝利",arena:arena};
 }
 function raidNeeded(floor){return 14400 + floor*1800;} // v0.3 校準：離線 1 天約推到 4F 上下；估計約 45 天推到 50F、約 170 天推到 100F（世界時間）
 
@@ -1402,7 +1476,7 @@ if(typeof module!=="undefined"&&module.exports){
    ============================================================ */
 if(typeof document!=="undefined"){
 var state=null;
-var uiState={infoTab:"news",open:{town:true,equip:true},logExpanded:false,serverStatus:"",serverWorld:null,serverPlayers:null,serverBusy:false};
+var uiState={infoTab:"news",open:{town:true,equip:true},logExpanded:false,serverStatus:"",serverWorld:null,serverPlayers:null,serverBusy:false,bossReplay:null};
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function save(){ if(state){state.lastSeenMs=Date.now(); Storage.save(state);} }
 function applyTheme(){
@@ -1415,6 +1489,11 @@ function render(){
   document.getElementById("clock").textContent=state?fmtTime(state.worldTimeSec)+"｜傳送門至 "+state.portalFloor+"F":"";
   document.getElementById("pauseBtn").textContent=state&&state.settings.paused?"繼續":"暫停";
   if(!state||(!state.player&&!state.deadInfo)){ renderCreate(app,false); return; }
+  if(uiState.bossReplay&&!state.player){
+    app.innerHTML='<main><div class="col" id="colCenter" style="grid-column:1/-1"><section class="panel"><h2>首領戰</h2>'+bossArenaHtml()+'</section></div></main>';
+    var al=document.getElementById("arenaLog"); if(al) al.scrollTop=al.scrollHeight;
+    return;
+  }
   if(state.deadInfo&&!state.player){ renderDeath(app); return; }
   renderGame(app);
 }
@@ -1472,6 +1551,63 @@ function feedHtml(list){
   return '<ul class="feed">'+list.map(function(e){
     return "<li><span class='muted'>"+fmtTime(e.t)+"</span><span>"+esc(e.msg)+"</span></li>";
   }).join("")+"</ul>";
+}
+
+function bossArenaHtml(){
+  var rp=uiState.bossReplay; if(!rp) return "";
+  var a=rp.arena, fr=a.frames[Math.min(rp.idx,a.frames.length-1)];
+  var done=rp.idx>=a.frames.length-1;
+  var enemyCount=1+a.guards.length;
+  var partyCls=a.party.length<=1?"arena-party solo":(a.party.length>8?"arena-party many":"arena-party");
+  var partyCards=a.party.map(function(m,i){
+    var hp,pct;
+    if(m.me){ hp=fr.playerHp; pct=clamp(hp/m.maxHp*100,0,100); }
+    else{ pct=clamp(fr.partyHpPct[i-1]===undefined?100:fr.partyHpPct[i-1],0,100); hp=Math.round(m.maxHp*pct/100); }
+    var down=pct<=0;
+    return '<div class="pcard'+(m.me?" me":"")+(down?" down":"")+'">'+
+      '<div class="pname" title="'+esc(m.name)+'">'+esc(m.name)+(m.me?"（你）":"")+'</div>'+
+      '<div class="muted">'+esc(m.style)+'・Lv'+m.level+(down?"・<b>倒下</b>":"")+'</div>'+
+      '<div class="bar hp"><i style="width:'+pct+'%"></i></div>'+
+      '<div class="php"><span>HP</span><span>'+hp+'／'+m.maxHp+'</span></div></div>';
+  }).join("");
+  var bossPct=clamp(fr.bossHp/a.bossMaxHp*100,0,100);
+  var guardCards=a.guards.map(function(g,i){
+    var hp=fr.guardHp[i]||0, pct=clamp(hp/g.maxHp*100,0,100);
+    return '<div class="pcard'+(hp<=0?" down":"")+'"><div class="pname" title="'+esc(g.name)+'">'+esc(g.name)+'</div>'+
+      '<div class="muted">護衛・Lv'+g.level+(hp<=0?"・<b>擊倒</b>":"")+'</div>'+
+      '<div class="bar hp"><i style="width:'+pct+'%"></i></div>'+
+      '<div class="php"><span>HP</span><span>'+hp+'／'+g.maxHp+'</span></div></div>';
+  }).join("");
+  var lines=[];
+  for(var i=0;i<=Math.min(rp.idx,a.frames.length-1);i++)
+    a.frames[i].lines.forEach(function(l){lines.push(l);});
+  var logHtml=lines.map(function(l){return '<div>'+esc(l)+'</div>';}).join("");
+  return '<div class="arena"><div class="arena-head">'+
+    '<span class="arena-title">'+a.floor+'F 首領戰「'+esc(a.boss)+'」</span>'+
+    '<span class="arena-vs">我方 '+a.party.length+' 人 vs 敵方 '+enemyCount+'</span>'+
+    '<span class="phase-tag'+(fr.phase==="狂暴"?" enrage":"")+'">'+fr.phase+'階段</span>'+
+    '<span class="muted">第 '+fr.round+' 回合</span></div>'+
+    '<div class="arena-grid"><div><h3>我方隊伍（'+a.party.length+' 人）</h3>'+
+    '<div class="'+partyCls+'">'+partyCards+'</div></div>'+
+    '<div class="arena-boss"><div class="boss-card">'+
+    '<div class="boss-name">'+esc(a.boss)+'</div>'+
+    '<div class="muted">'+a.floor+'F 首領・Lv'+a.bossLevel+'</div>'+
+    '<div class="bar hp"><i style="width:'+bossPct+'%"></i></div>'+
+    '<div class="boss-hp">HP '+fr.bossHp+'／'+a.bossMaxHp+'（'+Math.round(bossPct)+'%）</div>'+
+    (fr.lastHit?'<div class="muted">最近受到：'+esc(fr.lastHit)+'</div>':"")+
+    '</div>'+(guardCards?'<div class="guard-row">'+guardCards+'</div>':"")+'</div></div>'+
+    '<div class="arena-log" id="arenaLog">'+logHtml+'</div>'+
+    (done?'<div class="arena-banner'+(a.result.indexOf("勝利")===0?"":" lose")+'">'+esc(a.result)+'！'+esc(a.reward)+'</div>'+
+      '<div class="row" style="justify-content:center;margin-top:.45rem"><button class="primary" data-action="bossClose" type="button">回到冒險</button></div>'
+      :'<div class="row" style="justify-content:center;margin-top:.45rem"><button data-action="bossSkip" type="button">跳過戰鬥動畫</button></div>')+
+    '</div>';
+}
+function raidSpectateHtml(raidCount,raidPct){
+  if(state.clearedFloor>=100) return '<div class="raid-vs"><div class="vs-line"><span>攻略組</span><span>百層登頂</span></div></div>';
+  var f=state.raid.targetFloor;
+  return '<div class="raid-vs"><div class="vs-line"><span>攻略組 '+raidCount+' 人</span><span>vs</span><span>'+f+'F「'+esc(bossName(f))+'」Lv'+bossLevel(f)+'</span></div>'+
+    '<div class="bar hp"><i style="width:'+raidPct+'%"></i></div>'+
+    '<div class="kv"><span>首領戰推進</span><b>'+Math.round(raidPct)+'%'+(raidPct>=80?"・即將擊破":raidPct>=50?"・激戰中":"・推進中")+'</b></div></div>';
 }
 function monsterCardsHtml(){
   var p=state.player, enc=p.encounter;
@@ -1697,13 +1833,13 @@ function renderGame(app){
     '<div class="mobile-status"><b>'+esc(p.name)+' Lv'+p.level+'</b> <span class="muted">'+p.floor+'F '+zoneName(p.zone)+'・隊伍 '+(state.party.length+1)+'／'+(state.partyCap||5)+'</span>'+
     '<div class="bar hp"><i style="width:'+hpPct+'%"></i></div>'+
     '<div class="muted">HP '+Math.ceil(p.hp)+'／'+st.maxHp+'・魂米 '+p.gold+'・回復藥水 '+p.potions+'</div></div>'+
-    '<h2>冒險</h2>'+warnHtml+
+    '<h2>冒險</h2>'+(uiState.bossReplay?bossArenaHtml():warnHtml)+
     '<div class="row"><label>樓層 <select id="floorSel">'+floorOptions+'</select></label>'+
     '<button data-action="go" data-zone="town" type="button">回城鎮</button>'+
     '<button data-action="go" data-zone="field" type="button">野外狩獵</button>'+
     '<button data-action="go" data-zone="dungeon" type="button">迷宮</button>'+
     '<button data-action="go" data-zone="secret" type="button">秘境（高風險）</button></div>'+
-    monsterCardsHtml()+
+    (uiState.bossReplay?"":monsterCardsHtml())+
     '<p class="muted">迷宮擊倒進度 '+p.floor+'F：'+(p.dungeonKills[p.floor]||0)+'／'+dungeonKillsNeed(p.floor)+
     (p.bossReady[p.floor]?'　<b>首領房已開啟！</b>':"")+'　遭遇上限 '+encounterCapFor(state.partyCap||5)+' 隻（隨隊伍上限提升）</p>'+
     '<button class="primary" data-action="boss" type="button" '+(p.zone==="dungeon"&&p.bossReady[p.floor]?"":"disabled")+'>親自挑戰 '+p.floor+'F 首領「'+bossName(p.floor)+'」Lv'+bossLevel(p.floor)+'</button>'+
@@ -1740,8 +1876,7 @@ function renderGame(app){
     .map(function(n){return '<div class="kv"><span>'+esc(n.name)+' <span class="tag">'+n.role+'</span></span><b>Lv'+n.level+'・'+n.floor+'F</b></div>';}).join("");
   var infoFill='<div class="info-fill"><h3>世界狀態</h3>'+
     '<div class="kv"><span>存活登塔者</span><b>'+aliveCount+'／140</b></div>'+
-    '<div class="kv"><span>攻略組</span><b>'+raidCount+' 人・推進 '+state.raid.targetFloor+'F 首領</b></div>'+
-    '<div class="bar"><i style="width:'+raidPct+'%"></i></div>'+
+    raidSpectateHtml(raidCount,raidPct)+
     '<div class="kv"><span>傳送門</span><b>至 '+state.portalFloor+'F（已攻略 '+state.clearedFloor+'F）</b></div>'+
     '<div class="kv"><span>市價因子</span><b>x'+state.market.factor.toFixed(2)+'</b></div>'+
     '<div class="kv"><span>累計死亡</span><b>'+state.deathList.length+' 人</b></div>'+
@@ -1759,6 +1894,7 @@ function renderGame(app){
     '<button data-action="nav" data-target="secChar" type="button">角色</button>'+
     '<button data-action="nav" data-target="secChar" data-open="equip" type="button">背包</button>'+
     '<button data-action="nav" data-target="secInfo" type="button">更多</button></nav>';
+  var al2=document.getElementById("arenaLog"); if(al2) al2.scrollTop=al2.scrollHeight;
   bindImport(); bindSettings();
 }
 function bindSettings(){
@@ -1900,6 +2036,8 @@ document.addEventListener("click",function(ev){
   if(action==="closeSummary"){ state.offlineSummary=null; save(); render(); return; }
   if(action==="infoTab"){ uiState.infoTab=btn.getAttribute("data-tab"); render(); return; }
   if(action==="toggle"){ var k=btn.getAttribute("data-key"); uiState.open[k]=!uiState.open[k]; render(); return; }
+  if(action==="bossSkip"){ if(uiState.bossReplay) uiState.bossReplay.idx=uiState.bossReplay.arena.frames.length-1; render(); return; }
+  if(action==="bossClose"){ uiState.bossReplay=null; render(); return; }
   if(action==="logExpand"){ uiState.logExpanded=!uiState.logExpanded; render(); return; }
   if(action==="nav"){
     var openKey=btn.getAttribute("data-open");
@@ -1917,7 +2055,10 @@ document.addEventListener("click",function(ev){
     if(p.zone!=="town"){ p.lastZone=p.zone; p.encounterAt=0.5; }
     pushLog(state,"前往 "+p.floor+"F "+zoneName(p.zone)+"。");
   }
-  else if(action==="boss"){ if(confirm("挑戰首領無法自動逃跑，戰死即真死刪角。確定挑戰？")) result=challengeBoss(state); }
+  else if(action==="boss"){ if(confirm("挑戰首領無法自動逃跑，戰死即真死刪角。確定挑戰？")){
+    result=challengeBoss(state);
+    if(result&&result.arena) uiState.bossReplay={arena:result.arena,idx:0};
+  } }
   else if(action==="setTitle") result=setTitle(state,btn.getAttribute("data-id"));
   else if(action==="claimQuest"||action==="buyListing"||action==="sellItem"||action==="sellWant"){
     if(p.zone!=="town") result={ok:false,msg:"任務領獎與市集交易要在城鎮進行，先回城吧。"};
@@ -1973,6 +2114,14 @@ if(state){
 }
 save(); render();
 setInterval(function(){
+  if(uiState.bossReplay&&uiState.bossReplay.idx<uiState.bossReplay.arena.frames.length-1){
+    uiState.bossReplay.idx=Math.min(uiState.bossReplay.arena.frames.length-1,
+      uiState.bossReplay.idx+Math.max(1,Math.ceil(uiState.bossReplay.arena.frames.length/18))); render();
+    var al=document.getElementById("arenaLog"); if(al) al.scrollTop=al.scrollHeight;
+  }
+},650);
+setInterval(function(){
+  if(uiState.bossReplay) return;
   if(state&&!state.settings.paused&&state.player){
     tick(state,1); save();
     if(!document.activeElement||document.activeElement.tagName==="BODY"||document.activeElement.tagName==="BUTTON") render();
