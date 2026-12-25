@@ -957,11 +957,40 @@ section.panel,.group,.card,.facility,.life-cell,.skill-slot,.config-slot,.axis-c
 .worn-grid,.equip-main .bag-list{grid-template-columns:repeat(2,minmax(0,1fr))!important;justify-content:stretch}
 .worn-grid .equip-card,.equip-main .bag-list .equip-card{width:auto}
 @media(max-width:900px){.worn-grid,.equip-main .bag-list{grid-template-columns:repeat(2,minmax(0,1fr))!important}.quick-bar{grid-template-columns:repeat(5,minmax(0,1fr))}.quick-bar .quick-wide{font-size:11px}}
+
+/* v4.4 主架構固定：任務左隊伍下／背包右／倉庫城鎮／系統靠左；記錄修正 */
+.monsters{grid-template-rows:repeat(2,96px);height:198px;overflow:visible}
+.monsters.rows-3{grid-template-rows:repeat(3,96px);height:300px}
+.monster{height:96px;min-height:96px;max-height:96px;overflow:visible;padding:6px 8px;box-sizing:border-box}
+.monster .mname,.monster .mhp,.monster .muted,.monster .mhit{white-space:normal;overflow:visible;text-overflow:clip;line-height:17px}
+.monster.empty-slot{border:1px dashed color-mix(in srgb,var(--accent2) 55%,var(--border));opacity:.72;background:color-mix(in srgb,var(--panel2) 72%,transparent)}
+.monster-zone{min-height:232px}.monster-zone.compact{min-height:232px}
+.arena,.arena-grid,.arena-boss,.boss-card,.arena-log{overflow:visible;max-height:none}
+.arena-log div{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.55}
+.quick-bar .quick-wide{white-space:nowrap!important;overflow:hidden;text-overflow:clip;flex-wrap:nowrap;font-size:12px}
+.quick-bar .quick-wide .key{flex:none;margin-left:4px}
+.eq-slim .eq-name,.eq-slim .eq-meta{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.worn-grid .equip-card,.equip-main .bag-list .equip-card{height:auto;min-height:62px;max-height:none;overflow:visible}
+.eq-tip{pointer-events:none;max-height:min(72dvh,640px);overflow-y:auto}
+.equip-card:hover .eq-tip,.equip-card:focus-within .eq-tip{pointer-events:auto}
+.eq-total-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px 18px;font-size:12.5px;line-height:1.55}
+.eq-total-cell{display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:baseline;white-space:nowrap;font-variant-numeric:tabular-nums}
+.eq-total-cell b{text-align:right}.eq-total-cell .arrow{text-align:center}
+.ledger-wrap{overflow-x:auto}.ledger{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.ledger th,.ledger td{padding:6px 8px;vertical-align:top;white-space:nowrap;text-align:right}
+.ledger th:first-child,.ledger td:first-child{text-align:left;white-space:nowrap}
+.ledger .ledger-detail{text-align:left;white-space:normal;min-width:320px}
+.ledger-detail-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px 14px}
+.ledger-detail-grid span{display:flex;justify-content:space-between;gap:8px;white-space:nowrap}
+.talent-node-v4 .dots{letter-spacing:2px;font-size:11px;color:var(--accent)}
+.talent-node-v4.maxed{border-color:#d4a017;box-shadow:inset 0 0 0 1px #d4a017}
+.settings-grid .setrow,.settings-grid .setrow label{justify-content:flex-start!important;text-align:left!important}
+@media(max-width:900px){.monsters{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,96px);height:198px}.monsters.rows-3{grid-template-rows:repeat(3,96px);height:300px}.eq-total-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ledger-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
 <header>
-  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v4.3（1–100F）</span></div>
+  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v4.4（1–100F）</span></div>
   <div id="topStatus" class="top-status" aria-live="polite"></div>
   <div class="row">
     <span id="clock" class="tag"></span>
@@ -1054,7 +1083,7 @@ var SKILL_NODES=[]; var SKILL_NODE_BY_ID={}; var SKILL_NODE_BY_NAME={};
         passiveStat:["atk","hp","def","exp"][i%4],passiveVal:0.005,
         depth:depth,pos:pos,side:side,sideName:side==="root"?"根節點":side==="left"?"左分支":"右分支",
         path:path.length?path.join("→"):"根",
-        levelReq:levelReqByDepth[Math.min(depth,levelReqByDepth.length-1)],
+        levelReq:levelReqByDepth[Math.min(depth,levelReqByDepth.length-1)],maxPoints:type==="active"?5:3+(i%3),
         prereq:parentIdx===null?null:ax.key+"-"+parentIdx,
         children:[]};
       if(2*i+1<names.length) node.children.push(ax.key+"-"+(2*i+1));
@@ -1115,7 +1144,8 @@ function ensureSkillTree(state){
     return n&&n.type==="support"&&t.learned[id];}).slice(0,4);
   return t;
 }
-function skillPointsSpent(state){return Object.keys(ensureSkillTree(state).learned).length;}
+function skillPointsSpent(state){var t=ensureSkillTree(state);return Object.keys(t.learned).reduce(function(a,id){return a+(t.learned[id]||0);},0);}
+function skillNodePoints(state,node){return ensureSkillTree(state).learned[node.id]||0;}
 function skillPointsLeft(state){
   var p=state.player; if(!p) return 0;
   return Math.max(0,skillPointsTotal(p.level,p.bonusSkillPoints||0)-skillPointsSpent(state));
@@ -1123,7 +1153,7 @@ function skillPointsLeft(state){
 function skillNodeStatus(state,node){
   var p=state&&state.player, t=ensureSkillTree(state);
   if(!node) return "unknown";
-  if(t.learned[node.id]) return "learned";
+  if((t.learned[node.id]||0)>=(node.maxPoints||1)) return "maxed";
   if(node.prereq&&!t.learned[node.prereq]) return "prereq";
   if(p&&p.level<node.levelReq) return "level";
   if(skillPointsLeft(state)<=0) return "points";
@@ -1133,15 +1163,15 @@ function learnSkill(state,nodeId){
   var p=state.player; if(!p) return {ok:false,msg:"尚無角色"};
   var node=SKILL_NODE_BY_ID[nodeId]; if(!node) return {ok:false,msg:"未知技能節點"};
   var t=ensureSkillTree(state);
-  if(t.learned[nodeId]) return {ok:false,msg:"「"+node.name+"」已學會"};
+  if((t.learned[nodeId]||0)>=(node.maxPoints||1)) return {ok:false,msg:"「"+node.name+"」已點滿 "+node.maxPoints+"／"+node.maxPoints+" 點"};
   if(node.prereq&&!t.learned[node.prereq])
     return {ok:false,msg:"需先點亮父節點「"+SKILL_NODE_BY_ID[node.prereq].name+"」，才能往"+(node.side==="left"?"左":node.side==="right"?"右":"下")+"發展到「"+node.name+"」"};
   if(p.level<node.levelReq)
     return {ok:false,msg:"等級門檻未到：「"+node.name+"」是"+node.axisName+"第 "+(node.depth+1)+" 層"+node.sideName+"，需角色 Lv"+node.levelReq+"（目前 Lv"+p.level+"）才能往下點"};
   if(skillPointsLeft(state)<=0) return {ok:false,msg:"技能點不足，升級可獲得技能點（總量不足點滿全樹，請取捨）"};
-  t.learned[nodeId]=1;
-  pushLog(state,"學會技能「"+node.name+"」（"+node.axisName+"・"+node.sideName+"・路徑 "+node.path+"・"+node.typeName+"），剩餘技能點 "+skillPointsLeft(state)+"。");
-  return {ok:true,msg:"學會「"+node.name+"」"};
+  t.learned[nodeId]=(t.learned[nodeId]||0)+1;
+  pushLog(state,"技能「"+node.name+"」投入至 "+t.learned[nodeId]+"／"+node.maxPoints+" 點（"+node.axisName+"・"+node.sideName+"・路徑 "+node.path+"・"+node.typeName+"），剩餘技能點 "+skillPointsLeft(state)+"。");
+  return {ok:true,msg:"「"+node.name+"」"+t.learned[nodeId]+"／"+node.maxPoints+" 點"};
 }
 function configSkill(state,nodeId){
   var p=state.player; if(!p) return {ok:false,msg:"尚無角色"};
@@ -1185,7 +1215,7 @@ function skillPassiveBonus(state){
   if(!state||!state.player) return out;
   var t=ensureSkillTree(state);
   Object.keys(t.learned).forEach(function(id){var n=SKILL_NODE_BY_ID[id];
-    if(n&&n.type==="passive") out[n.passiveStat]+=n.passiveVal;});
+    if(n&&n.type==="passive") out[n.passiveStat]+=n.passiveVal*(t.learned[id]||0);});
   return out;
 }
 function skillMasteryOf(state,name){return skillMasteryLevelOf(state,name);} /* 熟練等級1-10 */
@@ -1202,7 +1232,7 @@ function castConfiguredSkill(state){
       t.mastery[node.name]=t.casts[node.name];
       if(p.skillMastery) p.skillMastery[node.name]=t.casts[node.name];
       var mLv=skillMasteryLevelOf(state,node.name), tier=activeSkillTier(state,node.name);
-      var mult=node.mult*(1+st.skillPct)*(1+(mLv-1)*0.03)*(1+(tier-1)*0.06);
+      var mult=node.mult*(1+((t.learned[node.id]||1)-1)*0.04)*(1+st.skillPct)*(1+(mLv-1)*0.03)*(1+(tier-1)*0.06);
       var branch=supportBranchOf(state,i), sTier=supportTierFor(state,node.name), note="施放「"+node.name+"」";
       if(branch&&sTier>=1){
         if(branch.side==="left"){
@@ -2946,7 +2976,7 @@ function challengeBoss(state){
   var floor=p.floor;
   if(!p.bossReady[floor]) return {ok:false,msg:"首領房尚未開啟（迷宮擊倒 "+(p.dungeonKills[floor]||0)+"／"+dungeonKillsNeed(floor)+"）。"};
   if(state.bossCooldownUntil&&state.bossCooldownUntil[floor]>state.worldTimeSec)
-    return {ok:false,msg:"重複挑戰冷卻中：第 "+floor+" 層首領勝利後冷卻 5 分鐘，剩 "+Math.ceil(state.bossCooldownUntil[floor]-state.worldTimeSec)+" 秒。"};
+    return {ok:false,msg:"重複挑戰冷卻中：第 "+floor+" 層首領勝利後冷卻 3 分鐘，剩 "+Math.ceil(state.bossCooldownUntil[floor]-state.worldTimeSec)+" 秒。"};
   var st=playerStats(state), blv=bossLevel(floor);
   var participants=[p.name].concat(state.party.map(function(id){var n=npcById(state,id);return n?n.name:"?";}))
     .concat((state.shadowParty||[]).map(function(sh){return sh.characterName+"（"+sh.playerName+"的影子）";}));
@@ -3058,7 +3088,7 @@ function challengeBoss(state){
   }
   encMonsters.forEach(function(m){m.hp=0;m.alive=false;});
   p.anomaly=null; p.encounter=null; /* 結算後清戰鬥狀態，留在首領房顯示下一步，不卡殘留 encounter */
-  p.bossReady[floor]=false; p.dungeonKills[floor]=0;
+  p.bossReady[floor]=true; /* 首領房第一次開啟後永久開放，不重刷擊倒數 */
   var firstKill = floor>state.clearedFloor;
   var bounty=Math.round((800+floor*600)*(firstKill?4:1));
   addGold(state,bounty,"首領賞金");
@@ -3071,6 +3101,8 @@ function challengeBoss(state){
   pushLog(state,"擊敗首領！賞金 "+bounty+" 魂米，掉落 "+drop.name+"。");
   pushBattleReport(state,{floor:floor,boss:bossName(floor),result:firstKill?"勝利（首殺）":"勝利",
     participants:participants.join("、"),reward:"賞金 "+bounty+" 魂米、"+drop.name});
+  if(!state.bossCooldownUntil) state.bossCooldownUntil={};
+  state.bossCooldownUntil[floor]=state.worldTimeSec+180; /* 打完冷卻3分鐘，結束可再刷 */
   if(firstKill){
     recordHonor(state,floor,p.name,"player",participants.join("、"));
     state.clearedFloor=floor;
@@ -3086,9 +3118,7 @@ function challengeBoss(state){
     checkPartyCap(state);
     if(state.raid.targetFloor<=floor){ state.raid.targetFloor=floor+1; state.raid.progress=0; state.raid.needed=raidNeeded(floor+1); }
   }else{
-    if(!state.bossCooldownUntil) state.bossCooldownUntil={};
-    state.bossCooldownUntil[floor]=state.worldTimeSec+300; /* 重複挑戰勝利同層冷卻5分鐘 */
-    pushNews(state,p.name+" 再次擊敗第 "+floor+" 層首領（同層重複挑戰冷卻 5 分鐘）。");
+    pushNews(state,p.name+" 再次擊敗第 "+floor+" 層首領（冷卻 3 分鐘後可再刷）。");
   }
   arena.result=firstKill?"勝利（首殺）":"勝利";
   arena.reward="賞金 "+bounty+" 魂米、掉落 "+drop.name+(firstKill?"、永久加成 +0.5%、傳送門開啟至 "+state.portalFloor+"F":"");
@@ -4689,14 +4719,16 @@ function monsterCardsHtml(){
       '<button class="primary" data-action="boss" type="button">⚔ 開打</button>':
       '<button class="primary" type="button" disabled>⚔ 開打</button>';
     var bossNote=p.bossReady[p.floor]?
-      (cdLeft>0?'重複挑戰冷卻中，剩 '+cdLeft+' 秒。':'守層首領「'+bossName(p.floor)+'」Lv'+bossLevel(p.floor)+' 就在前方，確認藥水與配置後按「開打」。'):
+      (cdLeft>0?'首領冷卻中（3 分鐘），剩 '+cdLeft+' 秒。':'守層首領「'+bossName(p.floor)+'」Lv'+bossLevel(p.floor)+' 就在前方，確認藥水與配置後按「開打」。'):
       '首領房尚未開啟：迷宮／禁域擊倒 '+(p.dungeonKills[p.floor]||0)+'／'+dungeonKillsNeed(p.floor)+'，先去迷宮累計。';
     return '<div class="monster-zone compact"><h3>頭目房（'+p.floor+'F）</h3><p class="muted">'+bossNote+'</p><div class="row">'+bossBtn+
       (p.bossReady[p.floor]?"":'<button data-action="go" data-zone="dungeon" type="button">去迷宮累計</button>')+
       '<button data-action="go" data-zone="dungeon" type="button">離開首領房</button></div></div>';
   }
-  if(!enc||!enc.monsters.length)
-    return '<div class="monster-zone compact"><h3>敵人 0 隻（'+p.floor+'F '+zoneName(p.zone)+'）</h3><p class="muted">正在尋找敵人……</p></div>';
+  if(!enc||!enc.monsters.length){
+    var pads0=""; for(var pi0=0;pi0<8;pi0++) pads0+='<div class="monster empty-slot" aria-hidden="true"></div>';
+    return '<div class="monster-zone"><h3>敵人 0 隻（'+p.floor+'F '+zoneName(p.zone)+'，4 欄 x 2 排）</h3><p class="muted">正在尋找敵人……</p><div class="monsters">'+pads0+'</div></div>';
+  }
   var visible=enc.monsters.filter(function(m){return m.alive||state.worldTimeSec-(m.deadAt||0)<1;});
   var alive=enc.monsters.filter(function(m){return m.alive;}).length;
   var shown=visible.slice(0,12), queued=Math.max(0,visible.length-shown.length); var slots=visible.length>8?12:8;
@@ -5158,11 +5190,11 @@ function achievementsHtml(){
     .map(function(a){var done=ach.unlocked.indexOf(a.id)>=0,cur=questMetric(state,a.metric),ratio=a.goal?cur/a.goal:0;
       return {a:a,done:done,cur:cur,ratio:ratio,rank:done?2:(ratio>=0.8?0:1)};})
     .sort(function(x,y){return x.rank-y.rank||y.ratio-x.ratio||x.a.name.localeCompare(y.a.name);});
-  html+='<div class="group"><h3>成就（接近完成優先，已完成最後）</h3><div class="ach-grid">'+rows.slice(0,listLimit("achievements")).map(function(r){
+  html+='<div class="group"><h3>成就（接近完成優先，已完成最後）</h3><div class="ach-grid">'+rows.map(function(r){
     var a=r.a,cur=Math.min(r.cur,a.goal);
     return '<div class="ach-row"><div class="kv"><span>'+(r.done?"✓ ":r.rank===0?"★ ":"")+esc(a.name)+' <span class="tag">'+esc(a.cat)+'</span><span class="muted">（'+esc(a.desc)+'）</span></span><b>'+bonusLabel(a.bonus)+(r.done?"・已達成":"・"+cur+"／"+a.goal)+'</b></div>'+
       '<div class="progress"><i style="width:'+Math.round(cur/a.goal*100)+'%"></i></div></div>';
-  }).join("")+'</div></div>'+moreBtnHtml("achievements",rows.length);
+  }).join("")+'</div></div>';
   return html;
 }
 
@@ -5348,9 +5380,9 @@ function equipCompareTipHtml(eq,actionsHtml){
       ["經驗加成",Math.round(after.expPct*100),Math.round(before.expPct*100),"%"],
       ["魂米加成",Math.round(after.goldPct*100),Math.round(before.goldPct*100),"%"],
       ["掉寶加成",Math.round(after.dropPct*100),Math.round(before.dropPct*100),"%"]];
-    preview='<div class="eq-total-preview"><h4>換上後總屬性</h4><div class="eq-total-grid">'+prows.map(function(r){
+    preview='<div class="eq-total-preview"><h4>換上之後・'+esc(SLOT_LABELS[eq.slot])+'</h4><div class="eq-total-grid">'+prows.map(function(r){
       var d=r[1]-r[2], cls=d>0?"compare-up":d<0?"compare-down":"compare-same";
-      return '<span>'+r[0]+' <b>'+fmtNum(r[1])+(r[3]||"")+'</b> <span class="'+cls+'">('+(d>0?"+":"")+fmtNum(d)+(r[3]||"")+')</span></span>';
+      return '<span class="eq-total-cell"><span>'+r[0]+'</span><b>'+fmtNum(r[2])+(r[3]||"")+' <span class="arrow">→</span> <span class="'+cls+'">'+fmtNum(r[1])+(r[3]||"")+' '+(d>0?"▲":d<0?"▼":"—")+'</span></b></span>';
     }).join("")+'</div></div>';
   }
   return '<div class="eq-tip" role="tooltip"><div class="eq-compare">'+col("候選裝備",eq,a)+col("目前穿戴",worn,b)+diff+'</div>'+preview+
@@ -5526,11 +5558,11 @@ function queryOf(key){return (uiState.listQuery[key]||"").trim();}
 function ledgerHtml(){
   var days=ledgerSummary(state);
   return '<p class="muted">近 '+days.length+' 天魂米收支（世界日），與角色資產同一來源。</p>'+
-    '<table class="ledger"><tr><th>日期</th><th>收入</th><th>支出</th><th>淨額</th><th>明細</th></tr>'+
+    '<div class="ledger-wrap"><table class="ledger"><thead><tr><th>日期</th><th>收入</th><th>支出</th><th>淨額</th><th>明細</th></tr></thead><tbody>'+
     days.map(function(d){
-      var kinds=Object.keys(d.kinds).map(function(k){return k+" "+(d.kinds[k]>=0?"+":"")+fmtNum(d.kinds[k]);}).join("、")||"—";
+      var kinds=Object.keys(d.kinds).map(function(k){return '<span><span>'+esc(k)+'</span><b>'+(d.kinds[k]>=0?"+":"")+fmtNum(d.kinds[k])+'</b></span>';}).join("")||"—";
       return '<tr><td>第 '+(d.day+1)+' 天</td><td>'+fmtNum(d.income)+'</td><td>'+fmtNum(d.expense)+'</td><td>'+
-        (d.net>=0?"+":"")+fmtNum(d.net)+'</td><td style="text-align:left">'+esc(kinds)+'</td></tr>';}).join("")+'</table>';
+        (d.net>=0?"+":"")+fmtNum(d.net)+'</td><td class="ledger-detail"><div class="ledger-detail-grid">'+kinds+'</div></td></tr>';}).join("")+'</tbody></table></div>';
 }
 function dataHtml(){
   var p=state.player;
@@ -5666,22 +5698,24 @@ var skillTree=ensureSkillTree(state);
   var talentNodes=SKILL_NODES.filter(function(n){return n.axis===mainAxis;});
   var maxDepth=Math.max.apply(null,talentNodes.map(function(n){return n.depth;}));
   function nodeEff(n,plus){
-    if(n.type==="passive") return {atk:"攻擊",hp:"生命",def:"防禦",exp:"經驗"}[n.passiveStat]+" +"+(plus?"1.0":"0.5")+"% 常駐";
-    if(n.type==="support") return "輔助觸發・CD "+n.cd+" 秒"+(plus?"・效果 +10%":"");
-    return "倍率 x"+(Math.round((n.mult+(plus?0.1:0))*100)/100)+"・CD "+n.cd+" 秒";
+    var pts=skillNodePoints(state,n), shown=plus?Math.min(n.maxPoints,pts+1):pts;
+    if(n.type==="passive") return {atk:"攻擊",hp:"生命",def:"防禦",exp:"經驗"}[n.passiveStat]+" +"+(shown*0.5).toFixed(1)+"% 常駐";
+    if(n.type==="support") return "輔助觸發・CD "+n.cd+" 秒・效果 +"+(shown*4)+"%";
+    return "倍率 x"+(Math.round(n.mult*(1+Math.max(0,shown-1)*0.04)*100)/100)+"・CD "+n.cd+" 秒";
   }
   function nodeStatusText(n){
     var stt=skillNodeStatus(state,n);
-    return stt==="learned"?"✓ 已學":stt==="available"?"○ 可學":stt==="level"?"🔒 Lv"+n.levelReq:stt==="points"?"點數不足":"🔒 父節點";
+    return stt==="maxed"?"✓ 點滿":stt==="available"?(skillNodePoints(state,n)?"＋ 可加點":"○ 可學"):stt==="level"?"🔒 Lv"+n.levelReq:stt==="points"?"點數不足":"🔒 父節點";
   }
   var selNode=SKILL_NODE_BY_ID[uiState.skillSel]&&SKILL_NODE_BY_ID[uiState.skillSel].axis===mainAxis?SKILL_NODE_BY_ID[uiState.skillSel]:talentNodes[0];
   function talentNodeHtml(n,spine){
     var stt=skillNodeStatus(state,n);
     var shape=n.type==="active"?"◆":n.type==="support"?"●":"■";
-    return '<button class="talent-node-v4 '+(stt==="learned"?"learned":stt==="available"?"available":"locked")+(spine?" spine":"")+(selNode&&selNode.id===n.id?" selected":"")+
+    var pts=skillNodePoints(state,n), dots=""; for(var di=0;di<n.maxPoints;di++) dots+=di<pts?"●":"○";
+    return '<button class="talent-node-v4 '+(pts?"learned":"")+(stt==="maxed"?" maxed":stt==="available"?" available":pts?"":" locked")+(spine?" spine":"")+(selNode&&selNode.id===n.id?" selected":"")+
       '" data-action="selectSkill" data-id="'+n.id+'" type="button" title="'+esc(n.name)+'・'+n.typeName+'・'+(n.depth+1)+' 階">'+
       '<span class="n1"><span class="shape '+n.type+'">'+shape+'</span>'+esc(n.name)+'</span>'+
-      '<span class="n2"><span>'+n.typeName+'・'+(n.depth+1)+'階</span><span>'+nodeStatusText(n)+'</span></span></button>';
+      '<span class="n2"><span class="dots">'+dots+'</span><span>'+pts+'／'+n.maxPoints+'・'+nodeStatusText(n)+'</span></span></button>';
   }
   var talentRows="";
   for(var depth=0;depth<=maxDepth;depth++){
@@ -5695,18 +5729,19 @@ var skillTree=ensureSkillTree(state);
       talentNodeHtml(spineNode,true)+
       '<div class="branch-side right">'+rightNodes.map(function(n){return talentNodeHtml(n,false);}).join("")+'</div></div>';
   }
-  var selLearned=!!skillTree.learned[selNode.id], selStatus=skillNodeStatus(state,selNode);
+  var selPts=skillNodePoints(state,selNode), selLearned=selPts>0, selStatus=skillNodeStatus(state,selNode);
   var selInConfig=skillTree.config.indexOf(selNode.id)>=0;
   var childText=selNode.children.length?selNode.children.map(function(id){var c=SKILL_NODE_BY_ID[id];return (c.side==="left"?"左":"右")+"「"+c.name+"」Lv"+c.levelReq;}).join("／"):"末端節點";
   var detailHtml='<aside class="skill-detail" aria-label="技能說明"><h4>'+esc(selNode.name)+'</h4>'+
     '<div class="muted">'+selNode.axisName+'・'+selNode.typeName+'・'+(selNode.depth+1)+' 階・路徑 '+(selNode.path||"根")+'</div>'+
+    '<div class="kv"><span>投入點數</span><b>'+selPts+'／'+selNode.maxPoints+' 點（'+(selNode.type==="active"?"主技能 5 點":"副技能 3～5 點")+'）</b></div>'+
     '<div class="kv"><span>狀態</span><b>'+nodeStatusText(selNode)+'</b></div>'+
     '<div class="kv"><span>目前</span><b>'+nodeEff(selNode,false)+'</b></div>'+
     '<div class="kv"><span>下一級</span><b>'+nodeEff(selNode,true)+'</b></div>'+
     '<div class="kv"><span>熟練</span><b>Lv'+skillMasteryLevelOf(state,selNode.name)+'／10（'+skillMasteryCasts(state,selNode.name)+' 次）</b></div>'+
     '<div class="muted">父節點 '+(selNode.prereq?esc(SKILL_NODE_BY_ID[selNode.prereq].name):"無")+'<br>往下 '+childText+'</div>'+
-    '<div class="row">'+(!selLearned?'<button class="primary" data-action="learnSkill" data-id="'+selNode.id+'" type="button"'+(selStatus==="available"?"":" disabled")+'>學習 1 點</button>':
-      selNode.type==="active"?'<button class="primary" data-action="configSkill" data-id="'+selNode.id+'" type="button">'+(selInConfig?"卸下配置":"配置到主動格")+'</button>':'<span class="tag">已生效</span>')+'</div></aside>';
+    '<div class="row">'+(selStatus==="available"?'<button class="primary" data-action="learnSkill" data-id="'+selNode.id+'" type="button">'+(selLearned?"再投入 1 點":"學習 1 點")+'</button>':selStatus==="maxed"?'<span class="tag">已點滿</span>':'<button class="primary" type="button" disabled>'+nodeStatusText(selNode)+'</button>')+
+      (selLearned&&selNode.type==="active"?'<button class="primary" data-action="configSkill" data-id="'+selNode.id+'" type="button">'+(selInConfig?"卸下配置":"配置到主動格")+'</button>':selLearned?'<span class="tag">已生效</span>':"")+'</div></aside>';
   var configSlots=[0,1,2,3].map(function(i){
     var node=SKILL_NODE_BY_ID[skillTree.config[i]];
     var branch=node?supportBranchOf(state,i):null, sTier=node?supportTierFor(state,node.name):0;
