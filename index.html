@@ -179,7 +179,7 @@ header .brand{flex:0 1 auto;min-width:0}
 .chat-box{display:flex;flex-direction:column}
 .chat-list{height:18rem;overflow:auto;scrollbar-width:thin;scrollbar-gutter:stable;padding-right:.3rem;font-size:var(--fs-small)}
 .chat-msg{padding:.13rem 0;border-bottom:1px dashed var(--border);line-height:1.4;overflow-wrap:anywhere}
-.chat-msg .badge{color:var(--accent);font-weight:700}.chat-msg .chan{color:var(--accent2);font-size:var(--fs-xs)}
+.chat-msg .chat-title{color:var(--muted);font-weight:700}.chat-msg .chan{color:var(--accent2);font-size:var(--fs-xs)}
 .chat-form{display:grid;grid-template-columns:4.6rem minmax(0,1fr) auto;gap:.25rem;margin-top:.25rem}
 .chat-form input,.chat-form select{min-width:0}.chat-form button{margin:0}
 .story-chapter{border:1px solid var(--border);border-radius:7px;padding:.35rem .45rem;margin:.35rem 0;background:var(--panel2)}
@@ -1147,11 +1147,47 @@ details.stat-detail summary{cursor:pointer;font-size:12.5px;color:var(--accent2)
 .facility .enhance-inline{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .top-chip.sync-warn{font-size:13px;padding:3px 8px}
 @media(max-width:900px){.arena-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* v5.6 出城自動狩獵/裝備浮窗不消失背包右側/取消紅點/黑白完全/技能階數一致；主架構固定不偷改 */
+/* 紅點白字提醒取消：導航與待處理不再顯示數字徽章，聊天稱號改一般標籤 */
+.badge{display:none!important}
+.dot{display:none!important}
+.chat-msg .chat-title{color:var(--muted);font-weight:700}
+/* 裝備浮窗：固定右側不擋身上裝備與背包清單；滑鼠可移入浮窗操作，離開卡片後延遲消失供移動 */
+.eq-tip{position:fixed;left:auto;right:10px;top:96px;transform:none;width:min(500px,28vw);max-height:calc(100dvh - 112px);display:block;visibility:hidden;opacity:0;pointer-events:auto;transition:opacity .12s ease,visibility 0s linear .45s;z-index:300}
+.equip-card:hover .eq-tip,.equip-card:focus-within .eq-tip{visibility:visible;opacity:1;pointer-events:auto;transition-delay:0s}
+.equip-card[data-eq-source="bag"] .eq-tip{right:10px}
+.equip-card[data-eq-source="worn"] .eq-tip{right:10px}
+.gem-use-open .eq-tip{display:none!important}
+@media(max-width:1200px){.eq-tip{right:4vw;left:4vw;top:auto;bottom:8px;width:auto;max-height:calc(100dvh - 24px)}}
+/* 黑白主題完全黑白：覆蓋品質/掉落/經驗條/待處理/同步/技能/鑲嵌等硬編碼彩色 */
+html[data-theme="bw"] .q1,html[data-theme="bw"] .q2,html[data-theme="bw"] .q3,html[data-theme="bw"] .q4,html[data-theme="bw"] .q5,html[data-theme="bw"] .q6,html[data-theme="bw"] .q7{border-color:var(--border);background:var(--panel2);color:var(--text)}
+html[data-theme="bw"] .q0,html[data-theme="bw"] .q1,html[data-theme="bw"] .q2,html[data-theme="bw"] .q3,html[data-theme="bw"] .q4{color:var(--text)}
+html[data-theme="bw"] .eq-name,html[data-theme="bw"] .gem-socket-row .eq-name,html[data-theme="bw"] .eq-tip .eq-name{color:var(--text)!important}
+html[data-theme="bw"] .gem-socket-row{border-left-color:var(--border)!important}
+html[data-theme="bw"] .branch-side.left,html[data-theme="bw"] .branch-side.right{color:var(--text)}
+html[data-theme="bw"] .branch-node.level-locked .skill-node-card{border-color:var(--border)}
+html[data-theme="bw"] .talent-node-v4{border-color:#777}
+html[data-theme="bw"] .talent-node-v4 .shape.active,html[data-theme="bw"] .talent-node-v4 .shape.support,html[data-theme="bw"] .talent-node-v4 .shape.passive{color:var(--text)}
+html[data-theme="bw"] .talent-node-v4.learned{background:var(--panel2);border-color:#fff}
+html[data-theme="bw"] .talent-node-v4.maxed{border-color:#fff;box-shadow:inset 0 0 0 1px #fff}
+html[data-theme="bw"] .talent-layer.spine-learned:before{border-left-color:#fff}
+html[data-theme="bw"] .bar.exp i{background:#fff}
+html[data-theme="bw"] .loot-matrix .loot-cell.on{background:#fff!important;color:#111!important}
+html[data-theme="bw"] .loot-legend .sw{background:#fff!important}
+html[data-theme="bw"] .pri-0,html[data-theme="bw"] .pri-1,html[data-theme="bw"] .pri-2,html[data-theme="bw"] .pri-3{background:var(--panel2);color:var(--text);border:1px solid var(--border)}
+html[data-theme="bw"] .top-nav .nav-groups .pending-btn.active{background:#fff!important;color:#111!important;border-color:#fff!important}
+html[data-theme="bw"] .top-chip.sync-warn{background:var(--panel2);color:var(--text);border-color:#fff}
+html[data-theme="bw"] .sync-choice{border-color:#fff;background:var(--panel)}
+html[data-theme="bw"] .boss-pop button:disabled{background:#333!important;color:#ddd!important;border-color:#777!important}
+html[data-theme="bw"] .compare-up,html[data-theme="bw"] .compare-down{color:var(--text)!important}
+html[data-theme="bw"] .quick-bar .zero-count{color:var(--text)!important;border-color:var(--border)!important;text-decoration:underline}
+html[data-theme="bw"] .codex-item.unknown{background:var(--panel2)}
 </style>
 </head>
 <body>
 <header>
-  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v5.5（1–100F）</span></div>
+  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v5.6（1–100F）</span></div>
   <div id="topStatus" class="top-status" aria-live="polite"></div>
   <div class="row">
     <span id="clock" class="tag"></span>
@@ -1977,7 +2013,7 @@ function automationTick(state){
     }
     if(p.hp>=st0.maxHp&&p.lastZone&&p.lastZone!=="town"){
       p.pendingResupply=false; p.resupplyWarned=false; p.resupplyCooldownUntil=0;
-      p.zone=p.lastZone; p.encounterAt=0.5;
+      p.zone=p.lastZone; startAutoHunt(state,true);
       pushLog(state,"補給完成（藥水 "+p.potions+" 瓶、料理 "+foodCount(state)+" 份），自動返回第 "+p.floor+" 層"+zoneInfo(p.zone).name+"繼續狩獵。");
       return;
     }
@@ -4089,6 +4125,14 @@ function autoClearBag(state,targetCount){
       sold.map(function(e){return e.name;}).join("、")+"），魂米 +"+gain+"；鎖定／史詩以上／套裝拼圖保留。"); }
   return sold.length;
 }
+function enterZone(state,zone){
+  var p=state.player; if(!p) return false;
+  p.zone=zone; p.encounter=null; p.pendingResupply=false;
+  if(zone==="town"){ manualReturnTown(state); }
+  else if(zone==="boss"){ p.manualTownStay=false; ensureSettings(state.settings).autoSearch=true; }
+  else{ startAutoHunt(state,true); }
+  return true;
+}
 function startAutoHunt(state,spawnNow){
   var p=state.player, set=ensureSettings(state.settings);
   set.autoSearch=true;
@@ -4302,7 +4346,7 @@ function stepWorld(state,step){
     var resupplyLow=rs.autoResupply&&(p.potions<=rs.resupplyPotionBelow||
       (rs.resupplyFoodBelow>0&&foodCount(state)<=rs.resupplyFoodBelow&&rs.autoFood&&(rs.autoFood.atk||rs.autoFood.exp)));
     if(rs.autoReturn && !p.manualTownStay && !p.pendingResupply && !resupplyLow && !(state.life&&state.life.active) && p.hp>=st.maxHp && partyFull && p.lastZone && p.lastZone!=="town"){
-      p.zone=p.lastZone; p.encounterAt=0.5;
+      p.zone=p.lastZone; startAutoHunt(state,true);
       pushLog(state,"休整完畢，自動返回第 "+p.floor+" 層繼續狩獵。");
     }
   }
@@ -5039,7 +5083,7 @@ if(typeof module!=="undefined"&&module.exports){
     marketIntel:marketIntel,expPerHour:expPerHour,sourceIdFromInvite:sourceIdFromInvite,
     snapshotPower:snapshotPower,defaultArena:defaultArena,
     GEM_TYPES:GEM_TYPES,socketCount:socketCount,setBonuses:setBonuses,socketGem:socketGem,
-    unsocketGem:unsocketGem,washAffixes:washAffixes,buyGem:buyGem,buyWashStone:buyWashStone,buyEnhanceStone:buyEnhanceStone,gradeForFloor:gradeForFloor,gradeUnlockLevel:gradeUnlockLevel,gradePriceMult:gradePriceMult,townScale:townScale,townGrade:townGrade,potionPrice:potionPrice,potionHealPct:potionHealPct,gemPrice:gemPrice,washPrice:washPrice,enhanceStonePrice:enhanceStonePrice,scrollPrice:scrollPrice,monsterExpGain:monsterExpGain,monsterGoldGain:monsterGoldGain,encounterStrengthMult:encounterStrengthMult,customNpcCost:customNpcCost,recruitRefreshCost:recruitRefreshCost,recruitJoinDelaySec:recruitJoinDelaySec,recruitStatusText:recruitStatusText,npcJoined:npcJoined,manualReturnTown:manualReturnTown,startAutoHunt:startAutoHunt,autoClearBag:autoClearBag,checkStory:checkStory,gainExp:gainExp,refreshCandidatesPaid:refreshCandidatesPaid,NPC_QUALITY:NPC_QUALITY,COMMON_SKILL_DEFS:COMMON_SKILL_DEFS,
+    unsocketGem:unsocketGem,washAffixes:washAffixes,buyGem:buyGem,buyWashStone:buyWashStone,buyEnhanceStone:buyEnhanceStone,gradeForFloor:gradeForFloor,gradeUnlockLevel:gradeUnlockLevel,gradePriceMult:gradePriceMult,townScale:townScale,townGrade:townGrade,potionPrice:potionPrice,potionHealPct:potionHealPct,gemPrice:gemPrice,washPrice:washPrice,enhanceStonePrice:enhanceStonePrice,scrollPrice:scrollPrice,monsterExpGain:monsterExpGain,monsterGoldGain:monsterGoldGain,encounterStrengthMult:encounterStrengthMult,customNpcCost:customNpcCost,recruitRefreshCost:recruitRefreshCost,recruitJoinDelaySec:recruitJoinDelaySec,recruitStatusText:recruitStatusText,npcJoined:npcJoined,manualReturnTown:manualReturnTown,startAutoHunt:startAutoHunt,enterZone:enterZone,autoClearBag:autoClearBag,checkStory:checkStory,gainExp:gainExp,refreshCandidatesPaid:refreshCandidatesPaid,NPC_QUALITY:NPC_QUALITY,COMMON_SKILL_DEFS:COMMON_SKILL_DEFS,
     buyEquipment:buyEquipment,defaultWarehouse:defaultWarehouse,depositItem:depositItem,
     withdrawItem:withdrawItem,expandWarehouse:expandWarehouse,depositMaterials:depositMaterials,
     withdrawMaterials:withdrawMaterials,addMail:addMail,claimMail:claimMail,sendGift:sendGift,
@@ -5170,7 +5214,7 @@ function renderMain(){
     }else topEl.innerHTML='';
   }
   var pb=document.getElementById("pendingBadge");
-  if(pb){var pn=(state&&state.player)?pendingItems().length:0;pb.innerHTML=pn?'<span class="badge">'+pn+'</span>':"";}
+  if(pb) pb.innerHTML=""; /* v5.6 取消紅點白字提醒 */
   if(!state||(!state.player&&!state.deadInfo)){ renderCreate(app,false); return; }
   if(uiState.bossReplay&&!state.player){
     app.innerHTML='<main><div class="col" id="colCenter" style="grid-column:1/-1"><section class="panel"><h2>首領戰</h2>'+bossArenaHtml()+'</section></div></main>';
@@ -5765,7 +5809,7 @@ function ambientChatHtml(){
     "競技場影子不真死，想練招式可以去打 NPC。"
   ];
   return tops.map(function(n,i){
-    return '<div class="chat-msg"><span class="chan">[世界]</span> <span class="badge">['+esc(n.role)+']</span> <b>'+esc(n.name)+'</b>：'+esc(lines[i%lines.length])+'</div>';
+    return '<div class="chat-msg"><span class="chan">[世界]</span> <span class="chat-title">['+esc(n.role)+']</span> <b>'+esc(n.name)+'</b>：'+esc(lines[i%lines.length])+'</div>';
   }).join("");
 }
 function chatHtml(){
@@ -5780,7 +5824,7 @@ function chatHtml(){
   });
   var list=msgs.length?msgs.map(function(m){
     return '<div class="chat-msg"><span class="chan">['+({world:"世界",party:"隊伍",system:"系統"}[m.channel])+']</span> '+
-      (m.title?'<span class="badge">['+esc(m.title)+']</span> ':"")+
+      (m.title?'<span class="chat-title">['+esc(m.title)+']</span> ':"")+
       '<b>'+esc(m.author)+'</b>'+(m.character&&m.character!==m.author?'（'+esc(m.character)+'）':"")+
       '：'+esc(m.text)+'</div>';
   }).join(""):(channel==="world"?ambientChatHtml():
@@ -6017,9 +6061,9 @@ function equipCompareTipHtml(eq,actionsHtml){
   return '<div class="eq-tip" role="tooltip"><div class="eq-compare">'+col("候選裝備",eq,a)+col("目前穿戴",worn,b)+diff+'</div>'+preview+
     (actionsHtml?'<div class="eq-actions">'+actionsHtml+'</div>':"")+'</div>';
 }
-function equipCardHtml(eq,slot,actionsHtml,extraHtml){
+function equipCardHtml(eq,slot,actionsHtml,extraHtml,source){
   if(!eq) return '<div class="equip-card empty" data-slot="'+slot+'" tabindex="0" title="點此篩選背包同部位"><div class="eq-slim"><span class="slot-tag">'+(SLOT_ICON[slot]||"")+" "+SLOT_LABELS[slot]+'</span><span class="eq-meta">尚未穿戴</span></div></div>';
-  return '<div class="equip-card q'+eq.quality+'" data-slot="'+eq.slot+'" data-eq-id="'+eq.id+'" tabindex="0" aria-label="'+esc(eq.name)+'，滑鼠移上或聚焦看比較與操作"><div class="eq-slim">'+
+  return '<div class="equip-card q'+eq.quality+'" data-eq-source="'+(source||"bag")+'" data-slot="'+eq.slot+'" data-eq-id="'+eq.id+'" tabindex="0" aria-label="'+esc(eq.name)+'，滑鼠移上或聚焦看比較與操作"><div class="eq-slim">'+
     '<span class="eq-name">'+esc(eq.name)+(eq.enhance?' +'+eq.enhance:"")+(eq._stackCount>1?' <span class="stack-count">×'+eq._stackCount+'</span>':"")+'</span>'+
     '<span class="eq-meta">'+esc(eq.sub||SLOT_LABELS[eq.slot])+'・'+QUALITY[eq.quality-1].name+'・Lv'+equipLevel(eq)+'・'+eq.quality+'階</span>'+
     (eq.locked?'<span class="tag">🔒</span>':"")+'</div>'+(extraHtml||"")+equipCompareTipHtml(eq,actionsHtml)+'</div>';
@@ -6110,7 +6154,7 @@ function pendingItems(){
   items.sort(function(a,b){return a.pri-b.pri||a.id.localeCompare(b.id);});
   return items;
 }
-function badgeHtml(n){return n?'<span class="badge" aria-label="待處理 '+n+' 項">'+n+'</span>':"";}
+function badgeHtml(n){return "";} /* v5.6 取消紅點白字提醒，待處理仍可點開看 */
 function navHtml(part){
   if(part!=="group") return "";
   var items=pendingItems(), curGroup=groupOfPage(uiState.page);
@@ -6380,7 +6424,7 @@ function renderGame(app){
       if((eq.gems||[]).length) gemBtns+='<button data-action="unsocketGem" data-slot="'+slot+'" type="button">取下寶石</button>';
       gemBtns+='<button data-action="wash" data-slot="'+slot+'" type="button">洗鍊詞綴</button>';
     }
-    return equipCardHtml(eq,slot,gemBtns,"");
+    return equipCardHtml(eq,slot,gemBtns,"","worn");
   }).join("");
 var skillTree=ensureSkillTree(state);
   var mainAxis=mainAxisForStyle(p.style);
@@ -6430,7 +6474,7 @@ var skillTree=ensureSkillTree(state);
   var selInConfig=skillTree.config.indexOf(selNode.id)>=0;
   var childText=selNode.children.length?selNode.children.map(function(id){var c=SKILL_NODE_BY_ID[id];return (c.side==="left"?"左":"右")+"「"+c.name+"」Lv"+c.levelReq;}).join("／"):"末端節點";
   var detailHtml='<aside class="skill-detail" aria-label="技能說明"><h4>'+esc(selNode.name)+'</h4>'+
-    '<div class="muted">'+selNode.axisName+'・'+selNode.typeName+'・'+(selNode.depth+1)+' 階・路徑 '+(selNode.path||"根")+'</div>'+
+    '<div class="muted">'+selNode.axisName+'・'+selNode.typeName+'・樹層 '+(selNode.depth+1)+' 階'+(selNode.type==="active"?'・熟練階 '+activeSkillTier(state,selNode.name)+' 階':"")+'・路徑 '+(selNode.path||"根")+'</div>'+
     '<div class="kv"><span>投入點數</span><b>'+selPts+'／'+selNode.maxPoints+' 點（'+(selNode.type==="active"?"主技能 5 點":"副技能 3～5 點")+'）</b></div>'+
     '<div class="kv"><span>狀態</span><b>'+(nodeStatusText(selNode)||"可投入")+'</b></div>'+
     '<div class="kv"><span>目前</span><b>'+nodeEff(selNode,false)+'</b></div>'+
@@ -6443,7 +6487,7 @@ var skillTree=ensureSkillTree(state);
   var configSlots=[0,1,2,3].map(function(i){
     var node=SKILL_NODE_BY_ID[skillTree.config[i]];
     var branch=node?supportBranchOf(state,i):null, sTier=node?supportTierFor(state,node.name):0;
-    return '<div class="config-slot"><b>主動 '+(i+1)+'</b> '+(node?esc(node.name)+' <span class="muted">總 CD '+node.cd+'s・'+activeSkillTier(state,node.name)+'階・最多 '+(node.maxTargets||1)+' 隻</span>'+
+    return '<div class="config-slot"><b>主動 '+(i+1)+'</b> '+(node?esc(node.name)+' <span class="muted">總 CD '+node.cd+'s・樹層 '+(node.depth+1)+' 階・熟練階 '+activeSkillTier(state,node.name)+' 階・最多 '+(node.maxTargets||1)+' 隻</span>'+
       '<div class="capsules"><button class="capsule" data-action="supportBranch" data-slot="'+i+'" data-side="left" type="button"'+(sTier>=1?"":" disabled")+' title="插在此主動技能：施放時護盾回復">左護持・盾回'+(branch&&branch.side==="left"?" ✓":"")+'</button>'+
       '<button class="capsule" data-action="supportBranch" data-slot="'+i+'" data-side="right" type="button"'+(sTier>=1?"":" disabled")+' title="插在此主動技能：施放時增傷破勢">右破勢・增傷'+(branch&&branch.side==="right"?" ✓":"")+'</button>'+
       '<button class="capsule" data-action="moveSkill" data-id="'+node.id+'" data-dir="-1" type="button">↑</button>'+
@@ -6580,7 +6624,7 @@ var skillTree=ensureSkillTree(state);
       var filteredStacked=stackEquipment(filtered); var filteredHtml=filteredStacked.map(function(eq){
         var worn=p.equipment[eq.slot], diff=Math.round(equipScore(eq)-(worn?equipScore(worn):0));
         var cmp="";
-        return equipCardHtml(eq,eq.slot,bagActionsHtml(eq),cmp);}).join("")||'<p class="muted">此篩選分類目前沒有裝備；清除搜尋／篩選可看全部，未取得裝備只在手冊圖鑑。</p>';
+        return equipCardHtml(eq,eq.slot,bagActionsHtml(eq),cmp,"bag");}).join("")||'<p class="muted">此篩選分類目前沒有裝備；清除搜尋／篩選可看全部，未取得裝備只在手冊圖鑑。</p>';
       equipBody='<div class="bag-tools">'+searchBoxHtml("bag","搜尋背包裝備")+sortTools+
         '<button data-action="equipReplaceOnly" type="button"'+(uiState.equipReplaceOnly?' class="primary"':"")+'>'+
         (uiState.equipReplaceOnly?"✓ 只看可替換":"只看可替換")+'</button></div>'+
@@ -7258,8 +7302,7 @@ document.addEventListener("click",function(ev){
     pushLog(state,"經傳送門前往第 "+p.floor+" 層。");
   }
   else if(action==="go"){
-    p.zone=btn.getAttribute("data-zone");
-    p.encounter=null; p.pendingResupply=false;
+    enterZone(state,btn.getAttribute("data-zone"));
     if(p.zone==="town"){ manualReturnTown(state); pushLog(state,"返回 "+p.floor+"F 城鎮，自動狩獵保持開啟，不會自動跳回野外。"); }
     else{ startAutoHunt(state,true);
       pushLog(state,"前往 "+p.floor+"F "+zoneName(p.zone)+"，自動狩獵已開啟並開始搜怪。"); }
@@ -7267,7 +7310,7 @@ document.addEventListener("click",function(ev){
   else if(action==="enterBoss"){
     if(p.bossReady[p.floor]){ p.zone="boss"; p.encounter=null; p.pendingResupply=false; p.manualTownStay=false;
       pushLog(state,"進入第 "+p.floor+" 層首領房，守層首領「"+bossName(p.floor)+"」就在前方，確認後按「開打」。"); }
-    else{ p.zone="dungeon"; p.lastZone="dungeon"; p.encounter=null; p.encounterAt=0.5;
+    else{ enterZone(state,"dungeon");
       result={ok:false,msg:"首領房尚未開啟：迷宮／禁域擊倒 "+(p.dungeonKills[p.floor]||0)+"／"+dungeonKillsNeed(p.floor)+"，已帶你到迷宮累計，開啟後點頭目房節點進入再開打。"};
       pushLog(state,result.msg); }
   }
