@@ -1106,11 +1106,20 @@ details.stat-detail summary{cursor:pointer;font-size:12.5px;color:var(--accent2)
 .skill-detail .kv{grid-template-columns:64px minmax(0,1fr)}.skill-detail .kv>span{white-space:nowrap;word-break:keep-all}
 .char-stats .stat-row{display:grid;grid-template-columns:76px minmax(0,1fr);gap:6px}.char-stats .stat-row span{white-space:nowrap;word-break:keep-all}
 @media(max-width:1200px){.eq-tip{right:12px;top:auto;bottom:12px;width:min(520px,92vw);max-height:70dvh}}
+/* v5.3 BOSS紀錄第一條/浮窗底部/鑲嵌直選；主架構固定不偷改 */
+.arena-log{padding:8px 10px;box-sizing:border-box;line-height:1.6;scroll-padding-top:8px}
+.arena-log div{line-height:1.6;padding:2px 0;min-height:1.6em}
+.eq-tip{top:96px;max-height:calc(100dvh - 112px);box-sizing:border-box}
+.eq-tip .eq-actions{position:sticky;bottom:0;background:var(--panel);padding:6px 0 2px}
+.eq-total-cell{white-space:nowrap}.eq-total-cell b{white-space:nowrap}
+.eq-compare .stat-row span{white-space:nowrap;word-break:keep-all}
+.gem-socket-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px;border:1px solid var(--border);border-radius:6px;margin:4px 0}
+@media(max-width:1200px){.eq-tip{top:auto;bottom:8px;max-height:calc(100dvh - 24px)}}
 </style>
 </head>
 <body>
 <header>
-  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v5.2（1–100F）</span></div>
+  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v5.3（1–100F）</span></div>
   <div id="topStatus" class="top-status" aria-live="polite"></div>
   <div class="row">
     <span id="clock" class="tag"></span>
@@ -2008,7 +2017,8 @@ function defaultNpcMarket(){return {listings:[],wants:[],lastRefreshSec:-99999,n
 function defaultArena(){return {rating:1000,wins:0,losses:0,draws:0,day:-1,used:0,lastResult:""};}
 function defaultShared(){return {messages:[],honors:{},arenaRatings:{}};}
 function partySize(state){return 1+(state.party?state.party.length:0)+(state.shadowParty?state.shadowParty.length:0);}
-function teammateCount(state){return Math.max(0,partySize(state)-1);}
+function npcJoined(state,n){return !!(n&&n.party&&!(n.joinAt&&state.worldTimeSec<n.joinAt));}
+function teammateCount(state){var c=(state.shadowParty||[]).length;(state.party||[]).forEach(function(id){var n=npcById(state,id);if(npcJoined(state,n))c++;});return c;}
 function shadowAtk(sh){return Math.round(Math.max(10+(sh.level||1)*5,(sh.atk||0)*0.55));}
 function questMetric(state,key){
   var p=state.player, c=state.quests.counters;
@@ -2677,7 +2687,7 @@ function makeNpc(state,id){
   var level = randInt(state,1,6);
   var qr=rand(state), quality=qr<0.45?0:qr<0.75?1:qr<0.92?2:qr<0.99?3:4;
   return {id:id, name:pick(state,NPC_SURNAMES)+pick(state,NPC_GIVEN), level:level, quality:quality, potions:10,
-    style:pick(state,Object.keys(STYLES)), floor:randInt(state,1,2), role:"生活", alive:true, affection:0, party:false};
+    style:pick(state,Object.keys(STYLES)), floor:randInt(state,1,2), role:"生活", alive:true, affection:0, party:false, exp:0};
 }
 function newWorld(seed){
   var state = {
@@ -2982,7 +2992,7 @@ function playerStats(state){
   var partyAtk = 0;
   state.party.forEach(function(id){
     var n = npcById(state,id);
-    if(n && n.alive) partyAtk += Math.round(npcStats(n,state).atk*0.25); /* v4.9 隊友貢獻下修，避免低等隊友秒高怪 */
+    if(n && n.alive && npcJoined(state,n)) partyAtk += Math.round(npcStats(n,state).atk*0.25); /* v4.9 隊友貢獻下修，避免低等隊友秒高怪 */
   });
   (state.shadowParty||[]).forEach(function(sh){ partyAtk += shadowAtk(sh); });
   return {atk:Math.round(atk), def:Math.round(def), maxHp:Math.round(maxHp),
@@ -3018,8 +3028,8 @@ function gainExp(state,amount){
   else state.expLog.push({t:state.worldTimeSec,amount:gained});
   while(state.expLog.length&&state.expLog[0].t<state.worldTimeSec-3600) state.expLog.shift();
   if(state.expLog.length>720) state.expLog.splice(0,state.expLog.length-720);
-  state.party.forEach(function(id){ var n=npcById(state,id); if(!n||!n.alive) return;
-    n.exp=(n.exp||0)+Math.round(amount*0.5); /* 隊友分經驗50%，追趕但不暴衝 */
+  state.party.forEach(function(id){ var n=npcById(state,id); if(!n||!n.alive||!npcJoined(state,n)) return;
+    n.exp=(typeof n.exp==="number"?n.exp:0)+Math.max(1,Math.round(amount*0.5)); /* 隊友分經驗50%，追趕但不暴衝 */
     while(n.exp>=expNeed(n.level)){ n.exp-=expNeed(n.level); n.level++;
       pushLog(state,"隊友升級！"+n.name+" 達到 Lv"+n.level+"。"); } });
   while(p.exp >= expNeed(p.level)){
@@ -3805,6 +3815,8 @@ function registerCustomNpc(state,name,styleKey,quality){
 }
 
 /* ---------- 招募 / 商店 / 鍛造 ---------- */
+function recruitJoinDelaySec(state,n){var p=state.player;if(!p||!n)return 0;var d=Math.abs((n.floor||1)-p.floor);return d*120;}
+function recruitStatusText(state,n){var d=recruitJoinDelaySec(state,n);return d>0?((n.floor||1)+"F・戰鬥中・招募成功後約 "+Math.ceil(d/60)+" 分鐘加入隊伍"):((n.floor||1)+"F・城鎮待命・可立即加入");}
 function recruit(state,npcId,tierIdx){
   var p=state.player, n=npcById(state,npcId), treat=TREATS[tierIdx];
   if(!p||!n||!treat) return {ok:false,msg:"無效的招募。"};
@@ -3816,12 +3828,13 @@ function recruit(state,npcId,tierIdx){
   addGold(state,-cost,"購物支出");
   var rate=clamp(treat.rate + n.affection/100, 0, 0.98);
   if(rand(state)<rate){
-    n.party=true; n.affection=0; ensureNpcQuality(n); ensureNpcEquipment(state,n); if(n.potions===undefined||n.potions<10) n.potions=10; state.party.push(n.id);
+    n.party=true; n.affection=0; if(typeof n.exp!=="number")n.exp=0; ensureNpcQuality(n); ensureNpcEquipment(state,n); if(n.potions===undefined||n.potions<10) n.potions=10; state.party.push(n.id);
+    var joinDelay=recruitJoinDelaySec(state,n); n.joinAt=joinDelay?state.worldTimeSec+joinDelay:0;
     state.quests.counters.recruits++; ensureWeekly(state).social++;
-    pushLog(state,"招募成功："+n.name+"（Lv"+n.level+"）加入隊伍！");
-    pushNews(state,n.name+" 加入了 "+p.name+" 的隊伍。");
+    if(joinDelay){pushLog(state,"招募成功："+n.name+"（Lv"+n.level+"）戰鬥中，約 "+Math.ceil(joinDelay/60)+" 分鐘後加入隊伍。");}
+    else{pushLog(state,"招募成功："+n.name+"（Lv"+n.level+"）加入隊伍！");pushNews(state,n.name+" 加入了 "+p.name+" 的隊伍。");}
     refreshCandidates(state);
-    return {ok:true,msg:"招募成功"};
+    return {ok:true,msg:joinDelay?"招募成功，趕來中":"招募成功",joinDelaySec:joinDelay};
   }
   n.affection+=15;
   pushLog(state,n.name+" 婉拒了邀請，但好感提升（目前 +"+n.affection+"%）。");
@@ -3848,7 +3861,7 @@ function buyReturnScrolls(state,count){
 }
 function manualReturnTown(state){
   var p=state.player; if(!p) return;
-  ensureSettings(state.settings).autoSearch=false; /* 手動回城取消自動狩獵 */
+  /* v5.3 自動狩獵常開：手動回城不取消，manualTownStay 只擋自動返回 */
   p.manualTownStay=true; p.pendingResupply=false; p.encounter=null;
 }
 function useReturnScroll(state){
@@ -3858,7 +3871,7 @@ function useReturnScroll(state){
     return {ok:false,msg:"回城卷軸在秘境／禁域／首領房不可用，請用逃生卷軸（首領房兩者皆不可）。"};
   if((p.returnScrolls||0)<=0) return {ok:false,msg:"沒有回城卷軸，回城後到藥水店購買。"};
   p.returnScrolls--; p.lastZone=p.zone; p.zone="town"; manualReturnTown(state);
-  pushLog(state,"使用回城卷軸，返回城鎮，自動狩獵已取消。（剩 "+p.returnScrolls+" 張）");
+  pushLog(state,"使用回城卷軸，返回城鎮，自動狩獵保持開啟。（剩 "+p.returnScrolls+" 張）");
   return {ok:true,msg:"已返回城鎮"};
 }
 function buyPotions(state,count){
@@ -4161,6 +4174,7 @@ function stepWorld(state,step){
   if(state.candidateRefreshAt===undefined) state.candidateRefreshAt=state.worldTimeSec+12*3600;
   if(state.worldTimeSec>=state.candidateRefreshAt){ refreshCandidates(state);
     pushLog(state,"招募名單已自動刷新（每12小時一次）。"); }
+  (state.party||[]).forEach(function(id){var n=npcById(state,id);if(n&&n.joinAt&&state.worldTimeSec>=n.joinAt){n.joinAt=0;pushLog(state,n.name+" 已抵達，正式加入隊伍！");if(state.player)pushNews(state,n.name+" 加入了 "+state.player.name+" 的隊伍。");}});
   // 攻略組推層
   if(state.clearedFloor<CONFIG.maxFloorPrototype){
     var raidMembers=state.npcs.filter(function(n){return n.alive&&n.role==="攻略組";});
@@ -4954,7 +4968,7 @@ if(typeof module!=="undefined"&&module.exports){
     marketIntel:marketIntel,expPerHour:expPerHour,sourceIdFromInvite:sourceIdFromInvite,
     snapshotPower:snapshotPower,defaultArena:defaultArena,
     GEM_TYPES:GEM_TYPES,socketCount:socketCount,setBonuses:setBonuses,socketGem:socketGem,
-    unsocketGem:unsocketGem,washAffixes:washAffixes,buyGem:buyGem,buyWashStone:buyWashStone,buyEnhanceStone:buyEnhanceStone,gradeForFloor:gradeForFloor,gradeUnlockLevel:gradeUnlockLevel,gradePriceMult:gradePriceMult,townScale:townScale,townGrade:townGrade,potionPrice:potionPrice,potionHealPct:potionHealPct,gemPrice:gemPrice,washPrice:washPrice,enhanceStonePrice:enhanceStonePrice,scrollPrice:scrollPrice,monsterExpGain:monsterExpGain,monsterGoldGain:monsterGoldGain,encounterStrengthMult:encounterStrengthMult,customNpcCost:customNpcCost,recruitRefreshCost:recruitRefreshCost,refreshCandidatesPaid:refreshCandidatesPaid,NPC_QUALITY:NPC_QUALITY,COMMON_SKILL_DEFS:COMMON_SKILL_DEFS,
+    unsocketGem:unsocketGem,washAffixes:washAffixes,buyGem:buyGem,buyWashStone:buyWashStone,buyEnhanceStone:buyEnhanceStone,gradeForFloor:gradeForFloor,gradeUnlockLevel:gradeUnlockLevel,gradePriceMult:gradePriceMult,townScale:townScale,townGrade:townGrade,potionPrice:potionPrice,potionHealPct:potionHealPct,gemPrice:gemPrice,washPrice:washPrice,enhanceStonePrice:enhanceStonePrice,scrollPrice:scrollPrice,monsterExpGain:monsterExpGain,monsterGoldGain:monsterGoldGain,encounterStrengthMult:encounterStrengthMult,customNpcCost:customNpcCost,recruitRefreshCost:recruitRefreshCost,recruitJoinDelaySec:recruitJoinDelaySec,recruitStatusText:recruitStatusText,npcJoined:npcJoined,manualReturnTown:manualReturnTown,gainExp:gainExp,refreshCandidatesPaid:refreshCandidatesPaid,NPC_QUALITY:NPC_QUALITY,COMMON_SKILL_DEFS:COMMON_SKILL_DEFS,
     buyEquipment:buyEquipment,defaultWarehouse:defaultWarehouse,depositItem:depositItem,
     withdrawItem:withdrawItem,expandWarehouse:expandWarehouse,depositMaterials:depositMaterials,
     withdrawMaterials:withdrawMaterials,addMail:addMail,claimMail:claimMail,sendGift:sendGift,
@@ -6206,7 +6220,7 @@ function renderGame(app){
         '<button data-action="unequipMate" data-id="'+n.id+'" data-slot="'+slot+'" type="button">卸下</button>':"")+'</div></div>';
     }).join("");
     var mateHpPct=clamp(n.hpPct===undefined?100:n.hpPct,0,100), mateExpPct=clamp((n.exp||0)/expNeed(n.level)*100,0,100);
-    return '<div class="party-member"><b class="q'+npcQualityOf(n)+'">'+esc(n.name)+'・'+ns.quality.name+'</b> Lv'+n.level+' '+STYLES[n.style].name+
+    return '<div class="party-member"><b class="q'+npcQualityOf(n)+'">'+esc(n.name)+'・'+ns.quality.name+'</b> Lv'+n.level+' '+STYLES[n.style].name+(n.joinAt&&state.worldTimeSec<n.joinAt?' <span class="tag">戰鬥中・約 '+Math.max(1,Math.ceil((n.joinAt-state.worldTimeSec)/60))+' 分鐘後加入</span>':"")+
       '<div class="party-bars"><div class="party-bar-row"><span>生命</span><div class="bar hp"><i style="width:'+mateHpPct+'%"></i></div><b>'+Math.round(mateHpPct)+'%</b></div>'+
       '<div class="party-bar-row"><span>經驗</span><div class="bar exp"><i style="width:'+mateExpPct+'%"></i></div><b>'+fmtNum(n.exp||0)+'／'+fmtNum(expNeed(n.level))+'</b></div></div>'+
       '<span class="muted">攻 '+ns.atk+'・防 '+ns.def+'・戰力 '+ns.power+
@@ -6241,8 +6255,8 @@ function renderGame(app){
         return eq&&(eq.gems||[]).length<socketCount(eq);});
       gemUseHtml='<div class="group"><h3>將「'+GEM_TYPES[gk].name+'」鑲嵌到哪件裝備？</h3>'+
         (usable.length?usable.map(function(slot){var eq=p.equipment[slot];
-          return equipCardHtml(eq,slot,'<button data-action="socketGem" data-slot="'+slot+'" data-gem="'+gk+
-            '" type="button">鑲嵌到此裝備（孔 '+(eq.gems||[]).length+'／'+socketCount(eq)+'）</button>',"");
+          return '<div class="gem-socket-row"><span><b>'+esc(eq.name)+'</b> <span class="muted">'+SLOT_LABELS[slot]+'・'+QUALITY[eq.quality-1].name+'・Lv'+equipLevel(eq)+'・孔 '+(eq.gems||[]).length+'／'+socketCount(eq)+'</span></span>'+
+            '<button data-action="socketGem" data-slot="'+slot+'" data-gem="'+gk+'" type="button">鑲嵌到此裝備</button></div>';
         }).join(""):'<p class="muted">目前穿戴裝備沒有可用鑲嵌孔（Q3 以上裝備才有孔，或孔已滿）。</p>')+
         '<div class="row"><button data-action="pickGem" data-gem="" type="button">換一顆寶石</button>'+
         '<button data-action="closeGemUse" type="button">取消</button></div></div>';
@@ -6369,7 +6383,7 @@ var skillTree=ensureSkillTree(state);
       return '<button data-action="recruit" data-id="'+n.id+'" data-tier="'+i+'" type="button">'+t.name+' '+fmtNum(cost)+' 魂米（'+rate+'%）</button>';
     }).join(" ");
     ensureNpcEquipment(state,n); var ns=npcStats(n,state);
-    return '<tr><td><b class="q'+npcQualityOf(n)+'">'+esc(n.name)+'</b>'+(n.custom?' <span class="tag">自訂</span>':"")+'<br><span class="q'+npcQualityOf(n)+'">'+ns.quality.name+'品質</span></td><td>'+(n.style?STYLES[n.style].name:"-")+'<br><span class="muted">'+npcAbilityText(n)+'</span></td><td>Lv'+n.level+'<br><span class="muted">戰力 '+ns.power+'</span></td><td>生命 '+ns.hp+'・攻 '+ns.atk+'・防 '+ns.def+'<br><span class="muted">'+esc(npcGearText(n))+'<span class="potion-line">藥水 10／10 瓶</span></span></td><td>'+n.floor+'F・'+n.role+(n.affection?'・好感 +'+n.affection+'%':"")+'</td><td>'+btns+'</td></tr>';
+    return '<tr><td><b class="q'+npcQualityOf(n)+'">'+esc(n.name)+'</b>'+(n.custom?' <span class="tag">自訂</span>':"")+'<br><span class="q'+npcQualityOf(n)+'">'+ns.quality.name+'品質</span></td><td>'+(n.style?STYLES[n.style].name:"-")+'<br><span class="muted">'+npcAbilityText(n)+'</span></td><td>Lv'+n.level+'<br><span class="muted">戰力 '+ns.power+'</span></td><td>生命 '+ns.hp+'・攻 '+ns.atk+'・防 '+ns.def+'<br><span class="muted">'+esc(npcGearText(n))+'<span class="potion-line">藥水 10／10 瓶</span></span></td><td>'+esc(recruitStatusText(state,n))+(n.role==='攻略組'?'・攻略組':"")+(n.affection?'・好感 +'+n.affection+'%':"")+'</td><td>'+btns+'</td></tr>';
   }).join("");
   var candHtml='<table class="recruit-table"><thead><tr><th>名字／品質</th><th>流派／能力</th><th>等級</th><th>數據／裝備</th><th>位置／身分</th><th>請客招募</th></tr></thead><tbody>'+candRows+'</tbody></table>';
   var aliveCount=state.npcs.filter(function(n){return n.alive;}).length;
@@ -6661,7 +6675,7 @@ var skillTree=ensureSkillTree(state);
       ''+
       '<div class="row"><input id="customName" maxlength="12" placeholder="自訂 NPC 名字">'+
       '<select id="customStyle">'+Object.keys(STYLES).map(function(k){return '<option value="'+k+'">'+STYLES[k].name+'</option>';}).join("")+'</select>'+
-      '<select id="customQuality" aria-label="自創品質">'+NPC_QUALITY.map(function(q,i){return '<option value="'+i+'">'+q.name+'品質（x'+q.mult+'）'+fmtNum(customNpcCost(state,i))+' 魂米</option>';}).join("")+'</select>'+
+      '<select id="customQuality" aria-label="自創品質">'+NPC_QUALITY.map(function(q,i){return '<option value="'+i+'">'+q.name+'品質（能力 x'+q.mult+'）登錄費 '+fmtNum(customNpcCost(state,i))+' 魂米</option>';}).join("")+'</select>'+
       '<button data-action="registerNpc" type="button">登錄</button></div>'+
       '<p class="muted">請客招募，失敗累積好感。攻略組成員不可招募。隊友會真死，可再補招。'+
       '請客價依等級與品質計算（品質越好越貴）。</p>'+candHtml;
@@ -7168,7 +7182,7 @@ document.addEventListener("click",function(ev){
   else if(action==="go"){
     p.zone=btn.getAttribute("data-zone");
     p.encounter=null; p.pendingResupply=false;
-    if(p.zone==="town"){ manualReturnTown(state); pushLog(state,"返回 "+p.floor+"F 城鎮，自動狩獵已取消，不會自動跳回野外。"); }
+    if(p.zone==="town"){ manualReturnTown(state); pushLog(state,"返回 "+p.floor+"F 城鎮，自動狩獵保持開啟，不會自動跳回野外。"); }
     else{ p.manualTownStay=false; p.lastZone=p.zone; p.encounterAt=0.5;
       pushLog(state,"前往 "+p.floor+"F "+zoneName(p.zone)+"。"); }
   }
