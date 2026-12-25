@@ -13,8 +13,28 @@ html[data-theme="bw"]{--bg:#111;--panel:#1a1a1a;--panel2:#222;--text:#f2f2f2;--m
 header{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;justify-content:space-between;padding:.6rem 1rem;border-bottom:1px solid var(--border);background:var(--panel)}
 header h1{font-size:1.25rem;margin:0;letter-spacing:.15em}
 header .sub{color:var(--muted);font-size:.85rem}
-main{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr) minmax(0,340px);gap:.7rem;padding:.7rem;max-width:1500px;margin:0 auto}
-@media(max-width:980px){main{grid-template-columns:minmax(0,1fr)}}
+main{display:grid;grid-template-columns:minmax(0,18fr) minmax(0,65fr) minmax(0,17fr);gap:.7rem;padding:.7rem;max-width:1600px;margin:0 auto;align-items:start}
+.col{min-width:0;display:flex;flex-direction:column;gap:.7rem}
+.monsters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55rem;margin:.5rem 0}
+.monster{border:1px solid var(--border);border-radius:10px;padding:.6rem;background:var(--panel2);min-width:0}
+.monster.locked{outline:2px solid var(--accent);outline-offset:1px}
+.monster.dead{opacity:.45;filter:grayscale(1)}
+.monster .mname{font-weight:700;font-size:1rem}
+.locktag{color:var(--accent);font-weight:700;font-size:.8rem}
+.tabs{display:flex;gap:.3rem;flex-wrap:wrap;margin-bottom:.5rem}
+.tabs button.active{background:var(--accent);color:#141414;font-weight:700}
+.mobile-status{display:none}
+.bottomnav{display:none}
+.warn{border:1px solid var(--danger);border-radius:8px;padding:.45rem .6rem;margin:.4rem 0}
+@media(max-width:1150px){main{grid-template-columns:minmax(0,22fr) minmax(0,78fr)}#colRight{grid-column:1/-1}}
+@media(max-width:760px){
+ main{grid-template-columns:minmax(0,1fr);padding:.5rem .5rem 4.6rem}
+ #colCenter{order:1}#colLeft{order:2}#colRight{order:3;grid-column:auto}
+ .mobile-status{display:block}
+ .monsters{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .bottomnav{display:flex;position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--border);z-index:20}
+ .bottomnav button{flex:1;margin:0;border:0;border-radius:0;padding:.75rem 0;background:transparent}
+}
 section.panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:.8rem;min-width:0;overflow-wrap:anywhere}
 section.panel h2{font-size:1rem;margin:.1rem 0 .6rem;color:var(--accent)}
 section.panel h3{font-size:.92rem;margin:.8rem 0 .4rem;color:var(--accent2)}
@@ -47,7 +67,7 @@ a{color:var(--accent2)}
 </head>
 <body>
 <header>
-  <div><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界（首版 1–10F）</span></div>
+  <div><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界（v0.2，開放 1–30F）</span></div>
   <div class="row">
     <span id="clock" class="muted"></span>
     <button data-action="theme" type="button">切換黑白／彩色</button>
@@ -69,12 +89,12 @@ a{color:var(--accent2)}
 
 /* ---------- 資料表（欄位結構對齊星環資料庫，首版抽 1–10F 子集） ---------- */
 var CONFIG = {
-  schemaVersion: 1,
-  maxFloorPrototype: 10,        // 首版開放 1–10F；公式預留到 100F
+  schemaVersion: 2,
+  maxFloorPrototype: 30,        // v0.2 開放 1–30F；公式預留到 100F
   maxFloorDesign: 100,
   npcTotal: 140,
   raidSize: 24,                 // 攻略組人數
-  partyCap: 5,                  // 含主角；之後依樓層擴充（50F→8）
+  partyCapMilestones: [[20,6],[35,7],[50,8],[75,12],[90,16]], // 傳送門樓層→隊伍上限（含主角，我方補入）
   offlineCapSec: 86400,         // 離線結算上限 1 天，超過凍結
   potionHealPct: 0.40,
   potionCooldownSec: 6,
@@ -123,6 +143,23 @@ function expNeed(level){return Math.round(400*Math.pow(level,1.55));} // Lv1→2
 function bossLevel(floor){return 5 + floor*3;}
 function dungeonKillsNeed(floor){return 40 + floor*5;}
 function monsterLevel(floor,zone){return Math.max(1, floor*2 + (zone==="secret"?6:0) + (zone==="dungeon"?2:0));}
+function floorTheme(f){return FLOOR_THEMES[(f-1)%FLOOR_THEMES.length]+(f>10?"・"+Math.ceil(f/10)+"環":"");}
+function monsterName(f){return MONSTERS[(f-1)%MONSTERS.length]+(f>10?"（"+Math.ceil(f/10)+"環）":"");}
+function bossName(f){return BOSS_NAMES[(f-1)%BOSS_NAMES.length]+(f>10?"・"+Math.ceil(f/10)+"環":"");}
+function partyCapFor(portalFloor){
+  var cap=5;
+  CONFIG.partyCapMilestones.forEach(function(m){ if(portalFloor>=m[0]) cap=m[1]; });
+  return cap;
+}
+function encounterCapFor(partyCap){return 6+Math.max(0,partyCap-5);} // 隊伍上限每超過5人，遭遇上限+1
+function checkPartyCap(state){
+  var cap=partyCapFor(state.portalFloor);
+  if(cap>(state.partyCap||5)){
+    state.partyCap=cap;
+    pushNews(state,"【隊伍擴充】傳送門開啟至 "+state.portalFloor+"F，隊伍上限自動擴充為含主角 "+cap+" 人，可持續補招；遭遇怪物上限同步提升為 "+encounterCapFor(cap)+" 隻。");
+  }else if(!state.partyCap){ state.partyCap=cap; }
+  return state.partyCap;
+}
 
 /* ---------- 世界建立 ---------- */
 function makeNpc(state,id){
@@ -135,7 +172,7 @@ function newWorld(seed){
     schemaVersion: CONFIG.schemaVersion,
     rngState: seed || (Date.now()%2147483647),
     worldTimeSec: 0, lastSeenMs: Date.now(),
-    portalFloor: 1, clearedFloor: 0,
+    portalFloor: 1, clearedFloor: 0, partyCap: 5,
     raid: {targetFloor:1, progress:0, needed:10800},
     player: null, party: [], npcs: [], nextNpcId: 1,
     news: [], log: [], deathList: [],
@@ -189,7 +226,7 @@ function createPlayer(state,name,styleKey,inherit){
     gold:2000, potions:10, floor:1, zone:"town", lastZone:"field",
     equipment:{weapon:null,armor:null,trinket:null}, inventory:[],
     permBonus:{atk:0,hp:0,def:0}, kills:0, dungeonKills:{}, bossReady:{},
-    potionReadyAt:0, encounterAt:0
+    potionReadyAt:0, encounterAt:0, encounter:null
   };
   p.equipment.weapon = makeEquipment(state,"weapon",1);
   p.equipment.armor = makeEquipment(state,"armor",1);
@@ -232,28 +269,27 @@ function gainExp(state,amount){
   }
 }
 
-/* ---------- 戰鬥結算 ---------- */
-function fightOneMonster(state){
-  var p=state.player, st=playerStats(state);
-  var zone=p.zone, floor=p.floor;
+/* ---------- 戰鬥結算（怪群遭遇） ---------- */
+function spawnEncounter(state){
+  var p=state.player, zone=p.zone, floor=p.floor;
+  var cap=encounterCapFor(state.partyCap||5);
+  var actual=1+state.party.length;
+  var maxByActual=clamp(Math.round(cap*(0.3+0.7*actual/(state.partyCap||5))),1,cap);
+  if(zone==="secret") maxByActual=Math.min(cap,maxByActual+2);
+  var count=clamp(1+Math.floor(Math.pow(rand(state),1.3)*maxByActual),1,cap);
   var mlv=monsterLevel(floor,zone);
-  var mName=MONSTERS[Math.min(floor-1,MONSTERS.length-1)];
-  var mHp=90+mlv*38, mAtk=14+mlv*4.2;
-  var dps=(st.atk+st.partyAtk)*0.9;
-  var secondsToKill=Math.max(1.2, mHp/Math.max(8,dps));
-  var dmgTaken=Math.max(1,(mAtk-st.def*0.55))*secondsToKill*0.55*(0.8+rand(state)*0.5);
-  if(zone==="secret") dmgTaken*=1.35;
-  // 隊友分攤傷害，小機率隊友真死（秘境風險更高）
-  if(state.party.length){
-    dmgTaken*=0.72;
-    var deathChance = zone==="secret"?0.004:0.0006;
-    if(rand(state)<deathChance){
-      var victimId=state.party[Math.floor(rand(state)*state.party.length)];
-      killNpc(state,npcById(state,victimId),"在第 "+floor+" 層"+(zone==="secret"?"秘境":"野外")+"戰死");
-    }
+  var monsters=[];
+  for(var i=0;i<count;i++){
+    var hp=Math.round((90+mlv*38)*(0.85+rand(state)*0.35));
+    monsters.push({name:monsterName(floor),label:String.fromCharCode(65+i),level:mlv,
+      hp:hp,maxHp:hp,atk:14+mlv*4.2,alive:true});
   }
-  p.hp-=dmgTaken;
-  if(p.hp<=0){ killPlayer(state,"在第 "+floor+" 層"+(zone==="secret"?"秘境":"")+"被 Lv"+mlv+" 的"+mName+"擊倒"); return; }
+  p.encounter={zone:zone,floor:floor,monsters:monsters,targetIdx:0};
+  pushLog(state,"遭遇 "+count+" 隻 Lv"+mlv+" 的"+monsterName(floor)+"！");
+  return p.encounter;
+}
+function settleKill(state,m){
+  var p=state.player, zone=p.zone, floor=p.floor, mlv=m.level;
   p.kills++; state.stats.kills++;
   if(zone==="dungeon"){
     p.dungeonKills[floor]=(p.dungeonKills[floor]||0)+1;
@@ -267,6 +303,7 @@ function fightOneMonster(state){
   var goldGain=Math.round((6+mlv*2.2)*(zone==="secret"?3:1)*(0.8+rand(state)*0.6));
   p.gold+=goldGain;
   gainExp(state,expGain);
+  pushLog(state,"擊倒 "+m.name+" "+m.label+"（經驗 +"+expGain+"、金幣 +"+goldGain+"）");
   if(rand(state)<(zone==="secret"?0.16:0.09)){
     var slot=pick(state,["weapon","armor","trinket"]);
     var eq=makeEquipment(state,slot,floor);
@@ -275,11 +312,43 @@ function fightOneMonster(state){
       if(p.equipment[slot]) p.inventory.push(p.equipment[slot]);
       p.equipment[slot]=eq;
       pushLog(state,"自動換裝："+eq.name);
-    }else{
-      p.inventory.push(eq);
+    }else{ p.inventory.push(eq); }
+  }
+}
+function combatRound(state){
+  var p=state.player; if(!p||p.zone==="town") return;
+  var st=playerStats(state);
+  if(!p.encounter||!p.encounter.monsters.some(function(m){return m.alive;})) spawnEncounter(state);
+  var enc=p.encounter;
+  // 隊伍依序攻擊鎖定目標（第一隻存活怪）
+  var target=enc.monsters.find(function(m){return m.alive;});
+  enc.targetIdx=enc.monsters.indexOf(target);
+  var dmg=(st.atk+st.partyAtk)*0.9*2.5*(0.85+rand(state)*0.4);
+  target.hp-=dmg;
+  if(target.hp<=0){ target.hp=0; target.alive=false; settleKill(state,target); }
+  var alive=enc.monsters.filter(function(m){return m.alive;});
+  enc.targetIdx=alive.length?enc.monsters.indexOf(alive[0]):-1;
+  // 存活怪物分別攻擊隊伍成員
+  var dmgTaken=0;
+  alive.forEach(function(m){
+    var d=Math.max(1,(m.atk-st.def*0.55))*0.55*(0.8+rand(state)*0.5);
+    if(p.zone==="secret") d*=1.35;
+    dmgTaken+=d;
+  });
+  if(state.party.length){
+    dmgTaken*=0.72;
+    var deathChance=(p.zone==="secret"?0.002:0.0003)*Math.max(1,alive.length);
+    if(alive.length&&rand(state)<deathChance){
+      var victimId=state.party[Math.floor(rand(state)*state.party.length)];
+      killNpc(state,npcById(state,victimId),"在第 "+p.floor+" 層"+(p.zone==="secret"?"秘境":"野外")+"戰死");
     }
   }
-  // 喝藥與回城門檻
+  p.hp-=dmgTaken;
+  if(p.hp<=0){
+    var killer=alive[0]||target;
+    killPlayer(state,"在第 "+p.floor+" 層"+(p.zone==="secret"?"秘境":"")+"被 Lv"+killer.level+" 的"+killer.name+"擊倒");
+    return;
+  }
   var hpPct=p.hp/st.maxHp*100;
   if(hpPct<state.settings.potionPct && p.potions>0 && state.worldTimeSec>=p.potionReadyAt){
     p.potions--; p.hp=Math.min(st.maxHp,p.hp+st.maxHp*CONFIG.potionHealPct);
@@ -288,7 +357,7 @@ function fightOneMonster(state){
     hpPct=p.hp/st.maxHp*100;
   }
   if(hpPct<state.settings.retreatPct){
-    p.lastZone=zone; p.zone="town";
+    p.lastZone=p.zone; p.zone="town"; p.encounter=null;
     pushLog(state,"生命過低，自動撤回城鎮休整。");
   }
 }
@@ -297,14 +366,19 @@ function challengeBoss(state){
   var floor=p.floor;
   if(!p.bossReady[floor]) return {ok:false,msg:"首領房尚未開啟（迷宮擊倒 "+(p.dungeonKills[floor]||0)+"／"+dungeonKillsNeed(floor)+"）。"};
   var st=playerStats(state), blv=bossLevel(floor);
-  var bossHp=900+blv*260, bossAtk=26+blv*5.5;
+  var guards=(state.partyCap||5)>=12?2:(state.partyCap||5)>=8?1:0;
+  var guardHpEach=300+blv*80;
+  var bossHp=900+blv*260+guards*guardHpEach, bossAtk=26+blv*5.5;
   var dps=(st.atk+st.partyAtk)*0.9;
   var rounds=0;
-  pushLog(state,"首領戰開始：第 "+floor+" 層「"+BOSS_NAMES[floor-1]+"」Lv"+blv+"（首領房禁止自動逃跑）");
+  var encMonsters=[{name:bossName(floor),label:"首領",level:blv,hp:900+blv*260,maxHp:900+blv*260,atk:bossAtk,alive:true}];
+  for(var g=0;g<guards;g++) encMonsters.push({name:"首領護衛",label:String.fromCharCode(65+g),level:blv-1,hp:guardHpEach,maxHp:guardHpEach,atk:18+blv*3,alive:true});
+  p.encounter={zone:"boss",floor:floor,monsters:encMonsters,targetIdx:0};
+  pushLog(state,"首領戰開始：第 "+floor+" 層「"+bossName(floor)+"」Lv"+blv+(guards?"（護衛 "+guards+" 隻）":"")+"（首領房禁止自動逃跑）");
   while(bossHp>0 && p.hp>0 && rounds<60){
     rounds++;
     bossHp-=dps*(0.85+rand(state)*0.4);
-    var dmg=Math.max(2,(bossAtk-st.def*0.5))*(state.party.length?0.75:1)*(0.8+rand(state)*0.5);
+    var dmg=Math.max(2,(bossAtk-st.def*0.5))*(state.party.length?0.75:1)*(1+guards*0.25)*(0.8+rand(state)*0.5);
     if(rounds%5===0){ dmg*=1.6; pushLog(state,"首領進入狂暴階段，重擊全隊！"); }
     p.hp-=dmg;
     if(p.hp/st.maxHp*100<state.settings.potionPct && p.potions>0 && state.worldTimeSec>=p.potionReadyAt){
@@ -316,7 +390,8 @@ function challengeBoss(state){
         "在第 "+floor+" 層首領戰中戰死");
     }
   }
-  if(p.hp<=0){ killPlayer(state,"在第 "+floor+" 層首領戰中被「"+BOSS_NAMES[floor-1]+"」擊倒"); return {ok:true,msg:"戰死"}; }
+  if(p.hp<=0){ killPlayer(state,"在第 "+floor+" 層首領戰中被「"+bossName(floor)+"」擊倒"); return {ok:true,msg:"戰死"}; }
+  encMonsters.forEach(function(m){m.hp=0;m.alive=false;});
   p.bossReady[floor]=false; p.dungeonKills[floor]=0;
   var firstKill = floor>state.clearedFloor;
   var bounty=Math.round((800+floor*600)*(firstKill?4:1));
@@ -331,14 +406,15 @@ function challengeBoss(state){
     state.stats.firstKills++;
     var kinds=["atk","hp","def"], kind=kinds[floor%3];
     p.permBonus[kind]+=0.005;
-    pushNews(state,"【首殺】"+p.name+" 親手擊敗第 "+floor+" 層首領「"+BOSS_NAMES[floor-1]+"」，傳送門開啟至第 "+state.portalFloor+" 層！永久加成 +0.5%。");
+    pushNews(state,"【首殺】"+p.name+" 親手擊敗第 "+floor+" 層首領「"+bossName(floor)+"」，傳送門開啟至第 "+state.portalFloor+" 層！永久加成 +0.5%。");
+    checkPartyCap(state);
     if(state.raid.targetFloor<=floor){ state.raid.targetFloor=floor+1; state.raid.progress=0; state.raid.needed=raidNeeded(floor+1); }
   }else{
     pushNews(state,p.name+" 再次擊敗第 "+floor+" 層首領。");
   }
   return {ok:true,msg:"勝利"};
 }
-function raidNeeded(floor){return 7200 + floor*3600;} // 攻略組推一層約 3 小時起，逐層變慢（慢節奏）
+function raidNeeded(floor){return 9000 + floor*4500;} // 攻略組推層逐層變慢，離線 1 天約推進數層、不推滿 30F
 
 /* ---------- 死亡與繼承 ---------- */
 function killNpc(state,n,cause){
@@ -379,7 +455,7 @@ function recruit(state,npcId,tierIdx){
   if(!p||!n||!treat) return {ok:false,msg:"無效的招募。"};
   if(n.role==="攻略組") return {ok:false,msg:n.name+" 是攻略組成員，推層期間不可招募。"};
   if(!n.alive||n.party) return {ok:false,msg:"對方無法加入。"};
-  if(state.party.length+1>=CONFIG.partyCap) return {ok:false,msg:"隊伍已滿（上限含主角 "+CONFIG.partyCap+" 人）。"};
+  if(state.party.length+1>=(state.partyCap||5)) return {ok:false,msg:"隊伍已滿（上限含主角 "+(state.partyCap||5)+" 人）。"};
   var cost=Math.round(treat.costPerLevel*n.level*state.market.factor);
   if(p.gold<cost) return {ok:false,msg:"金幣不足，請客需要 "+cost+"。"};
   p.gold-=cost;
@@ -440,7 +516,7 @@ function tick(state,dt){
     if(state.player && state.player.zone!=="town"){
       state.player.encounterAt-=step;
       if(state.player.encounterAt<=0){
-        fightOneMonster(state);
+        combatRound(state);
         if(state.player) state.player.encounterAt=2.5;
       }
     }
@@ -466,7 +542,8 @@ function stepWorld(state,step){
       var f=state.raid.targetFloor;
       state.clearedFloor=Math.max(state.clearedFloor,f);
       state.portalFloor=Math.min(CONFIG.maxFloorPrototype,f+1);
-      pushNews(state,"【攻略組】擊敗第 "+f+" 層首領「"+BOSS_NAMES[f-1]+"」，傳送門開啟至第 "+state.portalFloor+" 層！");
+      pushNews(state,"【攻略組】擊敗第 "+f+" 層首領「"+bossName(f)+"」，傳送門開啟至第 "+state.portalFloor+" 層！");
+      checkPartyCap(state);
       raidMembers.forEach(function(n){ if(rand(state)<0.5) n.level++; n.floor=state.portalFloor; });
       state.raid.targetFloor=f+1; state.raid.progress=0; state.raid.needed=raidNeeded(f+1);
     }
@@ -517,6 +594,23 @@ function settleOffline(state,nowMs){
   return state.offlineSummary;
 }
 
+/* ---------- 存檔遷移（v0.1 schemaVersion 1 → v0.2 schemaVersion 2） ---------- */
+function migrateSave(data){
+  if(!data||typeof data!=="object") return null;
+  if(data.schemaVersion===1){
+    data.schemaVersion=2;
+    data.partyCap=partyCapFor(data.portalFloor||1);
+    if(data.player&&!data.player.encounter) data.player.encounter=null;
+    if(!data.settings) data.settings={potionPct:60,retreatPct:25,autoEquip:true,autoReturn:true,paused:false};
+    return data;
+  }
+  if(data.schemaVersion===CONFIG.schemaVersion){
+    if(!data.partyCap) data.partyCap=partyCapFor(data.portalFloor||1);
+    return data;
+  }
+  return null;
+}
+
 /* ---------- 存檔 adapter（私服接口預留） ---------- */
 var SAVE_KEY="xing_huan_zhi_ta_save_v1";
 var LocalStorageAdapter={
@@ -539,7 +633,9 @@ if(typeof module!=="undefined"&&module.exports){
   module.exports={CONFIG:CONFIG,STYLES:STYLES,TREATS:TREATS,newWorld:newWorld,createPlayer:createPlayer,
     tick:tick,recruit:recruit,buyPotions:buyPotions,enhance:enhance,challengeBoss:challengeBoss,
     killPlayer:killPlayer,offlineSeconds:offlineSeconds,settleOffline:settleOffline,
-    playerStats:playerStats,expNeed:expNeed,npcById:npcById,refreshCandidates:refreshCandidates};
+    playerStats:playerStats,expNeed:expNeed,npcById:npcById,refreshCandidates:refreshCandidates,
+    partyCapFor:partyCapFor,encounterCapFor:encounterCapFor,spawnEncounter:spawnEncounter,combatRound:combatRound,
+    checkPartyCap:checkPartyCap,migrateSave:migrateSave,bossName:bossName,floorTheme:floorTheme};
 }
 
 /* ============================================================
@@ -547,6 +643,7 @@ if(typeof module!=="undefined"&&module.exports){
    ============================================================ */
 if(typeof document!=="undefined"){
 var state=null;
+var uiState={infoTab:"news",open:{},logExpanded:false};
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function save(){ if(state){state.lastSeenMs=Date.now(); Storage.save(state);} }
 function applyTheme(){
@@ -591,6 +688,28 @@ function feedHtml(list){
     return "<li><span class='muted'>"+fmtTime(e.t)+"</span> "+esc(e.msg)+"</li>";
   }).join("")+"</ul>";
 }
+function monsterCardsHtml(){
+  var p=state.player, enc=p.encounter;
+  if(p.zone==="town") return '<p class="muted">你在城鎮休整中。前往野外、迷宮或秘境就會遭遇怪群。</p>';
+  if(!enc||!enc.monsters.length) return '<p class="muted">正在尋找敵人……</p>';
+  var alive=enc.monsters.filter(function(m){return m.alive;}).length;
+  var cards=enc.monsters.map(function(m,i){
+    var pct=clamp(m.hp/m.maxHp*100,0,100);
+    var locked=m.alive&&i===enc.targetIdx;
+    return '<div class="monster'+(locked?" locked":"")+(m.alive?"":" dead")+'">'+
+      '<div class="mname">'+esc(m.name)+' '+esc(m.label)+' <span class="tag">Lv'+m.level+'</span></div>'+
+      (locked?'<div class="locktag">◎ 鎖定攻擊中</div>':"")+
+      (m.alive?"":'<div><b>擊倒</b></div>')+
+      '<div class="bar hp"><i style="width:'+pct+'%"></i></div>'+
+      '<div class="muted">HP '+Math.ceil(m.hp)+'／'+m.maxHp+'</div></div>';
+  }).join("");
+  return '<h3>敵人 '+alive+'／'+enc.monsters.length+'（'+p.floor+'F '+zoneName(p.zone)+'）</h3><div class="monsters">'+cards+'</div>';
+}
+function collapsible(key,title,inner){
+  var open=!!uiState.open[key];
+  return '<h3><button data-action="toggle" data-key="'+key+'" type="button">'+(open?"▾ ":"▸ ")+title+'</button></h3>'+
+    (open?inner:"");
+}
 function renderGame(app){
   var p=state.player, st=playerStats(state);
   var hpPct=clamp(p.hp/st.maxHp*100,0,100), expPct=clamp(p.exp/expNeed(p.level)*100,0,100);
@@ -608,7 +727,7 @@ function renderGame(app){
   var raidPct=clamp(state.raid.progress/state.raid.needed*100,0,100);
   var floorOptions="";
   for(var f=1;f<=state.portalFloor;f++){
-    floorOptions+='<option value="'+f+'"'+(f===p.floor?" selected":"")+'>'+f+'F '+FLOOR_THEMES[f-1]+'</option>';
+    floorOptions+='<option value="'+f+'"'+(f===p.floor?" selected":"")+'>'+f+'F '+floorTheme(f)+'</option>';
   }
   var candHtml=state.candidates.map(function(id){
     var n=npcById(state,id); if(!n||!n.alive||n.party) return "";
@@ -626,65 +745,94 @@ function renderGame(app){
     .map(function(n){return '<div class="kv"><span>'+esc(n.name)+' <span class="tag">'+n.role+'</span></span><b>Lv'+n.level+'・'+n.floor+'F</b></div>';}).join("");
   var summaryHtml="";
   if(state.offlineSummary){
-    var s=state.offlineSummary;
-    summaryHtml='<section class="panel"><h2>離線結算</h2><p>你離開了 '+Math.round(s.secs/60)+' 分鐘'+(s.capped?"（超過 1 天的部分已凍結，不補算）":"")+
-      '。傳送門 '+s.portalBefore+'F → '+s.portalAfter+'F；等級 '+(s.levelBefore||"—")+' → '+(s.levelAfter||"—")+
-      '；掛機擊倒 '+s.kills+' 隻；金幣變化 '+(s.goldGain>=0?"+":"")+s.goldGain+'。</p>'+
+    var sm=state.offlineSummary;
+    summaryHtml='<section class="panel"><h2>離線結算</h2><p>你離開了 '+Math.round(sm.secs/60)+' 分鐘'+(sm.capped?"（超過 1 天的部分已凍結，不補算）":"")+
+      '。傳送門 '+sm.portalBefore+'F → '+sm.portalAfter+'F；等級 '+(sm.levelBefore||"—")+' → '+(sm.levelAfter||"—")+
+      '；掛機擊倒 '+sm.kills+' 隻；金幣變化 '+(sm.goldGain>=0?"+":"")+sm.goldGain+'。</p>'+
       '<button data-action="closeSummary" type="button">知道了</button></section>';
   }
-  app.innerHTML='<main>'+
-  '<div><section class="panel"><h2>'+esc(p.name)+'（'+STYLES[p.style].name+'）Lv'+p.level+'</h2>'+
+  var warnHtml="";
+  if(hpPct<state.settings.retreatPct+10&&p.zone!=="town")
+    warnHtml='<div class="warn danger">⚠ 生命偏低（'+Math.round(hpPct)+'%），接近回城門檻 '+state.settings.retreatPct+'%。</div>';
+  else if(p.potions===0&&p.zone!=="town")
+    warnHtml='<div class="warn danger">⚠ 藥水用完了，回城補給吧。</div>';
+  var infoTabs=[["news","世界新聞"],["society","社會"],["deaths","死亡名單"]].map(function(t){
+    return '<button data-action="infoTab" data-tab="'+t[0]+'" type="button"'+(uiState.infoTab===t[0]?' class="active"':"")+'>'+t[1]+'</button>';
+  }).join("");
+  var infoBody="";
+  if(uiState.infoTab==="news") infoBody=feedHtml(state.news.slice(0,40));
+  else if(uiState.infoTab==="society")
+    infoBody='<p class="muted">存活 '+aliveCount+'／140，攻略組 '+raidCount+' 人</p>'+topNpc;
+  else infoBody=state.deathList.slice(0,15).map(function(d){
+      return '<div class="kv"><span>'+esc(d.name)+' Lv'+d.level+'</span><b class="muted">'+esc(d.cause)+'</b></div>';
+    }).join("")||'<p class="muted">尚無人死亡。</p>';
+  var logCount=uiState.logExpanded?40:5;
+  var leftHtml='<section class="panel" id="secChar"><h2>'+esc(p.name)+' Lv'+p.level+'</h2>'+
+    '<div class="muted">'+STYLES[p.style].name+'・'+p.floor+'F '+floorTheme(p.floor)+'・'+zoneName(p.zone)+'</div>'+
     '<div class="kv"><span>生命</span><b>'+Math.ceil(p.hp)+'／'+st.maxHp+'</b></div><div class="bar hp"><i style="width:'+hpPct+'%"></i></div>'+
     '<div class="kv"><span>經驗</span><b>'+p.exp+'／'+expNeed(p.level)+'</b></div><div class="bar"><i style="width:'+expPct+'%"></i></div>'+
     '<div class="kv"><span>攻擊／防禦</span><b>'+st.atk+'（隊友 +'+st.partyAtk+'）／'+st.def+'</b></div>'+
-    '<div class="kv"><span>金幣</span><b>'+p.gold+'</b></div>'+
-    '<div class="kv"><span>藥水</span><b>'+p.potions+' 瓶</b></div>'+
-    '<div class="kv"><span>位置</span><b>'+p.floor+'F '+FLOOR_THEMES[p.floor-1]+'・'+zoneName(p.zone)+'</b></div>'+
+    '<div class="kv"><span>金幣／藥水</span><b>'+p.gold+'／'+p.potions+' 瓶</b></div>'+
     '<div class="kv"><span>擊倒</span><b>'+p.kills+' 隻</b></div>'+
-    '<h3>裝備</h3>'+equipHtml+
-    '<h3>背包（'+p.inventory.length+'）</h3>'+invHtml+
-    '<button data-action="sell" type="button">出售背包裝備</button>'+
-    '<h3>隊伍（'+(state.party.length+1)+'／'+CONFIG.partyCap+'）</h3>'+partyHtml+
-    '<h3>風險設定</h3>'+
-    '<p><label>喝藥門檻 <input type="number" id="potionPct" min="5" max="95" value="'+state.settings.potionPct+'"> %</label></p>'+
-    '<p><label>回城門檻 <input type="number" id="retreatPct" min="1" max="90" value="'+state.settings.retreatPct+'"> %</label></p>'+
-    '<p><label><input type="checkbox" id="autoEquip" '+(state.settings.autoEquip?"checked":"")+'> 掉裝自動換裝</label> '+
-    '<label><input type="checkbox" id="autoReturn" '+(state.settings.autoReturn?"checked":"")+'> 休整後自動返回</label></p>'+
-    '<h3>存檔</h3><div class="row"><button data-action="export" type="button">匯出 JSON</button>'+
-    '<button data-action="import" type="button">匯入 JSON</button>'+
-    '<button data-action="deleteSave" type="button">刪除存檔</button></div>'+
-    '<input type="file" id="importFile" accept="application/json" hidden>'+
-    '</section></div>'+
-  '<div>'+summaryHtml+'<section class="panel"><h2>冒險</h2>'+
-    '<div class="kv"><span>傳送門開放</span><b>至 '+state.portalFloor+'F（已攻略 '+state.clearedFloor+'F）</b></div>'+
-    '<div class="kv"><span>攻略組進度</span><b>推進 '+state.raid.targetFloor+'F 首領</b></div>'+
+    '<h3>隊伍（'+(state.party.length+1)+'／'+(state.partyCap||5)+'）</h3>'+partyHtml+
+    '<h3>任務摘要</h3>'+
+    '<div class="kv"><span>攻略組推進</span><b>'+state.raid.targetFloor+'F 首領</b></div>'+
     '<div class="bar"><i style="width:'+raidPct+'%"></i></div>'+
-    '<p><label>樓層 <select id="floorSel">'+floorOptions+'</select></label></p>'+
-    '<div class="row"><button data-action="go" data-zone="town" type="button">回城鎮</button>'+
+    '<div class="kv"><span>傳送門</span><b>至 '+state.portalFloor+'F（已攻略 '+state.clearedFloor+'F）</b></div>'+
+    collapsible("equip","裝備與背包（"+p.inventory.length+"）",equipHtml+invHtml+
+      '<button data-action="sell" type="button">出售背包裝備</button>')+
+    collapsible("risk","風險設定",
+      '<p><label>喝藥門檻 <input type="number" id="potionPct" min="5" max="95" value="'+state.settings.potionPct+'"> %</label></p>'+
+      '<p><label>回城門檻 <input type="number" id="retreatPct" min="1" max="90" value="'+state.settings.retreatPct+'"> %</label></p>'+
+      '<p><label><input type="checkbox" id="autoEquip" '+(state.settings.autoEquip?"checked":"")+'> 掉裝自動換裝</label> '+
+      '<label><input type="checkbox" id="autoReturn" '+(state.settings.autoReturn?"checked":"")+'> 休整後自動返回</label></p>')+
+    collapsible("save","存檔",
+      '<div class="row"><button data-action="export" type="button">匯出 JSON</button>'+
+      '<button data-action="import" type="button">匯入 JSON</button>'+
+      '<button data-action="deleteSave" type="button">刪除存檔</button></div>'+
+      '<input type="file" id="importFile" accept="application/json" hidden>')+
+    '</section>';
+  var centerHtml=summaryHtml+'<section class="panel" id="secBattle">'+
+    '<div class="mobile-status"><b>'+esc(p.name)+' Lv'+p.level+'</b> <span class="muted">'+p.floor+'F '+zoneName(p.zone)+'・隊伍 '+(state.party.length+1)+'／'+(state.partyCap||5)+'</span>'+
+    '<div class="bar hp"><i style="width:'+hpPct+'%"></i></div>'+
+    '<div class="muted">HP '+Math.ceil(p.hp)+'／'+st.maxHp+'・金幣 '+p.gold+'・藥水 '+p.potions+'</div></div>'+
+    '<h2>冒險</h2>'+warnHtml+
+    '<div class="row"><label>樓層 <select id="floorSel">'+floorOptions+'</select></label>'+
+    '<button data-action="go" data-zone="town" type="button">回城鎮</button>'+
     '<button data-action="go" data-zone="field" type="button">野外狩獵</button>'+
-    '<button data-action="go" data-zone="dungeon" type="button">迷宮（開首領房）</button>'+
-    '<button data-action="go" data-zone="secret" type="button">秘境（高風險高報酬）</button></div>'+
+    '<button data-action="go" data-zone="dungeon" type="button">迷宮</button>'+
+    '<button data-action="go" data-zone="secret" type="button">秘境（高風險）</button></div>'+
+    monsterCardsHtml()+
     '<p class="muted">迷宮擊倒進度 '+p.floor+'F：'+(p.dungeonKills[p.floor]||0)+'／'+dungeonKillsNeed(p.floor)+
-    (p.bossReady[p.floor]?'　<b>首領房已開啟！</b>':"")+'</p>'+
-    '<button class="primary" data-action="boss" type="button" '+(p.zone==="dungeon"&&p.bossReady[p.floor]?"":"disabled")+'>親自挑戰 '+p.floor+'F 首領「'+BOSS_NAMES[p.floor-1]+'」Lv'+bossLevel(p.floor)+'</button>'+
+    (p.bossReady[p.floor]?'　<b>首領房已開啟！</b>':"")+'　遭遇上限 '+encounterCapFor(state.partyCap||5)+' 隻（隨隊伍上限提升）</p>'+
+    '<button class="primary" data-action="boss" type="button" '+(p.zone==="dungeon"&&p.bossReady[p.floor]?"":"disabled")+'>親自挑戰 '+p.floor+'F 首領「'+bossName(p.floor)+'」Lv'+bossLevel(p.floor)+'</button>'+
     '<p class="muted">首領房禁止自動逃跑，戰死即真死。親手首殺有 4 倍賞金與永久加成；也可以等攻略組推開傳送門蹭門上樓。</p>'+
-    '<h3>城鎮設施</h3>'+
-    '<div class="kv"><span>藥水市價（供需浮動）</span><b>'+potionPrice(state)+' 金／瓶（x'+state.market.factor.toFixed(2)+'）</b></div>'+
-    '<div class="row"><button data-action="buyPotion" data-count="1" type="button">買藥水 x1</button>'+
-    '<button data-action="buyPotion" data-count="10" type="button">買藥水 x10</button></div>'+
-    '<div class="row"><button data-action="enhance" data-slot="weapon" type="button">強化武器</button>'+
-    '<button data-action="enhance" data-slot="armor" type="button">強化防具</button></div>'+
-    '<p class="muted">強化 +1～+5 必成；+6 起有機率失敗降級、不爆裝，上限 +10。</p>'+
-    '<h3>招募登塔者 <button data-action="refreshCand" type="button">換一批</button></h3>'+
-    '<p class="muted">請客招募，失敗累積好感。攻略組成員推層期間不可招募。隊友會真死，可再補招。</p>'+candHtml+
-    '</section></div>'+
-  '<div><section class="panel"><h2>世界新聞</h2>'+feedHtml(state.news.slice(0,40))+
-    '<h3>登塔者社會（存活 '+aliveCount+'／140，攻略組 '+raidCount+' 人）</h3>'+topNpc+
-    '<h3>死亡名單</h3>'+(state.deathList.slice(0,10).map(function(d){
-      return '<div class="kv"><span>'+esc(d.name)+' Lv'+d.level+'</span><b class="muted">'+esc(d.cause)+'</b></div>';
-    }).join("")||'<p class="muted">尚無人死亡。</p>')+
-    '</section><section class="panel"><h2>戰鬥紀錄</h2>'+feedHtml(state.log.slice(0,40))+'</section></div>'+
-  '</main>';
+    collapsible("town","城鎮設施（商店／鍛造）",
+      '<div class="kv"><span>藥水市價（供需浮動）</span><b>'+potionPrice(state)+' 金／瓶（x'+state.market.factor.toFixed(2)+'）</b></div>'+
+      '<div class="row"><button data-action="buyPotion" data-count="1" type="button">買藥水 x1</button>'+
+      '<button data-action="buyPotion" data-count="10" type="button">買藥水 x10</button></div>'+
+      '<div class="row"><button data-action="enhance" data-slot="weapon" type="button">強化武器</button>'+
+      '<button data-action="enhance" data-slot="armor" type="button">強化防具</button></div>'+
+      '<p class="muted">強化 +1～+5 必成；+6 起有機率失敗降級、不爆裝，上限 +10。商店、鍛造、招募限城鎮進行。</p>')+
+    collapsible("recruit","招募登塔者",
+      '<p class="muted">請客招募，失敗累積好感。攻略組成員不可招募。隊友會真死，可再補招。'+
+      ' <button data-action="refreshCand" type="button">換一批</button></p>'+candHtml)+
+    '<h3>戰鬥紀錄 <button data-action="logExpand" type="button">'+(uiState.logExpanded?"收合":"展開")+'</button></h3>'+
+    feedHtml(state.log.slice(0,logCount))+
+    '</section>';
+  var rightHtml='<section class="panel" id="secInfo"><h2>情報中心</h2>'+
+    '<div class="tabs">'+infoTabs+'</div>'+infoBody+'</section>';
+  app.innerHTML='<main>'+
+    '<div class="col" id="colLeft">'+leftHtml+'</div>'+
+    '<div class="col" id="colCenter">'+centerHtml+'</div>'+
+    '<div class="col" id="colRight">'+rightHtml+'</div>'+
+    '</main>'+
+    '<nav class="bottomnav">'+
+    '<button data-action="nav" data-target="secBattle" type="button">冒險</button>'+
+    '<button data-action="nav" data-target="secBattle" type="button">地圖</button>'+
+    '<button data-action="nav" data-target="secChar" type="button">角色</button>'+
+    '<button data-action="nav" data-target="secChar" data-open="equip" type="button">背包</button>'+
+    '<button data-action="nav" data-target="secInfo" type="button">更多</button></nav>';
   bindImport(); bindSettings();
 }
 function bindSettings(){
@@ -697,6 +845,7 @@ function bindSettings(){
   var fs=document.getElementById("floorSel");
   if(fs) fs.onchange=function(){
     state.player.floor=clamp(parseInt(fs.value,10)||1,1,state.portalFloor);
+    state.player.encounter=null;
     pushLog(state,"經傳送門前往第 "+state.player.floor+" 層。"); save(); render();
   };
 }
@@ -707,8 +856,8 @@ function bindImport(){
     var reader=new FileReader();
     reader.onload=function(){
       try{
-        var data=JSON.parse(reader.result);
-        if(!data||data.schemaVersion!==CONFIG.schemaVersion) throw new Error("版本不符");
+        var data=migrateSave(JSON.parse(reader.result));
+        if(!data) throw new Error("版本不符");
         state=data; settleOffline(state,Date.now()); save(); render();
         alert("存檔匯入成功。");
       }catch(e){ alert("匯入失敗：檔案不是有效的星環之塔存檔。"); }
@@ -756,10 +905,21 @@ document.addEventListener("click",function(ev){
   }
   if(action==="import"){ var f=document.getElementById("importFile"); if(f) f.click(); return; }
   if(action==="closeSummary"){ state.offlineSummary=null; save(); render(); return; }
+  if(action==="infoTab"){ uiState.infoTab=btn.getAttribute("data-tab"); render(); return; }
+  if(action==="toggle"){ var k=btn.getAttribute("data-key"); uiState.open[k]=!uiState.open[k]; render(); return; }
+  if(action==="logExpand"){ uiState.logExpanded=!uiState.logExpanded; render(); return; }
+  if(action==="nav"){
+    var openKey=btn.getAttribute("data-open");
+    if(openKey&&!uiState.open[openKey]){ uiState.open[openKey]=true; render(); }
+    var el=document.getElementById(btn.getAttribute("data-target"));
+    if(el) el.scrollIntoView({behavior:"smooth",block:"start"});
+    return;
+  }
   if(!state.player) return;
   var p=state.player, result=null;
   if(action==="go"){
     p.zone=btn.getAttribute("data-zone");
+    p.encounter=null;
     if(p.zone!=="town"){ p.lastZone=p.zone; p.encounterAt=0.5; }
     pushLog(state,"前往 "+p.floor+"F "+zoneName(p.zone)+"。");
   }
@@ -790,8 +950,8 @@ document.addEventListener("click",function(ev){
   save(); render();
 });
 applyTheme();
-state=Storage.load();
-if(state&&state.schemaVersion===CONFIG.schemaVersion){
+state=migrateSave(Storage.load());
+if(state){
   settleOffline(state,Date.now());
 }else{
   state=newWorld();
