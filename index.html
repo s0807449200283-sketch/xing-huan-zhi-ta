@@ -1264,11 +1264,13 @@ html[data-theme="bw"] .feed li .drop-name{color:var(--text)!important;text-decor
 .shop-sell-cards .equip-card{height:auto;min-height:0}
 @media(max-width:760px){.shop-sell-cards{grid-template-columns:minmax(0,1fr)}}
 .arena-replay{outline:2px solid var(--accent)}
+/* v6.10 建立/繼承/死亡頁捲動：桌機 #app 固定高度時，.center 自己垂直捲到底 */
+.center{flex:1 1 auto;min-height:0;width:100%;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable}
 </style>
 </head>
 <body>
 <header>
-  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v6.9（1–100F）</span></div>
+  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v6.10（1–100F）</span></div>
   <div id="topStatus" class="top-status" aria-live="polite"></div>
   <div class="row">
     <span id="clock" class="tag"></span>
