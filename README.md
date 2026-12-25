@@ -1,8 +1,17 @@
-# 星環之塔（v0.5 任務三線／稱號／NPC 市場）
+# 星環之塔（v0.6 五人私服骨架）
 
-百層塔文字儀表板掛機遊戲，開放完整 1–100F。單一 `index.html`，無外部依賴，存檔存在玩家瀏覽器（localStorage），可匯出／匯入 JSON；v0.1～v0.4 存檔會自動遷移（schemaVersion 5），不會消失。
+百層塔文字儀表板掛機遊戲，開放完整 1–100F。單一 `index.html`，無外部依賴，存檔存在玩家瀏覽器（localStorage），可匯出／匯入 JSON；v0.1～v0.5 存檔會自動遷移（schemaVersion 6），不會消失。另有零依賴 Node 私服（`server/`），5 名朋友可邀請碼登入、同步存檔、共享世界進度。
 
-## v0.5 更新重點
+## v0.6 五人私服骨架
+
+- `server/server.js`：零 npm 依賴 Node 伺服器，`node server/server.js` 啟動（預設 `http://localhost:8787/`），同時 serve 遊戲本體。
+- 邀請碼登入 5 名玩家（`server/config.json` 或 `XHT_INVITES` 環境變數設定，範例見 `server/config.example.json`；正式遊玩前務必改掉範例邀請碼，真實設定與存檔已列入 `server/.gitignore` 不 commit）。
+- 共享世界由伺服器保管並 tick 推進：傳送門樓層、攻略組進度（公式與單機一致方向）、世界新聞、死亡名單、市場因子；玩家親手推開的傳送門上傳存檔時同步進共享世界。
+- 遊戲內左欄「私服連線」收合區：輸入伺服器網址＋邀請碼登入、同步存檔到伺服器／從伺服器載入、顯示共享世界傳送門與其他玩家摘要。未連線時單機照常；連線失敗只顯示錯誤，不弄壞本機存檔；邀請碼與 token 不寫入存檔。
+- API：`GET /api/world`、`POST /api/login`、`GET/PUT /api/save`（schemaVersion 驗證，支援 1～6）、`GET /api/players`，含 CORS。
+- 部署、備份與 GPT 協作交接（權威結算待強化清單）見 `server/README.md`。骨架邊界：個人戰鬥仍在客戶端結算，真實多人同場與反作弊尚未做。
+
+## v0.5 更新重點（維持）
 
 - 任務三線（中央「冒險者公會（任務三線）」收合區，限城鎮領獎，進度自動追蹤）：
   - 主線「守望者手記」7 章：依傳送門樓層、親手首殺、主角等級里程碑推進，獎勵魂米／強化石，關鍵章節給永久小加成 +0.5%。
@@ -56,5 +65,5 @@
 
 ## 架構（預留 5 人私服）
 
-- 引擎 `tick(state, dt)` 與渲染分離、資料表驅動、JSON 存檔含 `schemaVersion`（v0.5 為 5，含 v0.1～v0.4 遷移）。
-- Storage adapter：目前 localStorage 實作；`ServerAdapter` stub 已預留，私服時把 load/save 換成伺服器 API、tick 搬到伺服器權威結算即可，玩法規則不需重寫。
+- 引擎 `tick(state, dt)` 與渲染分離、資料表驅動、JSON 存檔含 `schemaVersion`（v0.6 為 6，含 v0.1～v0.5 遷移）。
+- Storage adapter：單機 localStorage 實作；`ServerAdapter` 已實作 fetch 版（登入／存檔同步／共享世界），私服在 `server/`。下一步權威結算把 tick 搬到伺服器，玩法規則不需重寫，交接清單見 `server/README.md`。

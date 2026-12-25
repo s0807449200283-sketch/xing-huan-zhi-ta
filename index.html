@@ -67,7 +67,7 @@ a{color:var(--accent2)}
 </head>
 <body>
 <header>
-  <div><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界（v0.5，任務三線／稱號／NPC 市場，開放完整 1–100F）</span></div>
+  <div><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界（v0.6，五人私服骨架，開放完整 1–100F）</span></div>
   <div class="row">
     <span id="clock" class="muted"></span>
     <button data-action="theme" type="button">切換黑白／彩色</button>
@@ -81,15 +81,16 @@ a{color:var(--accent2)}
    星環之塔 最小原型
    架構：資料表驅動 + 純引擎 tick(state, dt) + 渲染分離
    存檔：JSON + schemaVersion，storage adapter 預留私服接口
-   私服（5 人）接口預留：
+   五人私服（v0.6 骨架）：
      - 引擎 tick 為純函式式結算（state 進、state 出、事件進 state.news/log）
-     - ServerAdapter stub 見下方：之後把 load/save 換成伺服器 API、
-       tick 搬到伺服器權威結算，玩法規則不需重寫
+     - ServerAdapter 已實作（fetch）：邀請碼登入、存檔同步、共享世界顯示；
+       伺服器在 server/server.js（零依賴 Node）。未連線時單機照常。
+     - 權威結算待強化清單見 server/README.md（GPT 協作交接點）
    ============================================================ */
 
 /* ---------- 資料表（名稱對齊文字遊戲設計資料：7 流派／14 技能／51 詞綴／100 層／784 裝備名） ---------- */
 var CONFIG = {
-  schemaVersion: 5,
+  schemaVersion: 6,
   maxFloorPrototype: 100,       // v0.3 開放完整 1–100F
   customNpcCost: 30000,         // 自訂 NPC 隊友登錄費（我方補入設定）
   maxFloorDesign: 100,
@@ -442,6 +443,7 @@ function newWorld(seed){
     candidates: [], deadInfo: null, offlineSummary: null,
     life: defaultLife(), battleReports: [],
     quests: defaultQuests(), titles: defaultTitles(), npcMarket: defaultNpcMarket(),
+    server: defaultServerInfo(),
     stats: {kills:0, deaths:0, firstKills:0}
   };
   for(var i=0;i<CONFIG.npcTotal;i++){ state.npcs.push(makeNpc(state, state.nextNpcId++)); }
@@ -1114,7 +1116,7 @@ function settleOffline(state,nowMs){
   return state.offlineSummary;
 }
 
-/* ---------- 存檔遷移（v0.1 schema1 → v0.5 schema5） ---------- */
+/* ---------- 存檔遷移（v0.1 schema1 → v0.6 schema6） ---------- */
 var STYLE_MIGRATION={blade:"swordsman",spear:"berserker",shield:"shield",bow:"archer",
   staff:"mage",fist:"assassin"};
 function hashStr(str){var h=0;for(var i=0;i<str.length;i++)h=(h*31+str.charCodeAt(i))%100000;return h;}
@@ -1187,9 +1189,23 @@ function ensureV5(data){
   checkTitles(data);
   return data;
 }
+function defaultServerInfo(){
+  return {url:"", playerId:"", playerName:"", connected:false, lastSyncMs:0};
+}
+function ensureV6(data){
+  ensureV5(data);
+  data.schemaVersion=6;
+  if(!data.server||typeof data.server!=="object") data.server=defaultServerInfo();
+  if(data.server.url===undefined) data.server.url="";
+  if(data.server.playerId===undefined) data.server.playerId="";
+  if(data.server.playerName===undefined) data.server.playerName="";
+  if(data.server.connected===undefined) data.server.connected=false;
+  if(data.server.lastSyncMs===undefined) data.server.lastSyncMs=0;
+  return data;
+}
 function migrateSave(data){
   if(!data||typeof data!=="object") return null;
-  if([1,2,3,4,5].indexOf(data.schemaVersion)>=0) return ensureV5(data);
+  if([1,2,3,4,5,6].indexOf(data.schemaVersion)>=0) return ensureV6(data);
   return null;
 }
 
@@ -1200,15 +1216,92 @@ var LocalStorageAdapter={
   save:function(state){ try{localStorage.setItem(SAVE_KEY,JSON.stringify(state));}catch(e){} },
   clear:function(){ try{localStorage.removeItem(SAVE_KEY);}catch(e){} }
 };
-/* ServerAdapter stub：5 人私服時實作以下介面，引擎 tick 改由伺服器權威執行。
-   load():  GET  /api/save        -> state JSON（含 schemaVersion）
-   save():  POST /api/action      -> 送出玩家動作，伺服器 tick 後回傳新 state
-   世界（140 NPC＋攻略組）由伺服器共享一份，離線以伺服器時間結算。 */
+/* ServerAdapter（v0.6 實作）：5 人私服，伺服器見 server/server.js。
+   login(invite)      POST /api/login   -> {token, player, world, players}
+   load()             GET  /api/save    -> {save, world}
+   save(state)        PUT  /api/save    -> {savedAtMs, world, players}
+   world()/players()  GET  /api/world、/api/players
+   token 只存在記憶體，不寫入存檔；邀請碼不持久化。 */
+function normalizeServerUrl(url){
+  var u=String(url||"").trim();
+  if(!u&&typeof location!=="undefined"&&/^https?:$/.test(location.protocol)) u=location.origin;
+  return u.replace(/\/+$/,"");
+}
+function serverRequest(base,pathName,opts){
+  opts=opts||{};
+  if(typeof fetch==="undefined") return Promise.reject(new Error("此環境不支援 fetch"));
+  var headers={"Content-Type":"application/json"};
+  if(opts.token) headers.Authorization="Bearer "+opts.token;
+  return fetch(normalizeServerUrl(base)+pathName,{
+    method:opts.method||"GET", headers:headers,
+    body:opts.body?JSON.stringify(opts.body):undefined
+  }).then(function(res){
+    return res.text().then(function(text){
+      var data=null;
+      try{ data=text?JSON.parse(text):null; }catch(e){}
+      if(!res.ok) throw new Error((data&&data.error)||("伺服器回應 "+res.status));
+      return data;
+    });
+  }).catch(function(e){
+    if(e&&e.message&&!/fetch|network|load failed/i.test(e.message)) throw e;
+    throw new Error("連不上私服，請確認伺服器網址與伺服器是否已啟動（node server/server.js）");
+  });
+}
 var ServerAdapter={
-  load:function(){ throw new Error("私服尚未啟用"); },
-  save:function(){ throw new Error("私服尚未啟用"); },
-  clear:function(){ throw new Error("私服尚未啟用"); }
+  baseUrl:"", token:"",
+  configure:function(url,token){ this.baseUrl=normalizeServerUrl(url); if(token!==undefined) this.token=token||""; return this; },
+  login:function(invite){
+    var self=this;
+    return serverRequest(this.baseUrl,"/api/login",{method:"POST",body:{invite:invite}})
+      .then(function(data){ self.token=data.token; return data; });
+  },
+  load:function(){ return serverRequest(this.baseUrl,"/api/save",{token:this.token}); },
+  save:function(state){
+    return serverRequest(this.baseUrl,"/api/save",{method:"PUT",token:this.token,body:{save:state}});
+  },
+  world:function(){ return serverRequest(this.baseUrl,"/api/world",{}); },
+  players:function(){ return serverRequest(this.baseUrl,"/api/players",{token:this.token}); },
+  clear:function(){ this.token=""; }
 };
+/* 把伺服器共享世界套用到本機 state：傳送門取較前進者、新聞/死亡名單合併。
+   不覆蓋玩家個人進度；回傳是否有變化。 */
+function applySharedWorld(state,world){
+  if(!state||!world) return false;
+  var changed=false;
+  if(world.clearedFloor>state.clearedFloor){ state.clearedFloor=Math.min(100,world.clearedFloor); changed=true; }
+  if(world.portalFloor>state.portalFloor){
+    state.portalFloor=Math.min(100,world.portalFloor); changed=true;
+    pushNews(state,"【私服】共享世界傳送門已開啟至第 "+state.portalFloor+" 層。");
+  }
+  if(world.raid&&world.raid.targetFloor>state.raid.targetFloor){
+    state.raid={targetFloor:world.raid.targetFloor,progress:world.raid.progress||0,
+      needed:world.raid.needed||raidNeeded(world.raid.targetFloor)};
+    changed=true;
+  }
+  if(world.market&&typeof world.market.factor==="number"){
+    state.market.factor=clamp(world.market.factor,CONFIG.marketMin,CONFIG.marketMax);
+  }
+  if(Array.isArray(world.news)){
+    var seenNews={};
+    state.news.forEach(function(n){ seenNews[n.t+"|"+n.msg]=true; });
+    world.news.slice().reverse().forEach(function(n){
+      var key=n.t+"|"+n.msg;
+      if(n&&n.msg&&!seenNews[key]){ state.news.unshift({t:n.t,msg:n.msg}); seenNews[key]=true; changed=true; }
+    });
+    if(state.news.length>120) state.news.length=120;
+  }
+  if(Array.isArray(world.deathList)){
+    var seenDeath={};
+    state.deathList.forEach(function(d){ seenDeath[d.name+"|"+d.cause+"|"+d.t]=true; });
+    world.deathList.slice().reverse().forEach(function(d){
+      var key=d.name+"|"+d.cause+"|"+d.t;
+      if(d&&d.name&&!seenDeath[key]){ state.deathList.unshift(d); seenDeath[key]=true; changed=true; }
+    });
+    if(state.deathList.length>60) state.deathList.length=60;
+  }
+  if(changed) checkPartyCap(state);
+  return changed;
+}
 var Storage=LocalStorageAdapter;
 
 if(typeof module!=="undefined"&&module.exports){
@@ -1230,7 +1323,9 @@ if(typeof module!=="undefined"&&module.exports){
     claimQuest:claimQuest,questMetric:questMetric,currentWeek:currentWeek,ensureWeekly:ensureWeekly,
     checkTitles:checkTitles,setTitle:setTitle,currentTitle:currentTitle,
     refreshMarket:refreshMarket,buyListing:buyListing,sellItemToMarket:sellItemToMarket,
-    sellMaterialToWant:sellMaterialToWant,marketPrice:marketPrice,sellInventory:sellInventory};
+    sellMaterialToWant:sellMaterialToWant,marketPrice:marketPrice,sellInventory:sellInventory,
+    ServerAdapter:ServerAdapter,normalizeServerUrl:normalizeServerUrl,applySharedWorld:applySharedWorld,
+    defaultServerInfo:defaultServerInfo};
 }
 
 /* ============================================================
@@ -1238,7 +1333,7 @@ if(typeof module!=="undefined"&&module.exports){
    ============================================================ */
 if(typeof document!=="undefined"){
 var state=null;
-var uiState={infoTab:"news",open:{},logExpanded:false};
+var uiState={infoTab:"news",open:{},logExpanded:false,serverStatus:"",serverWorld:null,serverPlayers:null,serverBusy:false};
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function save(){ if(state){state.lastSeenMs=Date.now(); Storage.save(state);} }
 function applyTheme(){
@@ -1254,6 +1349,31 @@ function render(){
   if(state.deadInfo&&!state.player){ renderDeath(app); return; }
   renderGame(app);
 }
+function serverHtml(){
+  var info=(state&&state.server)||defaultServerInfo();
+  var world=uiState.serverWorld;
+  var players=uiState.serverPlayers;
+  var worldHtml=world?'<div class="kv"><span>共享世界傳送門</span><b>至 '+world.portalFloor+'F（已攻略 '+world.clearedFloor+'F）</b></div>'+
+    '<div class="kv"><span>攻略組推進</span><b>'+world.raid.targetFloor+'F 首領（'+Math.round(clamp(world.raid.progress/world.raid.needed*100,0,100))+'%）</b></div>'+
+    '<div class="kv"><span>共享市場因子</span><b>x'+Number(world.market.factor).toFixed(2)+'</b></div>':"";
+  var playersHtml=players?'<h3>私服玩家（'+players.length+' 人）</h3>'+players.map(function(pl){
+    return '<div class="kv"><span>'+esc(pl.name)+(pl.characterName?'・'+esc(pl.characterName):"")+'</span><b>'+
+      (pl.hasSave?(pl.dead?"已死亡待繼承":"Lv"+pl.level+"・"+pl.floor+"F "+zoneName(pl.zone||"town")):"尚無存檔")+'</b></div>';
+  }).join(""):"";
+  return '<p class="muted">五人私服（server/server.js，零依賴 Node）。未連線時單機照常，存檔在本機；'+
+    '連線後可同步存檔、看共享世界傳送門與其他玩家。邀請碼不會被存下來。</p>'+
+    '<p><label>伺服器網址 <input id="serverUrl" placeholder="http://localhost:8787" value="'+esc(info.url||"")+'"></label></p>'+
+    '<p><label>邀請碼 <input id="serverInvite" type="password" placeholder="向私服管理員索取"></label></p>'+
+    '<div class="row">'+
+    '<button data-action="serverLogin" type="button"'+(uiState.serverBusy?" disabled":"")+'>登入私服</button>'+
+    '<button data-action="serverUpload" type="button"'+(uiState.serverBusy?" disabled":"")+'>同步存檔到伺服器</button>'+
+    '<button data-action="serverDownload" type="button"'+(uiState.serverBusy?" disabled":"")+'>從伺服器載入</button>'+
+    '<button data-action="serverRefresh" type="button"'+(uiState.serverBusy?" disabled":"")+'>更新共享世界</button></div>'+
+    (info.connected?'<p class="muted">已登入：'+esc(info.playerName||info.playerId)+
+      (info.lastSyncMs?"，上次同步 "+new Date(info.lastSyncMs).toLocaleString():"")+'</p>':"")+
+    (uiState.serverStatus?'<p>'+esc(uiState.serverStatus)+'</p>':"")+
+    worldHtml+playersHtml;
+}
 function renderCreate(app,isInherit){
   var styles=Object.keys(STYLES).map(function(k,i){
     var s=STYLES[k];
@@ -1264,6 +1384,7 @@ function renderCreate(app,isInherit){
     '<p><label>名字 <input id="charName" maxlength="12" placeholder="你的登塔者名字"></label></p>'+
     '<div class="stylegrid">'+styles+'</div>'+
     '<p><button class="primary" data-action="create" type="button">進入星環之塔</button></p>'+
+    collapsible("server","私服連線（五人私服）",serverHtml())+
     '<h3>存檔</h3><div class="row"><button data-action="import" type="button">匯入 JSON 存檔</button>'+
     '<button data-action="deleteSave" type="button">刪除存檔</button></div>'+
     '<input type="file" id="importFile" accept="application/json" hidden></section></div>';
@@ -1487,6 +1608,7 @@ function renderGame(app){
       '<p><label>回城門檻 <input type="number" id="retreatPct" min="1" max="90" value="'+state.settings.retreatPct+'"> %</label></p>'+
       '<p><label><input type="checkbox" id="autoEquip" '+(state.settings.autoEquip?"checked":"")+'> 掉裝自動換裝</label> '+
       '<label><input type="checkbox" id="autoReturn" '+(state.settings.autoReturn?"checked":"")+'> 休整後自動返回</label></p>')+
+    collapsible("server","私服連線（五人私服）",serverHtml())+
     collapsible("save","存檔",
       '<div class="row"><button data-action="export" type="button">匯出 JSON</button>'+
       '<button data-action="import" type="button">匯入 JSON</button>'+
@@ -1579,6 +1701,73 @@ function bindImport(){
     reader.readAsText(file);
   };
 }
+function serverInputs(){
+  var urlEl=document.getElementById("serverUrl"), invEl=document.getElementById("serverInvite");
+  var url=normalizeServerUrl(urlEl?urlEl.value:(state&&state.server?state.server.url:""));
+  return {url:url, invite:invEl?invEl.value.trim():""};
+}
+function serverFail(e){
+  uiState.serverBusy=false;
+  uiState.serverStatus="私服連線失敗："+(e&&e.message?e.message:e)+"（本機存檔未受影響）";
+  render();
+}
+function handleServerAction(action){
+  if(uiState.serverBusy) return;
+  var inputs=serverInputs();
+  if(!inputs.url){ uiState.serverStatus="請先填伺服器網址，例如 http://localhost:8787"; render(); return; }
+  if(!state.server) state.server=defaultServerInfo();
+  state.server.url=inputs.url;
+  ServerAdapter.configure(inputs.url,ServerAdapter.token);
+  uiState.serverBusy=true; uiState.serverStatus="連線中……"; render();
+  function done(msg,data){
+    uiState.serverBusy=false;
+    if(data&&data.world){ uiState.serverWorld=data.world; applySharedWorld(state,data.world); }
+    if(data&&data.players) uiState.serverPlayers=data.players;
+    uiState.serverStatus=msg;
+    save(); render();
+  }
+  if(action==="serverLogin"){
+    if(!inputs.invite){ uiState.serverBusy=false; uiState.serverStatus="請輸入邀請碼。"; render(); return; }
+    ServerAdapter.login(inputs.invite).then(function(data){
+      state.server.connected=true;
+      state.server.playerId=data.player.id;
+      state.server.playerName=data.player.name;
+      done("已登入私服："+data.player.name+"。共享世界傳送門至 "+data.world.portalFloor+"F。",data);
+    }).catch(serverFail);
+  }else if(action==="serverUpload"){
+    if(!ServerAdapter.token){ uiState.serverBusy=false; uiState.serverStatus="請先登入私服再同步。"; render(); return; }
+    save();
+    ServerAdapter.save(state).then(function(data){
+      state.server.lastSyncMs=data.savedAtMs||Date.now();
+      done("存檔已同步到伺服器。",data);
+    }).catch(serverFail);
+  }else if(action==="serverDownload"){
+    if(!ServerAdapter.token){ uiState.serverBusy=false; uiState.serverStatus="請先登入私服再載入。"; render(); return; }
+    ServerAdapter.load().then(function(data){
+      uiState.serverBusy=false;
+      if(!data.save){
+        uiState.serverStatus="伺服器上還沒有你的存檔，先按「同步存檔到伺服器」上傳。";
+        if(data.world){ uiState.serverWorld=data.world; }
+        render(); return;
+      }
+      if(!confirm("從伺服器載入會覆蓋本機目前存檔，確定嗎？")){ uiState.serverStatus="已取消載入，本機存檔未變。"; render(); return; }
+      var loaded=migrateSave(data.save);
+      if(!loaded){ uiState.serverStatus="伺服器存檔版本不符，未載入，本機存檔未受影響。"; render(); return; }
+      var keepUrl=state.server.url, keepId=state.server.playerId, keepName=state.server.playerName;
+      state=loaded;
+      if(!state.server) state.server=defaultServerInfo();
+      state.server.url=keepUrl; state.server.playerId=keepId; state.server.playerName=keepName;
+      state.server.connected=true; state.server.lastSyncMs=Date.now();
+      if(data.world){ uiState.serverWorld=data.world; applySharedWorld(state,data.world); }
+      settleOffline(state,Date.now());
+      uiState.serverStatus="已從伺服器載入存檔。";
+      save(); render();
+    }).catch(serverFail);
+  }else if(action==="serverRefresh"){
+    var req=ServerAdapter.token?ServerAdapter.players():ServerAdapter.world().then(function(data){ return {world:data.world}; });
+    req.then(function(data){ done("共享世界已更新：傳送門至 "+data.world.portalFloor+"F。",data); }).catch(serverFail);
+  }
+}
 document.addEventListener("click",function(ev){
   var btn=ev.target.closest("[data-action]"); if(!btn) return;
   var action=btn.getAttribute("data-action");
@@ -1629,6 +1818,7 @@ document.addEventListener("click",function(ev){
     if(el) el.scrollIntoView({behavior:"smooth",block:"start"});
     return;
   }
+  if(action.indexOf("server")===0){ handleServerAction(action); return; }
   if(!state.player) return;
   var p=state.player, result=null;
   if(action==="go"){
