@@ -235,7 +235,7 @@ table.ledger th:first-child,table.ledger td:first-child{text-align:left}
 </head>
 <body>
 <header>
-  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v1.6（1–100F）</span></div>
+  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v1.6.1（1–100F）</span></div>
   <div id="topStatus" class="top-status" aria-live="polite"></div>
   <div class="row">
     <span id="clock" class="tag"></span>
@@ -3664,7 +3664,7 @@ function renderGame(app){
       ' <span class="tag">'+eq.rarity+'</span>（'+Math.round(equipScore(eq))+"）":"—")+'</b></div>'+aff+gemInfo+
       (gemBtns?'<div class="row">'+gemBtns+'</div>':"");
   }).join("");
-  var skillHtml=SKILLS[p.style].map(function(name,idx){
+  var skillHtml=(SKILLS[(STYLES[p.style]||STYLES.swordsman).name]||[]).map(function(name,idx){
     var unlockLv=idx*5+1, unlocked=p.level>=unlockLv;
     var casts=(p.skillMastery&&p.skillMastery[name])||0;
     return '<div class="kv"><span>'+(unlocked?"":"🔒 ")+esc(name)+
@@ -4407,7 +4407,7 @@ if(state){
 }else{
   state=newWorld();
 }
-save(); render();
+save(); try{render();}catch(e){if(window.console)console.error(e);}
 markSyncTrackers();
 try{
   var savedInvite=localStorage.getItem(INVITE_KEY);
