@@ -14,9 +14,9 @@ body{font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;ba
 header{display:flex;flex-wrap:nowrap;gap:.4rem;align-items:center;justify-content:space-between;padding:.25rem .55rem;overflow:hidden;white-space:nowrap;border-bottom:1px solid var(--border);background:var(--panel)}
 header h1{display:inline;font-size:1rem;margin:0 .45rem 0 0;letter-spacing:.14em;white-space:nowrap}
 header .sub{color:var(--muted);font-size:var(--fs-small);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}header>div{min-width:0}header .row{flex-wrap:nowrap;flex:none}
-main{display:grid;grid-template-columns:minmax(0,24fr) minmax(0,50fr) minmax(0,26fr);gap:var(--gap);padding:var(--gap);max-width:1920px;margin:0 auto;align-items:start}
+main{align-items:start;display:grid;grid-template-columns:minmax(0,24fr) minmax(0,50fr) minmax(0,26fr);gap:var(--gap);padding:var(--gap);max-width:1920px;margin:0 auto;align-items:start}
 .col{min-width:0;min-height:0;display:flex;flex-direction:column;gap:var(--gap)}
-.col>section.panel{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.col>section.panel{flex:none;min-height:0;display:block}
 #colRight .info-body{overflow:visible}
 #colRight ul.feed{max-height:none}
 .info-fill{flex:none;display:flex;flex-direction:column;gap:.02rem;margin-top:.25rem;border-top:1px solid var(--border);padding:.25rem .55rem 0 0;overflow:visible;min-width:0}
@@ -25,7 +25,7 @@ main{display:grid;grid-template-columns:minmax(0,24fr) minmax(0,50fr) minmax(0,2
 .info-fill .kv{padding:.07rem 0}
 .info-fill h3{margin:.25rem 0 .1rem}
 .char-fixed{flex:none}
-.func-area{flex:1 1 0;min-height:0;display:flex;flex-direction:column;border-top:1px solid var(--border);padding-top:.3rem;margin-top:.3rem}
+.func-area{flex:none;min-height:0;display:flex;flex-direction:column;border-top:1px solid var(--border);padding-top:.3rem;margin-top:.3rem}
 .tabbody{overflow:visible}
 .battle-fixed{overflow:visible}
 .battle-head{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;margin-bottom:.2rem}
@@ -34,7 +34,7 @@ main{display:grid;grid-template-columns:minmax(0,24fr) minmax(0,50fr) minmax(0,2
 .battle-head .head-btns button{margin:0;padding:.16rem .4rem;font-size:.78rem}
 .battle-fixed h3{margin:.25rem 0 .12rem}
 .battle-fixed p{margin:.15rem 0}
-.logwrap{max-height:16rem;overflow:auto;scrollbar-width:thin;border-top:1px solid var(--border);padding-top:.3rem;margin-top:.3rem}
+.logwrap{position:static;flex:none;clear:both;max-height:16rem;overflow:auto;scrollbar-width:thin;border-top:1px solid var(--border);padding-top:.3rem;margin-top:.3rem}
 .logwrap ul.feed{max-height:none;overflow:visible}
 header{position:sticky;top:0;z-index:30}
 @media(min-width:761px){
@@ -172,12 +172,12 @@ header .brand{flex:0 1 auto;min-width:0}
 .top-meter .bar{margin:0;height:6px;min-width:3.2rem}
 .top-chip{white-space:nowrap;font-size:var(--fs-xs);color:var(--muted)}.top-chip b{color:var(--text)}
 .track-box{flex:none;}.chat-box{border-top:1px solid var(--border);padding-top:.28rem;margin-top:.28rem;min-width:0}
-.track-box h3,.chat-box h3{margin:.05rem 0 .15rem;white-space:normal;overflow:visible;text-overflow:clip}
+.track-box h3,.chat-box h3{margin:.05rem 0 .15rem;white-space:normal;overflow:visible;text-overflow:clip;display:flex;align-items:center;justify-content:space-between;gap:.4rem}.track-box h3>button{width:auto;flex:none;margin:0}
 .track-box .kv>span{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
 .track-box .kv>b{white-space:nowrap}
 .track-box .story-line{font-size:var(--fs-small);line-height:1.4;overflow-wrap:anywhere}
 .chat-box{display:flex;flex-direction:column}
-.chat-list{height:15rem;overflow:auto;scrollbar-width:thin;scrollbar-gutter:stable;padding-right:.3rem;font-size:var(--fs-small)}
+.chat-list{height:18rem;overflow:auto;scrollbar-width:thin;scrollbar-gutter:stable;padding-right:.3rem;font-size:var(--fs-small)}
 .chat-msg{padding:.13rem 0;border-bottom:1px dashed var(--border);line-height:1.4;overflow-wrap:anywhere}
 .chat-msg .badge{color:var(--accent);font-weight:700}.chat-msg .chan{color:var(--accent2);font-size:var(--fs-xs)}
 .chat-form{display:grid;grid-template-columns:4.6rem minmax(0,1fr) auto;gap:.25rem;margin-top:.25rem}
@@ -198,7 +198,7 @@ header .brand{flex:0 1 auto;min-width:0}
 </head>
 <body>
 <header>
-  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界（v1.3 版面重平衡・劇情對齊・系統補完，開放完整 1–100F）</span></div>
+  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界（v1.4 資料補完・bug 修復，開放完整 1–100F）</span></div>
   <div id="topStatus" class="top-status" aria-live="polite"></div>
   <div class="row">
     <span id="clock" class="tag"></span>
@@ -271,6 +271,18 @@ var EQUIP_NAMES = {"單手劍":[["鹹魚劍","劍人","不倒劍","破鐵劍","�
 var AFFIX_DEFS = [{"name":"攻擊","stat":"atk","base":0.04},{"name":"魔法攻擊","stat":"atk","base":0.04},{"name":"生命","stat":"hp","base":0.05},{"name":"法力","stat":"generic","base":0.01},{"name":"防禦","stat":"def","base":0.04},{"name":"魔法防禦","stat":"def","base":0.03},{"name":"暴擊率","stat":"crit","base":0.02},{"name":"暴擊傷害","stat":"critDmg","base":0.08},{"name":"命中","stat":"atk","base":0.015},{"name":"閃避","stat":"def","base":0.015},{"name":"攻速","stat":"atk","base":0.02},{"name":"移速","stat":"generic","base":0.01},{"name":"力量","stat":"atk","base":0.03},{"name":"敏捷","stat":"crit","base":0.01},{"name":"智力","stat":"atk","base":0.03},{"name":"體質","stat":"hp","base":0.04},{"name":"精神","stat":"heal","base":0.04},{"name":"幸運","stat":"drop","base":0.03},{"name":"生命回復","stat":"heal","base":0.03},{"name":"法力回復","stat":"generic","base":0.01},{"name":"吸血","stat":"lifesteal","base":0.02},{"name":"吸魔","stat":"generic","base":0.01},{"name":"反傷","stat":"def","base":0.02},{"name":"格擋","stat":"shield","base":0.03},{"name":"破甲","stat":"atk","base":0.025},{"name":"穿透","stat":"atk","base":0.025},{"name":"傷害加成","stat":"atk","base":0.03},{"name":"減傷","stat":"def","base":0.03},{"name":"經驗加成","stat":"exp","base":0.03},{"name":"金幣加成","stat":"gold","base":0.04},{"name":"掉落加成","stat":"drop","base":0.04},{"name":"技能傷害","stat":"skill","base":0.05},{"name":"治療加成","stat":"heal","base":0.06},{"name":"護盾","stat":"shield","base":0.04},{"name":"韌性","stat":"def","base":0.02},{"name":"火抗性","stat":"generic","base":0.012},{"name":"冰抗性","stat":"generic","base":0.012},{"name":"雷抗性","stat":"generic","base":0.012},{"name":"毒抗性","stat":"generic","base":0.012},{"name":"暗抗性","stat":"generic","base":0.012},{"name":"光抗性","stat":"generic","base":0.012},{"name":"火屬性傷害","stat":"generic","base":0.012},{"name":"冰屬性傷害","stat":"generic","base":0.012},{"name":"雷屬性傷害","stat":"generic","base":0.012},{"name":"毒屬性傷害","stat":"generic","base":0.012},{"name":"暗屬性傷害","stat":"generic","base":0.012},{"name":"光屬性傷害","stat":"generic","base":0.012},{"name":"冷卻縮減","stat":"skill","base":0.03},{"name":"持續傷害","stat":"atk","base":0.02},{"name":"控制抗性","stat":"def","base":0.015},{"name":"首領傷害","stat":"boss","base":0.05},{"name":"精英傷害","stat":"atk","base":0.02}];
 var NPC_SURNAMES = ["林","陳","高","沈","陸","白","江","顧","唐","蘇","葉","韓","周","吳","鄭","王","李","張","劉","楊"];
 var NPC_GIVEN = ["星野","阿環","小塔","青嵐","夜巡","白露","鐵牛","阿燈","雲起","石頭","小滿","長風","阿鹽","鏡子","燼心","花匠","書蟲","哨兵","阿舟","鈴鐺","大山","小溪","老貓","阿光","霧子","海生","阿鏡","小燼","環環","阿守"];
+var RESIDENTS = [
+  {job:"雜貨商",name:"阿鹽",facility:"雜貨店",line:"寶石洗鍊都備著，別等進秘境才想起來。"},
+  {job:"武器商",name:"鐵牛",facility:"武器店",line:"武器合不合手，比品質更重要。"},
+  {job:"防具商",name:"白露",facility:"防具店",line:"活著回來的人，才有資格嫌防具重。"},
+  {job:"藥劑師",name:"小滿",facility:"藥水店",line:"藥水門檻設好，別拿命省錢。"},
+  {job:"鐵匠",name:"大山",facility:"鐵匠鋪",line:"強化失敗降級不爆裝，膽子可以大一點。"},
+  {job:"旅店老闆",name:"阿燈",facility:"旅店",line:"睡一覺，塔不會跑，命只有一條。"},
+  {job:"任務發布員",name:"書蟲",facility:"冒險者公會",line:"手記、見聞、巡禮，三線慢慢來。"},
+  {job:"公會接待員",name:"鈴鐺",facility:"冒險者公會",line:"招募請客失敗也累積好感，別灰心。"},
+  {job:"拍賣師",name:"鏡子",facility:"拍賣場",line:"市價浮動有上下限，看情報再下手。"},
+  {job:"傳送門守衛",name:"哨兵",facility:"傳送門",line:"蹭門練功可以，首殺榮譽要親手拿。"}
+];
 var TREATS = [
   {name:"粗茶淡飯", costPerLevel:200, rate:0.30},
   {name:"家常好菜", costPerLevel:500, rate:0.60},
@@ -711,18 +723,23 @@ function monsterNamesForFloor(f){
   f=clamp(f,1,100);
   if(MONSTER_SAMPLES[f]) return MONSTER_SAMPLES[f].slice();
   var theme=FLOORS[f-1][0], chapter=chapterName(f);
-  var roots=[chapter, theme.slice(0,2), theme.slice(2,4)||chapter];
-  if(theme.indexOf("之門")>=0) roots=[chapter,chapter,chapter];
+  var roots=[theme.slice(0,2), theme.slice(2,4)||chapter, chapter+theme.charAt(0),
+    theme.charAt(1)+theme.charAt(3), chapter, theme.slice(0,3), theme.slice(1,4)||chapter,
+    chapter+theme.charAt(2), theme.charAt(0)+chapter.charAt(1)];
+  if(theme.indexOf("之門")>=0) roots=[chapter+"門前",chapter+"門後",chapter+"守門",chapter,chapter+"之門",chapter+"門衛隊",chapter+"門影",chapter+"門燈",chapter+"門環"];
   var names=[], used={};
   for(var i=0;i<9;i++){
     var species=MONSTER_SPECIES[(f*3+i*2)%MONSTER_SPECIES.length];
-    var name=roots[i%3]+species, guard=0;
+    var name=roots[i%roots.length]+species, guard=0;
     while(used[name]&&guard<MONSTER_SPECIES.length){species=MONSTER_SPECIES[(f*3+i*2+(++guard))%MONSTER_SPECIES.length];name=roots[i%3]+species;}
     used[name]=true; names.push(name);
   }
   return names;
 }
 function monsterName(f,idx){var list=monsterNamesForFloor(f);return list[(idx||0)%list.length];}
+var SECRET_SPECIES = ["瘴氣獸","秘境守衛","霧中影","古塔怨靈","星屑魔","封印獸","回聲怪","無名者","塔心眷屬"];
+function secretMonsterNamesForFloor(f){f=clamp(f,1,100);var ch=chapterName(f);
+  return SECRET_SPECIES.map(function(sp,i){return ch+sp;});}
 function partyCapFor(portalFloor){
   var cap=5;
   CONFIG.partyCapMilestones.forEach(function(m){ if(portalFloor>=m[0]) cap=m[1]; });
@@ -1033,7 +1050,7 @@ function spawnEncounter(state){
   if(zone==="secret") maxByActual=Math.min(cap,maxByActual+2);
   var count=clamp(1+Math.floor(Math.pow(rand(state),1.3)*maxByActual),1,cap);
   var mlv=monsterLevel(floor,zone);
-  var monsters=[], nameList=monsterNamesForFloor(floor);
+  var monsters=[], nameList=(zone==="secret"?secretMonsterNamesForFloor(floor):monsterNamesForFloor(floor));
   for(var i=0;i<count;i++){
     var hp=Math.round((90+mlv*38)*(0.85+rand(state)*0.35));
     monsters.push({name:pick(state,nameList),label:String.fromCharCode(65+i),level:mlv,
@@ -2528,7 +2545,7 @@ if(typeof module!=="undefined"&&module.exports){
     buyEquipment:buyEquipment,defaultWarehouse:defaultWarehouse,depositItem:depositItem,
     withdrawItem:withdrawItem,expandWarehouse:expandWarehouse,depositMaterials:depositMaterials,
     withdrawMaterials:withdrawMaterials,addMail:addMail,claimMail:claimMail,sendGift:sendGift,
-    ensureLifeShape:ensureLifeShape,lifeLevelsTotal:lifeLevelsTotal};
+    ensureLifeShape:ensureLifeShape,lifeLevelsTotal:lifeLevelsTotal,RESIDENTS:RESIDENTS,secretMonsterNamesForFloor:secretMonsterNamesForFloor,CHAPTERS:CHAPTERS};
 }
 
 /* ============================================================
@@ -3017,6 +3034,14 @@ function chatHtml(){
       '<div class="muted">未登入顯示 NPC 世界頻道氛圍；輸入邀請碼登入後可與真人聊天。</div>')+'</div>';
 }
 
+function leftFillHtml(){
+  var ev=(state.news||[]).slice(0,4).map(function(n){
+    return '<div class="kv"><span>'+esc(n.msg||n)+'</span></div>';}).join("");
+  var hon=Object.keys(state.honors||{}).length;
+  return '<div class="info-fill"><h3>世界大事記</h3>'+(ev||'<p class="muted">尚無大事，攻略組推進後會記錄在這裡。</p>')+
+    '<div class="kv"><span>已記錄首通榮譽</span><b>'+hon+' 層</b></div>'+
+    '<div class="kv"><span>累計死亡</span><b>'+state.deathList.length+' 人</b></div></div>';
+}
 function renderGame(app){
   var p=state.player, st=playerStats(state);
   var hpPct=clamp(p.hp/st.maxHp*100,0,100), expPct=clamp(p.exp/expNeed(p.level)*100,0,100);
@@ -3174,7 +3199,7 @@ function renderGame(app){
     '<div class="bar"><i style="width:'+raidPct+'%"></i></div>'+
     '<div class="kv"><span>傳送門</span><b>至 '+state.portalFloor+'F（已攻略 '+state.clearedFloor+'F）</b></div>'+
     '</div><div class="func-area">'+tabBar("leftTab",uiState.leftTab,leftTabs,"cols3")+
-    '<div class="tabbody">'+leftTabBody+'</div></div></section>';
+    '<div class="tabbody">'+leftTabBody+'</div></div>'+leftFillHtml()+'</section>';
   var mailHtml=(state.mailbox||[]).map(function(m){
     return '<div class="card"><b>'+esc(m.title)+'</b>'+(m.claimed?' <span class="tag">已領取</span>':' <span class="tag">未領取</span>')+
       '<div>'+esc(m.body)+'</div><div class="muted">附件：魂米 '+m.gold+'、強化石 '+m.stones+'</div>'+
@@ -3198,7 +3223,8 @@ function renderGame(app){
   ];
   var townHtml='<h3>城鎮設施（限城鎮交易）</h3><div class="facility-grid">'+
     facilities.map(function(f){
-      return '<div class="facility"><b>'+f[0]+'</b><div class="muted">'+f[1]+'</div><div class="row">'+f[2]+'</div></div>';
+      var res=RESIDENTS.filter(function(r){return r.facility===f[0];})[0];
+      return '<div class="facility"><b>'+f[0]+'</b>'+(res?' <span class="tag">'+res.job+'・'+res.name+'</span>':'')+'<div class="muted">'+f[1]+(res?'「'+res.line+'」':'')+'</div><div class="row">'+f[2]+'</div></div>';
     }).join("")+'</div>'+
     '<p class="muted">城鎮自動回復每秒最大生命 5%（約 20 秒回滿）。強化 +1～+5 必成，+6 起失敗降級不爆裝，上限 +10；鑲嵌 Q3 以上 1 孔、Q6 以上 2 孔；洗鍊石重抽詞綴。</p>'+
     '<h3>郵箱（'+(state.mailbox||[]).filter(function(m){return !m.claimed;}).length+' 封未領取）</h3>'+mailHtml;
@@ -3242,7 +3268,7 @@ function renderGame(app){
     '<div class="logwrap"><h3>戰鬥紀錄 <button data-action="logExpand" type="button">'+(uiState.logExpanded?"收合":"展開")+'</button></h3>'+
     feedHtml(state.log.slice(0,logCount))+'</div>'+
     '</section>';
-  var topFill=state.npcs.filter(function(n){return n.alive;}).sort(function(a,b){return b.level-a.level;}).slice(0,2)
+  var topFill=state.npcs.filter(function(n){return n.alive;}).sort(function(a,b){return b.level-a.level;}).slice(0,5)
     .map(function(n){return '<div class="kv"><span>'+esc(n.name)+' <span class="tag">'+n.role+'</span></span><b>Lv'+n.level+'・'+n.floor+'F</b></div>';}).join("");
   var infoFill='<div class="info-fill"><h3>世界狀態</h3>'+
     '<div class="kv"><span>存活登塔者</span><b>'+aliveCount+'／140</b></div>'+
