@@ -346,11 +346,20 @@ html[data-theme="bw"] .equip-card{background:var(--panel2)}
 .branch-node.depth-3 .node-detail,.branch-node.depth-4 .node-detail,.branch-node.depth-4 .branch-side{display:none}
 .branch-node.depth-3 button,.branch-node.depth-4 button{padding:.25rem .3rem;font-size:.72rem;white-space:normal}
 @media(max-width:760px){.monsters{grid-template-columns:repeat(4,minmax(0,1fr))}.monster{font-size:.78rem}.branch-node.depth-2 .node-detail{display:none}}
+/* v2.2 技能樹固定寬度橫向捲動，節點不重疊 */
+.skill-branch-wrap{overflow-x:auto;overflow-y:hidden;padding:.4rem .2rem .8rem;scrollbar-gutter:stable}
+.skill-branch-tree{position:relative;margin:0}
+.branch-node{width:11rem;max-width:11rem}
+.branch-node .skill-node-card{min-height:8.6rem;font-size:.92rem;padding:.55rem .6rem;overflow:visible;overflow-wrap:anywhere}
+.branch-node.depth-2 .skill-node-card,.branch-node.depth-3 .skill-node-card,.branch-node.depth-4 .skill-node-card{font-size:.92rem;padding:.55rem .6rem}
+.branch-node.depth-2 .node-detail,.branch-node.depth-3 .node-detail,.branch-node.depth-4 .node-detail,.branch-node.depth-4 .branch-side{display:block}
+.branch-node button{white-space:normal}
+.skill-scroll-hint{color:var(--muted);font-size:var(--fs-small);margin:.2rem 0}
 </style>
 </head>
 <body>
 <header>
-  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v2.1（1–100F）</span></div>
+  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v2.2（1–100F）</span></div>
   <div id="topStatus" class="top-status" aria-live="polite"></div>
   <div class="row">
     <span id="clock" class="tag"></span>
@@ -3885,8 +3894,20 @@ function restoreFormDrafts(focus){
 }
 function render(){
   var focus=snapshotFormFocus();
+  var treeScrolls={};
+  document.querySelectorAll(".skill-branch-wrap[data-axis]").forEach(function(el){treeScrolls[el.getAttribute("data-axis")]=el.scrollLeft;});
   renderMain();
   restoreFormDrafts(focus);
+  document.querySelectorAll(".skill-branch-wrap[data-axis]").forEach(function(el){
+    var ax=el.getAttribute("data-axis");
+    if(treeScrolls[ax]!==undefined&&treeScrolls[ax]>0){ el.scrollLeft=treeScrolls[ax]; }
+    else if(!uiState.skillScrollDone||!uiState.skillScrollDone[ax]){
+      var fx=parseFloat(el.getAttribute("data-focus-x")||"0");
+      el.scrollLeft=Math.max(0,fx*16-el.clientWidth/2);
+      if(!uiState.skillScrollDone) uiState.skillScrollDone={};
+      uiState.skillScrollDone[ax]=true;
+    }
+  });
 }
 function renderMain(){
   var app=document.getElementById("app");
@@ -4666,10 +4687,16 @@ var skillTree=ensureSkillTree(state);
     var nodes=SKILL_NODES.filter(function(n){return n.axis===ax.key;});
     var learnedCount=nodes.filter(function(n){return skillTree.learned[n.id];}).length;
     var maxDepth=Math.max.apply(null,nodes.map(function(n){return n.depth;}));
-    function nodeXY(n){
-      var slots=Math.pow(2,n.depth);
-      return {x:(n.pos+0.5)/slots*100,y:n.depth*10.4+0.4};
-    }
+    /* v2.2 緊湊葉序佈局：葉節點各佔固定槽寬，父節點置於子樹中央，節點永不重疊 */
+    var SLOT_W=11.8,NODE_W=11,leafCount=0,xById={};
+    (function layoutTree(n){
+      if(!n.children.length){ xById[n.id]=(leafCount+0.5)*SLOT_W; leafCount++; return; }
+      n.children.forEach(function(id){layoutTree(SKILL_NODE_BY_ID[id]);});
+      var xs=n.children.map(function(id){return xById[id];});
+      xById[n.id]=(Math.min.apply(null,xs)+Math.max.apply(null,xs))/2;
+    })(nodes[0]);
+    var treeW=Math.max(leafCount*SLOT_W,NODE_W+1);
+    function nodeXY(n){ return {x:xById[n.id],y:n.depth*10.4+0.4}; }
     var lines=nodes.filter(function(n){return n.prereq;}).map(function(n){
       var parent=SKILL_NODE_BY_ID[n.prereq], a=nodeXY(parent), b=nodeXY(n);
       var cls=skillTree.learned[n.id]?"learned":skillNodeStatus(state,n)==="available"?"available":"";
@@ -4684,9 +4711,8 @@ var skillTree=ensureSkillTree(state);
       var eff=n.type==="passive"?({atk:"攻擊",hp:"生命",def:"防禦",exp:"經驗"}[n.passiveStat]+" +0.5% 常駐"):
         n.type==="support"?"輔助節點（分支在主動格選擇）":"倍率 x"+n.mult+"・CD "+n.cd+" 秒";
       var childText=n.children.length?n.children.map(function(id){var c=SKILL_NODE_BY_ID[id];return (c.side==="left"?"左":"右")+"「"+c.name+"」Lv"+c.levelReq;}).join("／"):"末端節點";
-      var nodeW=Math.min(11.2,100/Math.pow(2,n.depth));
       return '<div class="branch-node depth-'+n.depth+' '+(learned?"learned":status==="available"?"available":status==="level"?"level-locked":"prereq-locked")+
-        '" style="left:'+xy.x+'%;top:'+xy.y+'rem;width:calc('+nodeW+'% - .35rem)"><div class="skill-node-card '+(learned?"learned":status==="available"?"available":"locked")+'">'+
+        '" style="left:'+xy.x+'rem;top:'+xy.y+'rem;width:'+NODE_W+'rem"><div class="skill-node-card '+(learned?"learned":status==="available"?"available":"locked")+'">'+
         '<div class="node-head"><b>'+statusText+' '+esc(n.name)+'</b><span class="tag">'+n.typeName+'</span></div>'+
         '<div><span class="branch-side '+n.side+'">'+n.sideName+'</span> <span class="muted">第 '+(n.depth+1)+' 層・路徑 '+n.path+'・門檻 Lv'+n.levelReq+'</span></div>'+
         '<div class="muted">投入 '+(learned?1:0)+'／1 點・'+eff+'</div>'+
@@ -4702,8 +4728,9 @@ var skillTree=ensureSkillTree(state);
     return '<div class="group"><h3>'+ax.name+(ax.key===mainAxis?"（本職業主軸）":ax.key==="general"?"（通用）":"（跨軸）")+
       ' 已投入 '+learnedCount+'／'+nodes.length+' 點</h3><p class="muted">'+ax.desc+
       '。左右分支樹：根節點往下分左（藍）／右（紅），再往下再分支；等級門檻 Lv1／5／12／25／45 到了、且父節點已點，才可以往下點。點左不鎖死右，點數不足全滿請取捨。</p>'+
-      '<div class="skill-branch-wrap"><div class="skill-branch-tree" style="height:'+((maxDepth+1)*10.4+0.8)+'rem">'+
-      '<svg viewBox="0 0 1000 '+(((maxDepth+1)*10.4+0.8)*10)+'" preserveAspectRatio="none" aria-hidden="true">'+lines+'</svg>'+cards+
+      '<p class="skill-scroll-hint">技能樹可左右捲動；每格固定寬度，深層節點不重疊。開啟時自動捲到已點路徑最深處。</p>'+
+      '<div class="skill-branch-wrap" data-axis="'+ax.key+'" data-focus-x="'+(function(){var best=nodes[0];nodes.forEach(function(n){if(skillTree.learned[n.id]&&n.depth>=best.depth)best=n;});return xById[best.id];})()+'"><div class="skill-branch-tree" style="width:'+treeW+'rem;height:'+((maxDepth+1)*10.4+0.8)+'rem">'+
+      '<svg viewBox="0 0 '+(treeW*10)+' '+(((maxDepth+1)*10.4+0.8)*10)+'" preserveAspectRatio="none" aria-hidden="true">'+lines+'</svg>'+cards+
       '</div></div></div>';
   }).join("");
   var raidPct=clamp(state.raid.progress/state.raid.needed*100,0,100);
