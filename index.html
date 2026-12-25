@@ -1268,7 +1268,7 @@ html[data-theme="bw"] .feed li .drop-name{color:var(--text)!important;text-decor
 </head>
 <body>
 <header>
-  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v6.8（1–100F）</span></div>
+  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v6.9（1–100F）</span></div>
   <div id="topStatus" class="top-status" aria-live="polite"></div>
   <div class="row">
     <span id="clock" class="tag"></span>
@@ -3851,7 +3851,7 @@ function combatRound(state){
 function sourceIdFromInvite(invite){
   var h=5381, str=String(invite||"");
   for(var i=0;i<str.length;i++) h=((h<<5)+h+str.charCodeAt(i))>>>0;
-  return "p"+h.toString(36);
+  return "p"+String(h); /* v6.9 與 Supabase game_source_id 一致（十進位） */
 }
 function snapshotPower(sh){
   return Math.round((sh.atk||0)*2+(sh.def||0)*1.5+(sh.maxHp||0)/12+(sh.level||1)*18);
@@ -5493,8 +5493,9 @@ var LocalStorageAdapter={
    後端 Supabase 免費專案，fetch REST 直連，不載入 supabase-js CDN。
    資料表：world_state(id, data jsonb, updated_at) 單列 id=1 共享世界；
            players(invite_code pk, player_name, save jsonb, updated_at) 每人一列。
-   publishable key 設計上可公開放在網頁（靠 RLS 政策管權限）；本私服 RLS 為
-   anon 全權，屬 5 人朋友私服可接受邊界，勿放私人資料（見 README）。
+   publishable key 設計上可公開放在網頁；v6.9 起 anon 對 players/world_state
+   無直接讀寫權限（RLS 無 policy），只能呼叫驗證邀請碼的 RPC
+   （game_login/load/refresh/save/chat/rename），且只能改自己的存檔。
    注意新版 publishable key 用法：只帶 apikey header，不要加 Authorization Bearer。 */
 var SUPABASE_URL="https://pdlenvdnlvfeiqvzqviv.supabase.co";
 var SUPABASE_PUBLISHABLE_KEY="sb_publishable_zF_K38A5nGVrlOcgxYBgxg_y4aTmjqM";
@@ -5614,10 +5615,10 @@ function playerSummaryFromRow(row,selfInvite){
     var found=titleById(save.titles.current); if(found) title=found.name;
   }
   return {
-    sourceId:row&&row.invite_code?sourceIdFromInvite(row.invite_code):"",
+    sourceId:row&&row.source_id?row.source_id:(row&&row.invite_code?sourceIdFromInvite(row.invite_code):""),
     name:(row&&row.player_name)||"未命名玩家",
     playerName:(row&&row.player_name)||"未命名玩家",
-    isSelf:!!(selfInvite&&row&&row.invite_code===selfInvite),
+    isSelf:!!(row&&(row.is_self||(selfInvite&&row.invite_code===selfInvite))),
     hasSave:!!save,
     characterName:pl?pl.name:(save&&save.deadInfo?save.deadInfo.name:""),
     style:pl?(pl.style||"swordsman"):"swordsman",
@@ -5634,88 +5635,79 @@ function playerSummaryFromRow(row,selfInvite){
 }
 var SupabaseAdapter={
   inviteCode:"", playerName:"",
+  rpc:function(name,body){
+    return supabaseRequest("rpc/"+name,{method:"POST",body:body});
+  },
+  worldFrom:function(w){
+    return {world:normalizeWorldData(w?w.data:null),
+      exists:!!(w&&w.exists), updatedAt:(w&&w.updated_at)||""};
+  },
+  summaries:function(rows){
+    var self=this;
+    return (rows||[]).map(function(r){return playerSummaryFromRow(r,self.inviteCode);});
+  },
   login:function(invite){
     var self=this;
     invite=String(invite||"").trim();
     if(!invite) return Promise.reject(new Error("請輸入邀請碼。"));
-    return supabaseRequest("players?invite_code=eq."+encodeURIComponent(invite)+
-        "&select=invite_code,player_name,save,updated_at")
-      .then(function(rows){
-        if(!rows||!rows.length) throw new Error("邀請碼不正確，請向私服管理員確認。");
-        self.inviteCode=invite;
-        self.playerName=rows[0].player_name||"";
-        return Promise.all([self.world(),self.players()]).then(function(r){
-          return {player:{id:invite,name:self.playerName},
-            hasSave:!!rows[0].save, cloudSave:rows[0].save||null,
-            cloudUpdatedAt:rows[0].updated_at||"",
-            world:r[0].world, players:r[1].players};
-        });
-      });
+    return this.rpc("game_login",{p_invite:invite}).then(function(r){
+      self.inviteCode=invite;
+      self.playerName=(r&&r.player_name)||"";
+      return {player:{id:invite,name:self.playerName},
+        hasSave:!!(r&&r.save), cloudSave:(r&&r.save)||null,
+        cloudUpdatedAt:(r&&r.updated_at)||"",
+        world:self.worldFrom(r&&r.world).world,
+        players:self.summaries(r&&r.players)};
+    }).catch(function(e){
+      if(e&&/invalid invite/i.test(e.message||""))
+        throw new Error("邀請碼不正確，請向私服管理員確認。");
+      throw e;
+    });
   },
   world:function(){
-    return supabaseRequest("world_state?id=eq.1&select=id,data,updated_at")
-      .then(function(rows){
-        var row=rows&&rows.length?rows[0]:null;
-        return {world:normalizeWorldData(row?row.data:null),
-          exists:!!row, updatedAt:row?(row.updated_at||""):""};
-      });
+    if(!this.inviteCode) return Promise.reject(new Error("請先登入私服再載入。"));
+    var self=this;
+    return this.rpc("game_refresh",{p_invite:this.inviteCode})
+      .then(function(r){ return self.worldFrom(r&&r.world); });
   },
   players:function(){
+    if(!this.inviteCode) return Promise.reject(new Error("請先登入私服再載入。"));
     var self=this;
-    return supabaseRequest("players?select=invite_code,player_name,save,updated_at&order=updated_at.desc")
-      .then(function(rows){
-        return {players:(rows||[]).map(function(r){return playerSummaryFromRow(r,self.inviteCode);})};
-      });
+    return this.rpc("game_refresh",{p_invite:this.inviteCode})
+      .then(function(r){ return {players:self.summaries(r&&r.players)}; });
   },
   load:function(){
     var self=this;
     if(!this.inviteCode) return Promise.reject(new Error("請先登入私服再載入。"));
-    return Promise.all([
-      supabaseRequest("players?invite_code=eq."+encodeURIComponent(this.inviteCode)+
-        "&select=invite_code,player_name,save,updated_at"),
-      this.world()
-    ]).then(function(r){
-      var row=r[0]&&r[0].length?r[0][0]:null;
-      if(row) self.playerName=row.player_name||self.playerName;
-      return {save:row?row.save:null, cloudUpdatedAt:row?(row.updated_at||""):"",
-        world:r[1].world};
+    return this.rpc("game_load",{p_invite:this.inviteCode}).then(function(r){
+      if(r&&r.player_name) self.playerName=r.player_name;
+      return {save:(r&&r.save)||null, cloudUpdatedAt:(r&&r.updated_at)||"",
+        world:self.worldFrom(r&&r.world).world};
     });
   },
   /* 上傳存檔＋同步共享世界：先拉雲端世界與本機合併（取較前進）再寫回，避免倒退 */
   save:function(state){
     var self=this;
     if(!this.inviteCode) return Promise.reject(new Error("請先登入私服再同步。"));
-    var nowIso=new Date().toISOString();
     return this.world().then(function(w){
       var merged=mergeWorldData(sharedWorldFromState(state),w.world);
-      var worldReq=w.exists
-        ? supabaseRequest("world_state?id=eq.1",{method:"PATCH",
-            body:{data:merged,updated_at:nowIso}})
-        : supabaseRequest("world_state",{method:"POST",
-            body:{id:1,data:merged,updated_at:nowIso}});
-      return worldReq.then(function(){
-        return supabaseRequest("players?invite_code=eq."+encodeURIComponent(self.inviteCode),
-          {method:"PATCH",body:{save:state,updated_at:nowIso}});
-      }).then(function(rows){
-        if(!rows||!rows.length) throw new Error("邀請碼對應的玩家列不存在，存檔未上傳。");
-        return self.players().then(function(pr){
-          return {savedAtMs:Date.now(), world:merged, players:pr.players};
+      return self.rpc("game_save",{p_invite:self.inviteCode,p_save:state,p_world:merged})
+        .then(function(r){
+          return {savedAtMs:Date.now(), world:merged,
+            players:self.summaries(r&&r.players)};
         });
-      });
     });
   },
   /* 只同步共享世界（聊天／榮譽／積分），不覆蓋個人存檔；先拉雲端合併再寫回 */
   chat:function(state){
     var self=this;
     if(!this.inviteCode) return Promise.reject(new Error("請先登入私服再發言。"));
-    var nowIso=new Date().toISOString();
     return this.world().then(function(w){
       var merged=mergeWorldData(sharedWorldFromState(state),w.world);
-      var req=w.exists
-        ? supabaseRequest("world_state?id=eq.1",{method:"PATCH",body:{data:merged,updated_at:nowIso}})
-        : supabaseRequest("world_state",{method:"POST",body:{id:1,data:merged,updated_at:nowIso}});
-      return req.then(function(){ return self.players(); })
-        .then(function(pr){ return {world:merged,players:pr.players}; });
+      return self.rpc("game_chat",{p_invite:self.inviteCode,p_world:merged})
+        .then(function(r){
+          return {world:merged,players:self.summaries(r&&r.players)};
+        });
     });
   },
   rename:function(name){
@@ -5723,18 +5715,18 @@ var SupabaseAdapter={
     name=String(name||"").trim().slice(0,20);
     if(!this.inviteCode) return Promise.reject(new Error("請先登入私服再改名。"));
     if(!name) return Promise.reject(new Error("玩家名不能空白。"));
-    return supabaseRequest("players?invite_code=eq."+encodeURIComponent(this.inviteCode),
-      {method:"PATCH",body:{player_name:name,updated_at:new Date().toISOString()}})
-      .then(function(rows){
-        if(!rows||!rows.length) throw new Error("改名失敗：玩家列不存在。");
-        self.playerName=name;
-        return self.players().then(function(pr){ return {name:name,players:pr.players}; });
+    return this.rpc("game_rename",{p_invite:this.inviteCode,p_name:name})
+      .then(function(r){
+        self.playerName=(r&&r.name)||name;
+        return {name:self.playerName,players:self.summaries(r&&r.players)};
       });
   },
   refresh:function(){
     var self=this;
-    return Promise.all([this.world(),this.players()]).then(function(r){
-      return {world:r[0].world, players:r[1].players};
+    if(!this.inviteCode) return Promise.reject(new Error("請先登入私服再載入。"));
+    return this.rpc("game_refresh",{p_invite:this.inviteCode}).then(function(r){
+      return {world:self.worldFrom(r&&r.world).world,
+        players:self.summaries(r&&r.players)};
     });
   },
   clear:function(){ this.inviteCode=""; this.playerName=""; }

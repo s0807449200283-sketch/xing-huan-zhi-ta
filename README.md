@@ -1,4 +1,9 @@
-# 星環之塔（v6.8 只打 BOSS 上去）
+# 星環之塔（v6.9 Supabase 安全修正）
+
+## v6.9 Supabase 安全修正
+
+- anon 不再能直接讀寫 `players`／`world_state`（移除全開 policy 與直接權限，RLS 無 policy 預設全擋）。
+- 遊戲改呼叫驗證邀請碼的 RPC（game_login／load／refresh／save／chat／rename），只能存取自己的存檔與共享世界；其他玩家只回摘要欄位，不回邀請碼。
 
 ## v6.8 只打 BOSS 上去
 
