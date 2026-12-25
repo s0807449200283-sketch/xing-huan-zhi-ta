@@ -67,7 +67,7 @@ a{color:var(--accent2)}
 </head>
 <body>
 <header>
-  <div><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界（v0.3，開放完整 1–100F）</span></div>
+  <div><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界（v0.4，名稱對齊版，開放完整 1–100F）</span></div>
   <div class="row">
     <span id="clock" class="muted"></span>
     <button data-action="theme" type="button">切換黑白／彩色</button>
@@ -87,9 +87,9 @@ a{color:var(--accent2)}
        tick 搬到伺服器權威結算，玩法規則不需重寫
    ============================================================ */
 
-/* ---------- 資料表（欄位結構對齊星環資料庫，首版抽 1–10F 子集） ---------- */
+/* ---------- 資料表（名稱對齊文字遊戲設計資料：7 流派／14 技能／51 詞綴／100 層／784 裝備名） ---------- */
 var CONFIG = {
-  schemaVersion: 3,
+  schemaVersion: 4,
   maxFloorPrototype: 100,       // v0.3 開放完整 1–100F
   customNpcCost: 30000,         // 自訂 NPC 隊友登錄費（我方補入設定）
   maxFloorDesign: 100,
@@ -104,22 +104,35 @@ var CONFIG = {
   enhanceMax: 10
 };
 var STYLES = {
-  blade:  {name:"星刃流", desc:"均衡劍士", hp:520, atk:52, def:15},
-  spear:  {name:"長槍流", desc:"高攻低防", hp:470, atk:60, def:11},
-  shield: {name:"塔盾流", desc:"坦克型",   hp:640, atk:42, def:22},
-  bow:    {name:"星弓流", desc:"遠程輸出", hp:450, atk:58, def:12},
-  staff:  {name:"環杖流", desc:"法術爆發", hp:430, atk:64, def:10},
-  fist:   {name:"拳甲流", desc:"攻守兼備", hp:560, atk:50, def:17}
+  swordsman:{name:"劍士", weapon:"單手劍", desc:"均衡劍士・單手劍", hp:520, atk:52, def:15},
+  shield:{name:"盾衛", weapon:"單手槌", desc:"坦克守護・單手槌", hp:640, atk:42, def:22},
+  berserker:{name:"狂戰", weapon:"雙手巨劍", weapons:["雙手巨劍","雙手斧"], desc:"高攻狂戰・雙手巨劍／雙手斧", hp:560, atk:62, def:11},
+  assassin:{name:"刺客", weapon:"匕首", desc:"爆擊暗殺・匕首", hp:460, atk:60, def:11},
+  archer:{name:"弓手", weapon:"弓", desc:"遠程輸出・弓", hp:450, atk:58, def:12},
+  mage:{name:"法師", weapon:"法杖", desc:"法術爆發・法杖", hp:430, atk:64, def:10},
+  priest:{name:"祭司", weapon:"祈杖", desc:"治療支援・祈杖", hp:480, atk:46, def:14}
 };
-var FLOOR_THEMES = ["初環草原","霧燈街區","沉鐘礦坑","鹽風海岸","鏡湖濕地","燼火工坊","懸空花園","黑曜峽谷","星塵圖書館","環心前哨","霜紋雪原","雷鳴天橋","幽光洞窟","赤砂競技場","潮汐神殿","機械迴廊","夢境苗圃","虛空棧道","星核熔爐","終環門前"];
-var MONSTERS = ["環尾鼠","燈籠蛾","石殼蟹","霧行者","鹽晶獸","燼犬","鏡面蛛","峽谷蝠","書頁妖","前哨傀儡","霜角鹿","雷羽鷹","幽光菇","赤砂蠍","潮汐蛇","齒輪兵","夢魘苗","虛空鰻","星核蟲","終環衛兵"];
-var BOSS_NAMES = ["草原守門者・阿環","霧燈之主","沉鐘巨像","鹽風海巫","鏡湖女王","燼火工頭","花園看守人","黑曜龍裔","禁書管理員","環心哨兵長","霜原狼王","雷橋守望者","幽光母巢","赤砂冠軍","潮汐祭司","迴廊總工程師","夢境園丁","虛空擺渡人","星核鍛造者","終環門衛長"];
-var EQUIP_NAMES = {
-  weapon:["諧音劍・劍來","星環菜刀","一刀兩斷續集","槍槍入魂","弓長弓長","杖著不走","拳拳到肉包","斧斧生威","錘錘樂","刃刃有餘"],
-  armor:["環保外套","甲甲如也","盾盾相連","衣衣不捨","鎧鎧而談","袍袍相惜","背心背心","斗篷斗篷"],
-  trinket:["星環戒指糖","幸運四葉環","塔塔醬護符","環環相扣墜","星星知我心","月亮代表環"]
+var SKILLS = {"劍士":["劍氣縱橫","劍招拆招","劍走偏鋒","劍拔弩張","劍心通明","劍影隨行","劍氣長存","劍膽琴心","劍出無悔","劍定江山","劍影分光","劍心如一","劍破長空","劍歸星環"],"盾衛":["盾牆","槌擊","守護姿態","嘲諷怒吼","盾反","震地槌","鐵壁","援護","破甲槌","守望者","盾擊暈眩","堅不可摧","聖盾","星環守護"],"狂戰":["旋風斬","裂地斬","狂怒","斧劈華山","嗜血","崩山擊","戰吼","旋風斧","斬首","狂戰士之怒","裂空斬","血性狂暴","滅世斬","星環狂怒"],"刺客":["背刺","毒刃","影襲","暗影步","割喉","毒霧","影分身","致命一擊","暗殺","影遁","毒爆","影殺","絕命刺","星環暗影"],"弓手":["精準射擊","連珠箭","穿雲箭","箭雨","鷹眼","爆裂箭","追蹤箭","風之箭","狙擊","箭陣","穿透射擊","流星箭","萬箭齊發","星環箭雨"],"法師":["火球術","冰箭術","雷擊術","火焰爆發","冰霜新星","連鎖閃電","隕石術","冰封","雷霆萬鈞","火焰風暴","絕對零度","雷神之怒","元素爆發","星環魔法"],"祭司":["治療術","聖光術","祝福","驅散","群體治療","聖盾術","復活術","聖光爆發","淨化","神恩","生命之泉","聖言術","天使降臨","星環聖光"]};
+var CHAPTERS = ["初環","翠冠","熔火","霜凍","雷鳴","深海","暗影","天空","星環","終焉"];
+var FLOORS = [["初環草原","草原守望者"],["微風丘陵","風語者"],["溪流谷地","溪流巨蛙"],["蘑菇森林","蘑菇王"],["石橋峽谷","石橋巨人"],["螢火洞窟","螢火母蟲"],["野花平原","花粉女王"],["古樹林地","古樹守衛"],["霧氣沼澤","霧沼巨鱷"],["初環之門","初環門衛"],["翠冠森林","翠冠鹿王"],["藤蔓迷宮","藤蔓女王"],["毒霧叢林","毒霧蜘蛛"],["古木祭壇","古木祭司"],["螢光地穴","地穴蠕蟲"],["瀑布深潭","深潭蛟龍"],["風鳴山谷","風鳴鷹王"],["岩壁棲地","岩壁巨蜥"],["星塵高原","星塵獸王"],["翠冠之門","翠冠門衛"],["熔火地帶","熔火巨獸"],["灰燼荒原","灰燼騎士"],["熔岩洞窟","熔岩魔像"],["硫磺溫泉","硫磺巨蛇"],["火山坡地","火山巨鳥"],["黑曜石林","黑曜守衛"],["烈焰祭壇","烈焰祭司"],["熔核深處","熔核之心"],["灰燼城堡","灰燼領主"],["熔火之門","熔火門衛"],["霜凍高原","霜凍巨人"],["冰封湖面","冰湖巨魚"],["雪原荒野","雪原狼王"],["冰晶洞窟","冰晶女王"],["寒風山脊","寒風鷹王"],["凍土墓地","凍土亡靈"],["冰封城堡","冰封騎士"],["極光天幕","極光精靈"],["永凍深淵","永凍巨龍"],["霜凍之門","霜凍門衛"],["雷鳴山脈","雷鳴巨獸"],["電磁荒原","電磁魔像"],["風暴高原","風暴領主"],["雷雲之巔","雷雲巨鳥"],["磁石洞窟","磁石守衛"],["閃電峽谷","閃電騎士"],["雷神祭壇","雷神祭司"],["天雷深淵","天雷巨龍"],["風暴城堡","風暴女王"],["雷鳴之門","雷鳴門衛"],["深海遺跡","深海巨獸"],["珊瑚迷宮","珊瑚女王"],["沉船墓地","沉船船長"],["潮汐洞窟","潮汐巨蟹"],["海底火山","海底熔獸"],["珍珠淺灘","珍珠守衛"],["人魚王庭","人魚女王"],["深淵海溝","深淵巨魷"],["失落神殿","神殿守衛"],["深海之門","深海門衛"],["暗影森林","暗影領主"],["幽冥墓地","幽冥騎士"],["詛咒城堡","詛咒女王"],["亡靈荒原","亡靈君王"],["暗月祭壇","暗月祭司"],["影子迷宮","影子刺客"],["死靈深淵","死靈巨龍"],["幽魂小鎮","幽魂鎮長"],["暗影王座","暗影君王"],["暗影之門","暗影門衛"],["天空之城","天空守衛"],["浮島群落","浮島領主"],["雲端花園","雲端精靈"],["星辰觀測台","星辰守衛"],["天空競技場","競技冠軍"],["風之迴廊","風之騎士"],["彩虹橋","彩虹守衛"],["天空圖書館","圖書館長"],["星環外環","外環守衛"],["天空之門","天空門衛"],["星環內環","內環守衛"],["星塵迷宮","星塵領主"],["時空裂隙","時空守衛"],["星核熔爐","星核巨獸"],["命運織機","命運織者"],["星環圖書館","星環館長"],["諸神競技場","諸神冠軍"],["星環王庭","王庭騎士"],["終焉前廳","終焉守衛"],["星環之門","星環門衛"],["終焉荒原","終焉騎士"],["世界盡頭","盡頭守衛"],["命運深淵","命運巨龍"],["諸神黃昏","黃昏領主"],["星環核心","核心守衛"],["時間盡頭","時間守衛"],["虛無之地","虛無領主"],["創世祭壇","創世祭司"],["星環之巔","星環守望者"],["星環之塔頂層","塔之主人"]];
+var MONSTER_SAMPLES = {
+  1:["草原史萊姆","野兔","野狼","野豬","草原蛇","蝴蝶精","蘑菇怪","石頭怪","草原鷹"],
+  11:["森林狼","樹精","毒蜘蛛","森林鹿","藤蔓怪","螢火蟲精","古木守衛","森林鷹","毒蘑菇"],
+  25:["熔火小鬼","灰燼狼","熔岩史萊姆","火蜥蜴","硫磺蛇","灰燼鳥","熔石怪","火焰精靈","熔火騎士"],
+  50:["雷鳴小鬼","電磁狼","風暴鷹","雷雲精靈","磁石怪","閃電蛇","雷神信徒","天雷獸","風暴騎士"]
 };
-var AFFIXES = ["鋒利的","堅固的","輕盈的","閃耀的","沉穩的","狂野的","祝福的","古老的"];
+var MONSTER_SPECIES = ["史萊姆","狼","蛇","鷹","精靈","小鬼","蜘蛛","鹿","蟹","魷","騎士","守衛","女王","領主","巨龍","獸","怪","信徒"];
+var QUALITY = [
+  {q:1,name:"普通",mult:1,affixes:1},{q:2,name:"優良",mult:1.45,affixes:1},
+  {q:3,name:"稀有",mult:2.05,affixes:2},{q:4,name:"史詩",mult:2.9,affixes:2},
+  {q:5,name:"傳說",mult:4.0,affixes:3},{q:6,name:"神話",mult:5.4,affixes:3},
+  {q:7,name:"唯一",mult:7.2,affixes:3}
+];
+var SLOTS = ["weapon","shield","helmet","earring","necklace","ring","shoes"];
+var SLOT_LABELS = {weapon:"武器",shield:"盾牌",helmet:"頭盔",earring:"耳環",necklace:"項鍊",ring:"戒指",shoes:"鞋子"};
+var SLOT_SUBCLASS = {shield:"盾牌",helmet:"頭盔",earring:"耳環",necklace:"項鍊",ring:"戒指",shoes:"鞋子"};
+var EQUIP_NAMES = {"單手劍":[["鹹魚劍","劍人","不倒劍","破鐵劍","削鉛筆劍","劍走偏","斷水劍","木頭劍"],["劍有成","劍不散","鐵了心","劍縫插","逆風劍","斜眼劍","月牙刃","趕路劍"],["劍招拆招","心有劍","風切劍","零錢刃","青虹劍","劍忘錄","銀尾刃","撥雲劍"],["鐵嘴劍","劍到為止","影響劍","斬斷念","霜牙劍","劍骨","星落刃","不服劍"],["劍識非凡","斬星劍","歸墟刃","劍無虛發","破曉劍","夜行鋒","無雙刃","鳴雷劍"],["劍神經","斬天劍","歲月刃","逆命劍","日蝕刃","斷界劍","星海鋒","萬象劍"],["一劍沒了","諸神退散","劍所未見","無名終刃","世界盡頭","零時劍","命運割線","星環之刃"]],"單手槌":[["硬碰槌","槌心肝","頭殼槌","破木槌","敲醒槌","鐵飯槌","敲敲樂","豆腐槌"],["槌氣滿滿","叫醒槌","叮咚槌","石頭腦","打鼓槌","鐵鎚王","亂敲槌","硬頸槌"],["月石槌","鐘鳴槌","雷鼓槌","千斤槌","槌不爛","破牆槌","守夜槌","岩牙槌"],["硬梆槌","震地槌","厚臉槌","槌下留人","星鐵槌","重心槌","斷山槌","回音槌"],["神來一槌","槌定天下","天鐘槌","天秤槌","裂地槌","王座槌","戰鼓槌","巨岩槌"],["震天槌","崩星槌","鐵心神槌","不動槌","震魂槌","萬鈞槌","雷獄槌","鎮界槌"],["最後一槌","槌死掙扎","萬物敲平","時間槌","塔心槌","星核槌","寂滅槌","天地定音"]],"雙手巨劍":[["大劍事","躺平劍","劍笑死","門板劍","拖地劍","砍柴劍","大木板","兩手忙"],["重劍無峰","鐵門劍","巨牙劍","劍上加劍","搬山刃","趴地劍","破陣劍","挺身劍"],["裂岩劍","雙月巨劍","砍不完","玄鐵劍","獅牙刃","落石劍","風暴鋒","深谷劍"],["劍不動山","千斬劍","大事化劍","鎮岳刃","星墜劍","赤炎鋒","狂浪劍","崩牆刃"],["滅城巨劍","斬龍鋒","鐵王劍","萬刃王","無聲巨刃","破軍劍","落日鋒","擎天刃"],["日輪巨劍","碎月鋒","雙星裁決","斷空劍","終焉鋒","神怒巨刃","虛無劍","天裂鋒"],["劍到末日","天崩地裂","萬界巨刃","巨人終章","星環巨劍","永夜裁決","時空斬線","一刀兩斷"]],"雙手斧":[["斧視眈眈","斧不服","斧你走","柴火斧","砍柴忙","木頭斧","大砍斧","斧氣"],["斧貴逼人","斧倒牆","鐵牙斧","鐵柴斧","斧到病除","開山斧","拍板斧","半月斧"],["狂風斧","裂骨斧","森牙斧","斧不擇手","旋風斧","赤牙斧","鐵輪斧","落雷斧"],["斧出一轍","暴風斧","斧氣沖天","裂山斧","血月斧","破壘斧","碎盾斧","巨獸斧"],["雷霆巨斧","斧落驚魂","斧劈蒼穹","戰神斧","冥河斧","末日斧","星裂斧","獄火斧"],["盤古斧","神罰斧","斧斬星辰","逆天斧","開界斧","巨靈斧","破世斧","虛空斧"],["開天有斧","命途斧斷","星河切割","萬物歸斧","一斧終局","沉默巨斧","虛無斧王","終界斧"]],"匕首":[["影子刀","暗算刀","刀霉","削果刀","偷偷刀","刀不住","牙籤刃","小刀友"],["刀貼心","刀見笑","影牙刃","口袋刀","沒人知","毒針刀","疾風刃","偷跑刃"],["幽影刀","雙蛇刃","刀下見真","夜牙刃","蟬翼刀","斷脈刃","隱形刃","銀針刀"],["刀底誰","一刀沒聲","刀鋒舞","冷血刃","毒影刃","閃念刃","月影刀","風骨刃"],["夜幕之牙","無聲刺","破影刃","毒舌刀","影縫刀","虛步刃","暮色刺","星芒刃"],["無痕刃","死神牙","斷念刀","魂影刺","神隱刃","時差刀","星影刃","零度刺"],["刀見不平","影不留名","刺客終點","無影終刃","命運暗針","瞬息斷線","黑夜之眼","時光小刀"]],"弓":[["弓喜你","弓作忙","弓無不克","橡皮弓","歪歪弓","木枝弓","笑彎弓","射不準"],["弓成名就","破風弓","射手座","鐵線弓","路過弓","箭不回","弓不可沒","竹影弓"],["夜鴉弓","銀羽弓","瞄不著","追風弓","翠影弓","穿雲弓","弧月弓","連珠弓"],["弓德無量","千羽弓","弓心計","疾雨弓","星語弓","追星弓","破霧弓","鷹眼弓"],["流星弓","斷空弓","月神弓","萬箭弓","穿星弓","逐日弓","風王弓","天穹弓"],["日蝕弓","星河弓","破界弓","雷羽弓","神鷹弓","天命弓","虛無弓","萬象弓"],["星空收割","弓德圓滿","一箭無聲","逆時弓","零距離弓","天地一線","星環長弓","無限箭域"]],"法杖":[["杖二和尚","法不容情","一杖紅","木棍杖","裝神杖","法不起","電線杖","魔法棒"],["法到門口","燈泡杖","火苗杖","冰塊杖","風扇杖","雷聲杖","雨傘杖","霧裡杖"],["魔力四射","晶石杖","霜語杖","螢火杖","紫電杖","法外狂徒","蛇紋杖","落雨杖"],["杖義出奇","星語杖","焚心杖","冰晶杖","雷語杖","虛空枝","法天杖","黑霧杖"],["萬法杖","煉獄杖","永霜杖","天雷杖","星辰杖","魔王枝","日輪杖","秘法杖"],["神諭杖","元素王杖","萬象枝","終焉杖","星海杖","混沌杖","造化杖","逆時杖"],["法現奇蹟","法力無邊","星空原點","天地法則","末日魔杖","世界之枝","萬法歸零","星環法杖"]],"祈杖":[["救命杖","保佑杖","杖義執言","香火杖","點燈杖","禱告杖","拜拜杖","小光杖"],["有救杖","祈願杖","續命枝","平安杖","聖光杖","護身杖","祝福杖","安心杖"],["金鐘祈杖","光雨杖","福氣杖","清心杖","解厄杖","聖歌杖","慈悲枝","明月杖"],["藥到病除","守護杖","光耀枝","大悲杖","眾生杖","星願杖","聖療杖","無垢杖"],["神恩杖","天使杖","聖域枝","生機杖","破咒杖","救世杖","曙光枝","天籟杖"],["神蹟杖","聖魂杖","復甦杖","永光杖","神明杖","天啟杖","生死杖","淨世杖"],["活著就好","再世祈願","不死之光","命運福音","諸神保佑","世界禱詞","星環祈杖","最後祝福"]],"盾牌":[["鍋蓋盾","盾時想開","木板盾","破門盾","紙皮盾","盾住氣","桌板盾","雨傘盾"],["鐵桶盾","盾不走","盾牌臉","硬木盾","牛皮盾","石板盾","鐵皮盾","圓盤盾"],["岩心盾","盾口無言","銀翼盾","反光盾","銅牆盾","折光盾","鐵壁盾","霜甲盾"],["盾厚臉","鐵頭護盾","不動盾","堅壁盾","反震盾","戰鼓盾","岩龜盾","星殼盾"],["壁立盾","山岳盾","龍鱗盾","天門盾","破陣盾","聖壁盾","雷盾王","巨靈盾"],["神龜盾","天穹盾","星河盾","永夜盾","不滅盾","逆命盾","界壁盾","日蝕盾"],["萬物皆盾","擋到底","星環壁","世界外殼","無盡城牆","命運盾牌","時間壁壘","終界之盾"]],"頭盔":[["鐵頭盔","腦袋空","紙袋盔","鍋底盔","草帽盔","木盆盔","硬帽盔","石頭帽"],["頭等大事","鐵皮帽","銅盔帽","鋼牙盔","羊角盔","皮革帽","護腦盔","防撞帽"],["狼首盔","銀月盔","岩角盔","風翼盔","冰霜盔","夜行帽","靈光盔","破陣盔"],["頭很鐵","頭頂有光","鎮岳盔","鐵心冠","獅王盔","星紋盔","深淵盔","飛羽冠"],["龍牙盔","戰王冠","月輪盔","黑曜盔","雷獄盔","王權盔","巨人盔","炎冕"],["神明冠","日冕盔","星河冠","不滅冠","混沌盔","命運冠","萬象盔","天穹冠"],["腦洞宇宙","頭頂星辰","諸神冠冕","時空盔","星環王冠","永恆頭冠","世界之冠","末日冕"]],"耳環":[["風聲環","耳根靜","小銅環","鐵絲環","木耳環","假珠環","鈴鐺環","無聞環"],["耳聞目睹","清風環","流蘇環","珍珠環","翠玉環","銀絲環","蝶翼環","紅繩環"],["夜語環","回音環","月光環","雷鳴環","花影環","飛羽環","雙星環","晨露環"],["叮噹環","耳邊風","靈音環","幽光環","追魂環","霜鈴環","銀翼耳環","星願環"],["耳目一新","龍牙環","聖歌環","鳳羽環","碧海環","金焰環","星光環","破音環"],["神音環","天籟環","日月環","永寂環","命運耳環","星河耳環","混沌環","萬象環"],["聽天由命","天地回聲","星環耳墜","無聲世界","末日鐘聲","神諭耳環","逆時之音","永恆耳語"]],"項鍊":[["鍊上你","鎖喉鍊","木珠鍊","銅錢鍊","鐵索鍊","麻繩鍊","紅線鍊","幸運繩"],["心連心","琥珀鍊","翠玉鍊","月石鍊","銀羽鍊","暖心鍊","靈珠鍊","風鈴鍊"],["連年有餘","夜光鍊","螢火鍊","水晶鍊","守心鍊","霜心鍊","赤玉鍊","星塵鍊"],["狗運鍊","護命鍊","岩心鍊","心跳鍊","雷紋鍊","幻影鍊","炎魂鍊","光雨鍊"],["龍心鍊","神羽鍊","金日鍊","冥河鍊","王之心","聖光鍊","月神鍊","星命鍊"],["天命鍊","永恆心","逆命鍊","萬象鍊","星河鍊","混沌心","神恩鍊","造化鍊"],["鍊住時間","星環項鍊","命運結","世界之心","不滅靈魂","終局之鍊","虛空心核","永夜心"]],"戒指":[["戒不掉","木頭戒","銅指環","破鐵戒","小銀戒","草編戒","石頭戒","麻花戒"],["戒驕戒躁","銀月戒","青玉戒","金線戒","風紋戒","紅石戒","鐵心戒","貓眼戒"],["夜行戒","雷紋戒","霜玉戒","翠羽戒","銀星戒","焰心戒","靈蛇戒","碧水戒"],["戒急用忍","歐皇戒","硬漢戒","影刃戒","星軌戒","守護戒","迅風戒","聖療戒"],["龍眼戒","王權戒","炎王戒","幽冥戒","日輪戒","神羽戒","破甲戒","戰歌戒"],["神諭戒","逆命戒","混沌戒","星河戒","永光戒","天雷戒","萬象戒","時光戒"],["戒掉死亡","世界指環","命運之戒","無限指環","星環之戒","終局指環","諸神印記","時間之環"]],"鞋子":[["落跑鞋","硬頸靴","破布鞋","草鞋王","木屐鞋","鐵皮鞋","左腳鞋","右腳鞋"],["一路順風","飛毛鞋","走跳鞋","踢牆靴","靜音鞋","雨靴王","跑不累","輕步鞋"],["風行靴","夜行靴","銀翼靴","岩底鞋","霜踏靴","雷步靴","踏浪靴","銀線鞋"],["腳底油","飛天靴","影步靴","重踏靴","風舞鞋","星跳靴","守地靴","光行靴"],["龍踏靴","風王靴","月步靴","戰王靴","金羽靴","雷霆靴","破陣靴","星馳靴"],["神行靴","日蝕靴","逆時靴","星河靴","不滅靴","幻界靴","天穹靴","風神靴"],["腳踏虛空","時間快步","世界漫步","星環之靴","一步登天","終局旅鞋","命運之步","永夜行者"]]};
+var AFFIX_DEFS = [{"name":"攻擊","stat":"atk","base":0.04},{"name":"魔法攻擊","stat":"atk","base":0.04},{"name":"生命","stat":"hp","base":0.05},{"name":"法力","stat":"generic","base":0.01},{"name":"防禦","stat":"def","base":0.04},{"name":"魔法防禦","stat":"def","base":0.03},{"name":"暴擊率","stat":"crit","base":0.02},{"name":"暴擊傷害","stat":"critDmg","base":0.08},{"name":"命中","stat":"atk","base":0.015},{"name":"閃避","stat":"def","base":0.015},{"name":"攻速","stat":"atk","base":0.02},{"name":"移速","stat":"generic","base":0.01},{"name":"力量","stat":"atk","base":0.03},{"name":"敏捷","stat":"crit","base":0.01},{"name":"智力","stat":"atk","base":0.03},{"name":"體質","stat":"hp","base":0.04},{"name":"精神","stat":"heal","base":0.04},{"name":"幸運","stat":"drop","base":0.03},{"name":"生命回復","stat":"heal","base":0.03},{"name":"法力回復","stat":"generic","base":0.01},{"name":"吸血","stat":"lifesteal","base":0.02},{"name":"吸魔","stat":"generic","base":0.01},{"name":"反傷","stat":"def","base":0.02},{"name":"格擋","stat":"shield","base":0.03},{"name":"破甲","stat":"atk","base":0.025},{"name":"穿透","stat":"atk","base":0.025},{"name":"傷害加成","stat":"atk","base":0.03},{"name":"減傷","stat":"def","base":0.03},{"name":"經驗加成","stat":"exp","base":0.03},{"name":"金幣加成","stat":"gold","base":0.04},{"name":"掉落加成","stat":"drop","base":0.04},{"name":"技能傷害","stat":"skill","base":0.05},{"name":"治療加成","stat":"heal","base":0.06},{"name":"護盾","stat":"shield","base":0.04},{"name":"韌性","stat":"def","base":0.02},{"name":"火抗性","stat":"generic","base":0.012},{"name":"冰抗性","stat":"generic","base":0.012},{"name":"雷抗性","stat":"generic","base":0.012},{"name":"毒抗性","stat":"generic","base":0.012},{"name":"暗抗性","stat":"generic","base":0.012},{"name":"光抗性","stat":"generic","base":0.012},{"name":"火屬性傷害","stat":"generic","base":0.012},{"name":"冰屬性傷害","stat":"generic","base":0.012},{"name":"雷屬性傷害","stat":"generic","base":0.012},{"name":"毒屬性傷害","stat":"generic","base":0.012},{"name":"暗屬性傷害","stat":"generic","base":0.012},{"name":"光屬性傷害","stat":"generic","base":0.012},{"name":"冷卻縮減","stat":"skill","base":0.03},{"name":"持續傷害","stat":"atk","base":0.02},{"name":"控制抗性","stat":"def","base":0.015},{"name":"首領傷害","stat":"boss","base":0.05},{"name":"精英傷害","stat":"atk","base":0.02}];
 var NPC_SURNAMES = ["林","陳","高","沈","陸","白","江","顧","唐","蘇","葉","韓","周","吳","鄭","王","李","張","劉","楊"];
 var NPC_GIVEN = ["星野","阿環","小塔","青嵐","夜巡","白露","鐵牛","阿燈","雲起","石頭","小滿","長風","阿鹽","鏡子","燼心","花匠","書蟲","哨兵","阿舟","鈴鐺","大山","小溪","老貓","阿光","霧子","海生","阿鏡","小燼","環環","阿守"];
 var TREATS = [
@@ -129,12 +142,15 @@ var TREATS = [
 ];
 
 var LIFE_SKILLS = {
-  gather:{name:"採集", cycleSec:60, desc:"採藥草與木材"},
-  fish:{name:"釣魚", cycleSec:75, desc:"釣魚獲"},
-  cook:{name:"烹飪", cycleSec:90, desc:"藥草+魚獲 → 星環便當（攻擊/經驗 +10%，30 分鐘）"}
+  gather:{name:"採集", cycleSec:60, desc:"採集曙草與流光礦"},
+  fish:{name:"釣魚", cycleSec:75, desc:"釣紅鯽"},
+  cook:{name:"烹飪", cycleSec:90, desc:"曙草+紅鯽 → 魚酥（攻擊/經驗 +10%，30 分鐘）"}
 };
 var MATERIAL_PRICES = {herb:15, wood:12, fish:25};
-var MATERIAL_NAMES = {herb:"藥草", wood:"木材", fish:"魚獲"};
+var MATERIAL_NAMES = {herb:"曙草", wood:"流光礦", fish:"紅鯽"};
+function chapterName(floor){return CHAPTERS[clamp(Math.floor(((floor||1)-1)/10),0,9)];}
+function materialName(state,kind){var f=state&&state.player?state.player.floor:1;return chapterName(f)+MATERIAL_NAMES[kind];}
+function foodName(state){var f=state&&state.player?state.player.floor:1;return chapterName(f)+"魚酥";}
 function defaultLife(){
   return {gather:{level:1,exp:0}, fish:{level:1,exp:0}, cook:{level:1,exp:0},
     materials:{herb:0,wood:0,fish:0}, foods:0, active:null,
@@ -157,9 +173,24 @@ function expNeed(level){return Math.round(400*Math.pow(level,1.55));} // Lv1→2
 function bossLevel(floor){return 5 + floor*3;}
 function dungeonKillsNeed(floor){return 40 + floor*5;}
 function monsterLevel(floor,zone){return Math.max(1, floor*2 + (zone==="secret"?6:0) + (zone==="dungeon"?2:0));}
-function floorTheme(f){if(f>=100)return "終環之巔";return FLOOR_THEMES[(f-1)%FLOOR_THEMES.length]+(f>20?"・"+Math.ceil(f/10)+"環":"");}
-function monsterName(f){if(f>=100)return "終環星獸";return MONSTERS[(f-1)%MONSTERS.length]+(f>20?"（"+Math.ceil(f/10)+"環）":"");}
-function bossName(f){if(f>=100)return "星環之塔主・終環守望者";return BOSS_NAMES[(f-1)%BOSS_NAMES.length]+(f>20?"・"+Math.ceil(f/10)+"環":"");}
+function floorTheme(f){f=clamp(f,1,100);return FLOORS[f-1][0];}
+function bossName(f){f=clamp(f,1,100);return FLOORS[f-1][1];}
+function monsterNamesForFloor(f){
+  f=clamp(f,1,100);
+  if(MONSTER_SAMPLES[f]) return MONSTER_SAMPLES[f].slice();
+  var theme=FLOORS[f-1][0], chapter=chapterName(f);
+  var roots=[chapter, theme.slice(0,2), theme.slice(2,4)||chapter];
+  if(theme.indexOf("之門")>=0) roots=[chapter,chapter,chapter];
+  var names=[], used={};
+  for(var i=0;i<9;i++){
+    var species=MONSTER_SPECIES[(f*3+i*2)%MONSTER_SPECIES.length];
+    var name=roots[i%3]+species, guard=0;
+    while(used[name]&&guard<MONSTER_SPECIES.length){species=MONSTER_SPECIES[(f*3+i*2+(++guard))%MONSTER_SPECIES.length];name=roots[i%3]+species;}
+    used[name]=true; names.push(name);
+  }
+  return names;
+}
+function monsterName(f,idx){var list=monsterNamesForFloor(f);return list[(idx||0)%list.length];}
 function partyCapFor(portalFloor){
   var cap=5;
   CONFIG.partyCapMilestones.forEach(function(m){ if(portalFloor>=m[0]) cap=m[1]; });
@@ -179,7 +210,7 @@ function checkPartyCap(state){
 function makeNpc(state,id){
   var level = randInt(state,1,6);
   return {id:id, name:pick(state,NPC_SURNAMES)+pick(state,NPC_GIVEN), level:level,
-    floor:randInt(state,1,2), role:"生活", alive:true, affection:0, party:false};
+    style:pick(state,Object.keys(STYLES)), floor:randInt(state,1,2), role:"生活", alive:true, affection:0, party:false};
 }
 function newWorld(seed){
   var state = {
@@ -229,32 +260,84 @@ function refreshCandidates(state){
 }
 
 /* ---------- 角色 ---------- */
-function makeEquipment(state,slot,floor){
-  var rarityRoll = rand(state);
-  var rarity = rarityRoll<0.6?"普通":rarityRoll<0.85?"精良":rarityRoll<0.97?"稀有":"史詩";
-  var mult = {普通:1,精良:1.5,稀有:2.2,史詩:3.2}[rarity];
-  var base = slot==="weapon"? 8+floor*3 : slot==="armor"? 4+floor*1.6 : 3+floor*1.2;
-  var power = Math.round(base*mult*(0.85+rand(state)*0.4));
-  return {id:"eq"+Math.floor(rand(state)*1e9), slot:slot, name:pick(state,AFFIXES)+pick(state,EQUIP_NAMES[slot]),
-    rarity:rarity, power:power, enhance:0, floor:floor};
+function rollQuality(state,floor,zone,boss){
+  var weights=[62,24,9,3.5,1.1,0.35,0.05];
+  var total=0, ws=weights.map(function(w,i){
+    var v=w*(1+(floor/100)*i*0.9);
+    if(zone==="secret") v*=1+i*0.35;
+    if(zone==="dungeon") v*=1+i*0.15;
+    if(boss) v*=1+i*0.8;
+    total+=v; return v;
+  });
+  var roll=rand(state)*total;
+  for(var i=0;i<7;i++){ roll-=ws[i]; if(roll<=0) return boss?Math.max(2,i+1):i+1; }
+  return boss?2:1;
 }
-function equipScore(eq){return eq? eq.power*(1+eq.enhance*0.12) : 0;}
+function weaponSubclass(state,styleKey){
+  var st=STYLES[styleKey]||STYLES.swordsman;
+  if(st.weapons) return pick(state,st.weapons);
+  return st.weapon;
+}
+function rollAffixes(state,quality){
+  var count=QUALITY[quality-1].affixes, pool=AFFIX_DEFS.slice(), out=[];
+  for(var i=0;i<count&&pool.length;i++){
+    var def=pool.splice(Math.floor(rand(state)*pool.length),1)[0];
+    out.push({name:def.name,stat:def.stat,
+      val:Math.round(def.base*(0.8+rand(state)*0.6)*(1+(quality-1)*0.35)*1000)/1000});
+  }
+  return out;
+}
+function makeEquipment(state,slot,floor,opts){
+  opts=opts||{};
+  var quality=opts.quality||rollQuality(state,floor,opts.zone,opts.boss);
+  var styleKey=opts.style||(state.player?state.player.style:"swordsman");
+  var sub=slot==="weapon"?weaponSubclass(state,styleKey):SLOT_SUBCLASS[slot];
+  var names=EQUIP_NAMES[sub][quality-1];
+  var base={weapon:8+floor*3,shield:5+floor*1.8,helmet:4+floor*1.5,earring:3+floor*1.3,
+    necklace:3+floor*1.3,ring:3+floor*1.3,shoes:3.5+floor*1.4}[slot];
+  var power=Math.round(base*QUALITY[quality-1].mult*(0.85+rand(state)*0.4));
+  return {id:"eq"+Math.floor(rand(state)*1e9), slot:slot, sub:sub, name:pick(state,names),
+    quality:quality, rarity:"Q"+quality+" "+QUALITY[quality-1].name,
+    affixes:rollAffixes(state,quality), power:power, enhance:0, floor:floor};
+}
+function equipScore(eq){return eq? eq.power*(1+eq.enhance*0.12)*(1+((eq.affixes||[]).length)*0.03) : 0;}
+function affixTotals(state){
+  var t={atk:0,hp:0,def:0,crit:0,critDmg:0,exp:0,gold:0,drop:0,heal:0,shield:0,
+    lifesteal:0,skill:0,boss:0,generic:0};
+  var p=state.player; if(!p) return t;
+  SLOTS.forEach(function(slot){
+    var eq=p.equipment[slot]; if(!eq) return;
+    (eq.affixes||[]).forEach(function(a){ if(t[a.stat]!==undefined) t[a.stat]+=a.val; });
+  });
+  return t;
+}
+function unlockedSkills(p){
+  var list=SKILLS[(STYLES[p.style]||STYLES.swordsman).name]||[];
+  var count=clamp(1+Math.floor((p.level-1)/5),1,14);
+  return list.slice(0,count).map(function(name,i){return {name:name,idx:i};});
+}
+function skillMasteryLevel(p,name){
+  var casts=(p.skillMastery&&p.skillMastery[name])||0;
+  return 1+Math.floor(casts/20);
+}
 function createPlayer(state,name,styleKey,inherit){
-  var st = STYLES[styleKey] || STYLES.blade;
+  if(!STYLES[styleKey]) styleKey="swordsman";
+  var st = STYLES[styleKey];
   var p = {
     name:name||"無名登塔者", style:styleKey, level:1, exp:0,
     baseHp:st.hp, baseAtk:st.atk, baseDef:st.def, hp:st.hp,
-    gold:2000, potions:10, floor:1, zone:"town", lastZone:"field",
-    equipment:{weapon:null,armor:null,trinket:null}, inventory:[],
+    gold:2000, potions:10, enhanceStones:3, escapeScrolls:1, shield:0, skillMastery:{},
+    floor:1, zone:"town", lastZone:"field",
+    equipment:{weapon:null,shield:null,helmet:null,earring:null,necklace:null,ring:null,shoes:null}, inventory:[],
     permBonus:{atk:0,hp:0,def:0}, kills:0, dungeonKills:{}, bossReady:{},
     potionReadyAt:0, encounterAt:0, encounter:null
   };
-  p.equipment.weapon = makeEquipment(state,"weapon",1);
-  p.equipment.armor = makeEquipment(state,"armor",1);
+  p.equipment.weapon = makeEquipment(state,"weapon",1,{quality:1,style:styleKey});
+  p.equipment.helmet = makeEquipment(state,"helmet",1,{quality:1});
   if(inherit){
     p.gold += inherit.gold;
     inherit.items.forEach(function(eq){ p.inventory.push(eq); });
-    pushLog(state,"繼承了前任登塔者的遺產："+inherit.gold+" 金幣與 "+inherit.items.length+" 件裝備。");
+    pushLog(state,"繼承了前任登塔者的遺產："+inherit.gold+" 魂米與 "+inherit.items.length+" 件裝備。");
   }
   state.player = p; state.deadInfo = null;
   pushNews(state,"新登塔者「"+p.name+"」進入星環之塔。");
@@ -262,18 +345,27 @@ function createPlayer(state,name,styleKey,inherit){
 }
 function playerStats(state){
   var p = state.player; if(!p) return null;
-  var lv = p.level-1;
-  var atk = p.baseAtk + lv*6 + equipScore(p.equipment.weapon) + equipScore(p.equipment.trinket)*0.5;
-  var def = p.baseDef + lv*2.5 + equipScore(p.equipment.armor);
-  var maxHp = p.baseHp + lv*55;
-  atk *= (1+p.permBonus.atk); def *= (1+p.permBonus.def); maxHp *= (1+p.permBonus.hp);
+  var lv = p.level-1, af = affixTotals(state);
+  var atk = p.baseAtk + lv*6 + equipScore(p.equipment.weapon)
+    + (equipScore(p.equipment.earring)+equipScore(p.equipment.necklace)+equipScore(p.equipment.ring))*0.35
+    + equipScore(p.equipment.shoes)*0.2;
+  var def = p.baseDef + lv*2.5 + equipScore(p.equipment.shield) + equipScore(p.equipment.helmet)
+    + equipScore(p.equipment.shoes)*0.5;
+  var maxHp = p.baseHp + lv*55 + equipScore(p.equipment.helmet)*2;
+  atk *= (1+p.permBonus.atk+af.atk+af.generic*0.5);
+  def *= (1+p.permBonus.def+af.def+af.generic*0.5);
+  maxHp *= (1+p.permBonus.hp+af.hp+af.generic*0.5);
   if(state.life&&state.life.buff&&state.worldTimeSec<state.life.buff.untilSec) atk*=(1+state.life.buff.atkPct);
   var partyAtk = 0;
   state.party.forEach(function(id){
     var n = npcById(state,id);
     if(n && n.alive) partyAtk += 10 + n.level*5;
   });
-  return {atk:Math.round(atk), def:Math.round(def), maxHp:Math.round(maxHp), partyAtk:Math.round(partyAtk)};
+  return {atk:Math.round(atk), def:Math.round(def), maxHp:Math.round(maxHp),
+    partyAtk:Math.round(partyAtk), critRate:clamp(0.05+af.crit,0,0.75),
+    critDmg:1.5+af.critDmg, expPct:af.exp, goldPct:af.gold, dropPct:af.drop,
+    healPct:af.heal, shieldPct:af.shield, lifesteal:af.lifesteal,
+    skillPct:af.skill, bossPct:af.boss};
 }
 function npcById(state,id){
   for(var i=0;i<state.npcs.length;i++) if(state.npcs[i].id===id) return state.npcs[i];
@@ -281,7 +373,7 @@ function npcById(state,id){
 }
 function gainExp(state,amount){
   var p=state.player; if(!p) return;
-  var bonus = 1 + state.party.length*CONFIG.expPerTeammate;
+  var bonus = 1 + state.party.length*CONFIG.expPerTeammate + playerStats(state).expPct;
   if(state.life&&state.life.buff&&state.worldTimeSec<state.life.buff.untilSec) bonus+=state.life.buff.expPct;
   p.exp += Math.round(amount*bonus);
   while(p.exp >= expNeed(p.level)){
@@ -301,14 +393,14 @@ function spawnEncounter(state){
   if(zone==="secret") maxByActual=Math.min(cap,maxByActual+2);
   var count=clamp(1+Math.floor(Math.pow(rand(state),1.3)*maxByActual),1,cap);
   var mlv=monsterLevel(floor,zone);
-  var monsters=[];
+  var monsters=[], nameList=monsterNamesForFloor(floor);
   for(var i=0;i<count;i++){
     var hp=Math.round((90+mlv*38)*(0.85+rand(state)*0.35));
-    monsters.push({name:monsterName(floor),label:String.fromCharCode(65+i),level:mlv,
-      hp:hp,maxHp:hp,atk:14+mlv*4.2,alive:true});
+    monsters.push({name:pick(state,nameList),label:String.fromCharCode(65+i),level:mlv,
+      hp:hp,maxHp:hp,atk:14+mlv*4.2,alive:true,lastHit:""});
   }
   p.encounter={zone:zone,floor:floor,monsters:monsters,targetIdx:0};
-  pushLog(state,"遭遇 "+count+" 隻 Lv"+mlv+" 的"+monsterName(floor)+"！");
+  pushLog(state,"遭遇 "+count+" 隻 Lv"+mlv+" 魔物（"+floorTheme(floor)+"）！");
   return p.encounter;
 }
 function settleKill(state,m){
@@ -323,13 +415,14 @@ function settleKill(state,m){
     }
   }
   var expGain=Math.round((4+mlv*0.7)*(zone==="secret"?1.6:1));
-  var goldGain=Math.round((6+mlv*2.2)*(zone==="secret"?3:1)*(0.8+rand(state)*0.6));
+  var goldGain=Math.round((6+mlv*2.2)*(zone==="secret"?3:1)*(0.8+rand(state)*0.6)*(1+playerStats(state).goldPct));
   p.gold+=goldGain;
   gainExp(state,expGain);
-  pushLog(state,"擊倒 "+m.name+" "+m.label+"（經驗 +"+expGain+"、金幣 +"+goldGain+"）");
-  if(rand(state)<(zone==="secret"?0.16:0.09)){
-    var slot=pick(state,["weapon","armor","trinket"]);
-    var eq=makeEquipment(state,slot,floor);
+  pushLog(state,"擊倒 "+m.name+" "+m.label+"（經驗 +"+expGain+"、魂米 +"+goldGain+"）");
+  if(rand(state)<0.12){ p.enhanceStones=(p.enhanceStones||0)+1; pushLog(state,"掉落：強化石 x1（目前 "+p.enhanceStones+" 顆）"); }
+  if(rand(state)<Math.min(0.6,(zone==="secret"?0.16:0.09)+playerStats(state).dropPct)){
+    var slot=pick(state,["weapon","weapon","shield","helmet","earring","necklace","ring","shoes"]);
+    var eq=makeEquipment(state,slot,floor,{zone:zone});
     pushLog(state,"掉落："+eq.name+"（"+eq.rarity+"，威力 "+eq.power+"）");
     if(state.settings.autoEquip && equipScore(eq)>equipScore(p.equipment[slot])){
       if(p.equipment[slot]) p.inventory.push(p.equipment[slot]);
@@ -347,7 +440,30 @@ function combatRound(state){
   var target=enc.monsters.find(function(m){return m.alive;});
   enc.targetIdx=enc.monsters.indexOf(target);
   var dmg=(st.atk+st.partyAtk)*0.9*2.5*(0.85+rand(state)*0.4);
+  var castNote="";
+  if(rand(state)<0.35){
+    var skills=unlockedSkills(p), sk=skills[Math.floor(rand(state)*skills.length)];
+    p.skillMastery=p.skillMastery||{}; p.skillMastery[sk.name]=(p.skillMastery[sk.name]||0)+1;
+    var mastery=skillMasteryLevel(p,sk.name);
+    if(p.style==="priest"&&/治療|群體|生命|復活|祝福|聖盾|神恩|天使|淨化|驅散/.test(sk.name)){
+      var heal=Math.round(st.maxHp*(0.06+sk.idx*0.008)*(1+st.healPct)*(1+(mastery-1)*0.05));
+      p.hp=Math.min(st.maxHp,p.hp+heal); dmg*=0.5;
+      castNote="施放「"+sk.name+"」回復 "+heal+" 生命";
+    }else if(p.style==="shield"&&/盾牆|守護|鐵壁|聖盾|堅不可摧|星環守護|援護/.test(sk.name)){
+      var shieldGain=Math.round(st.maxHp*(0.08+sk.idx*0.01)*(1+st.shieldPct));
+      p.shield=(p.shield||0)+shieldGain; dmg*=0.6;
+      castNote="施放「"+sk.name+"」獲得護盾 "+shieldGain;
+    }else{
+      dmg*=(1.3+sk.idx*0.12)*(1+st.skillPct)*(1+(mastery-1)*0.05);
+      castNote="施放「"+sk.name+"」";
+    }
+    pushLog(state,p.name+" "+castNote+"（熟練 Lv"+mastery+"）");
+  }
+  var crit=rand(state)<st.critRate;
+  if(crit) dmg*=st.critDmg;
   target.hp-=dmg;
+  target.lastHit=(castNote?castNote.split("回復")[0].split("獲得")[0]:"普通攻擊")+" -"+Math.round(dmg)+(crit?"（暴擊）":"");
+  if(st.lifesteal>0) p.hp=Math.min(st.maxHp,p.hp+dmg*st.lifesteal);
   if(target.hp<=0){ target.hp=0; target.alive=false; settleKill(state,target); }
   var alive=enc.monsters.filter(function(m){return m.alive;});
   enc.targetIdx=alive.length?enc.monsters.indexOf(alive[0]):-1;
@@ -366,6 +482,7 @@ function combatRound(state){
       killNpc(state,npcById(state,victimId),"在第 "+p.floor+" 層"+(p.zone==="secret"?"秘境":"野外")+"戰死");
     }
   }
+  if(p.shield>0){ var absorbed=Math.min(p.shield,dmgTaken); p.shield-=absorbed; dmgTaken-=absorbed; }
   p.hp-=dmgTaken;
   if(p.hp<=0){
     var killer=alive[0]||target;
@@ -376,7 +493,7 @@ function combatRound(state){
   if(hpPct<state.settings.potionPct && p.potions>0 && state.worldTimeSec>=p.potionReadyAt){
     p.potions--; p.hp=Math.min(st.maxHp,p.hp+st.maxHp*CONFIG.potionHealPct);
     p.potionReadyAt=state.worldTimeSec+CONFIG.potionCooldownSec;
-    pushLog(state,"喝下藥水，回復生命。（剩 "+p.potions+" 瓶）");
+    pushLog(state,"喝下回復藥水，回復生命。（剩 "+p.potions+" 瓶）");
     hpPct=p.hp/st.maxHp*100;
   }
   if(hpPct<state.settings.retreatPct){
@@ -393,15 +510,27 @@ function challengeBoss(state){
   var guards=(state.partyCap||5)>=12?2:(state.partyCap||5)>=8?1:0;
   var guardHpEach=300+blv*80;
   var bossHp=900+blv*260+guards*guardHpEach, bossAtk=26+blv*5.5;
-  var dps=(st.atk+st.partyAtk)*0.9;
+  var dps=(st.atk+st.partyAtk)*0.9*(1+st.bossPct);
   var rounds=0;
   var encMonsters=[{name:bossName(floor),label:"首領",level:blv,hp:900+blv*260,maxHp:900+blv*260,atk:bossAtk,alive:true}];
-  for(var g=0;g<guards;g++) encMonsters.push({name:"首領護衛",label:String.fromCharCode(65+g),level:blv-1,hp:guardHpEach,maxHp:guardHpEach,atk:18+blv*3,alive:true});
+  for(var g=0;g<guards;g++) encMonsters.push({name:monsterName(floor,g+1)+"護衛",label:String.fromCharCode(65+g),level:blv-1,hp:guardHpEach,maxHp:guardHpEach,atk:18+blv*3,alive:true});
   p.encounter={zone:"boss",floor:floor,monsters:encMonsters,targetIdx:0};
   pushLog(state,"首領戰開始：第 "+floor+" 層「"+bossName(floor)+"」Lv"+blv+(guards?"（護衛 "+guards+" 隻）":"")+"（首領房禁止自動逃跑）");
   while(bossHp>0 && p.hp>0 && rounds<60){
     rounds++;
-    bossHp-=dps*(0.85+rand(state)*0.4);
+    var roundDps=dps;
+    if(rand(state)<0.35){
+      var bskills=unlockedSkills(p), bsk=bskills[Math.floor(rand(state)*bskills.length)];
+      p.skillMastery=p.skillMastery||{}; p.skillMastery[bsk.name]=(p.skillMastery[bsk.name]||0)+1;
+      if(p.style==="priest"&&/治療|群體|生命|復活|祝福|聖盾|神恩|天使/.test(bsk.name)){
+        p.hp=Math.min(st.maxHp,p.hp+st.maxHp*0.08*(1+st.healPct));
+        pushLog(state,p.name+" 施放「"+bsk.name+"」回復全隊。");
+      }else{
+        roundDps*=(1.3+bsk.idx*0.12)*(1+st.skillPct);
+        pushLog(state,p.name+" 施放「"+bsk.name+"」攻擊首領！");
+      }
+    }
+    bossHp-=roundDps*(0.85+rand(state)*0.4);
     var dmg=Math.max(2,(bossAtk-st.def*0.5))*(state.party.length?0.75:1)*(1+guards*0.25)*(0.8+rand(state)*0.5);
     if(rounds%5===0){ dmg*=1.6; pushLog(state,"首領進入狂暴階段，重擊全隊！"); }
     p.hp-=dmg;
@@ -431,11 +560,12 @@ function challengeBoss(state){
   var bounty=Math.round((800+floor*600)*(firstKill?4:1));
   p.gold+=bounty;
   gainExp(state,300+floor*160);
-  var drop=makeEquipment(state,pick(state,["weapon","armor","trinket"]),floor+1);
+  p.enhanceStones=(p.enhanceStones||0)+2;
+  var drop=makeEquipment(state,pick(state,["weapon","weapon","shield","helmet","earring","necklace","ring","shoes"]),floor+1,{boss:true});
   p.inventory.push(drop);
-  pushLog(state,"擊敗首領！賞金 "+bounty+" 金幣，掉落 "+drop.name+"。");
+  pushLog(state,"擊敗首領！賞金 "+bounty+" 魂米，掉落 "+drop.name+"。");
   pushBattleReport(state,{floor:floor,boss:bossName(floor),result:firstKill?"勝利（首殺）":"勝利",
-    participants:participants.join("、"),reward:"賞金 "+bounty+" 金幣、"+drop.name});
+    participants:participants.join("、"),reward:"賞金 "+bounty+" 魂米、"+drop.name});
   if(firstKill){
     state.clearedFloor=floor;
     state.portalFloor=Math.min(CONFIG.maxFloorPrototype,floor+1);
@@ -477,7 +607,7 @@ function killPlayer(state,cause){
   var p=state.player; if(!p) return;
   state.stats.deaths++;
   var allItems=[];
-  ["weapon","armor","trinket"].forEach(function(s){ if(p.equipment[s]) allItems.push(p.equipment[s]); });
+  SLOTS.forEach(function(s){ if(p.equipment[s]) allItems.push(p.equipment[s]); });
   p.inventory.forEach(function(eq){ allItems.push(eq); });
   allItems.sort(function(a,b){return equipScore(b)-equipScore(a);});
   var inheritItems=allItems.slice(0,Math.ceil(allItems.length/2));
@@ -519,16 +649,16 @@ function lifeTick(state,step){
     if(skill==="gather"){
       var mat=rand(state)<0.6?"herb":"wood";
       life.materials[mat]+=yieldN;
-      pushLog(state,"採集獲得 "+MATERIAL_NAMES[mat]+" x"+yieldN+"。");
+      pushLog(state,"採集獲得 "+materialName(state,mat)+" x"+yieldN+"。");
     }else if(skill==="fish"){
       life.materials.fish+=yieldN;
-      pushLog(state,"釣魚獲得 魚獲 x"+yieldN+"。");
+      pushLog(state,"釣魚獲得 "+materialName(state,"fish")+" x"+yieldN+"。");
     }else if(skill==="cook"){
       if(life.materials.herb>=1&&life.materials.fish>=1){
         life.materials.herb--; life.materials.fish--; life.foods++;
-        pushLog(state,"烹飪完成：星環便當 x1（目前 "+life.foods+" 份）。");
+        pushLog(state,"烹飪完成："+foodName(state)+" x1（目前 "+life.foods+" 份）。");
       }else{
-        pushLog(state,"烹飪材料不足（需藥草+魚獲），先採集與釣魚吧。");
+        pushLog(state,"烹飪材料不足（需"+materialName(state,"herb")+"+"+materialName(state,"fish")+"），先採集與釣魚吧。");
         life.active=null; return;
       }
     }
@@ -544,19 +674,19 @@ function sellMaterials(state){
   var total=0, sold=[];
   Object.keys(MATERIAL_PRICES).forEach(function(k){
     var n=state.life.materials[k]||0;
-    if(n>0){ total+=Math.round(n*MATERIAL_PRICES[k]*state.market.factor); sold.push(MATERIAL_NAMES[k]+" x"+n); state.life.materials[k]=0; }
+    if(n>0){ total+=Math.round(n*MATERIAL_PRICES[k]*state.market.factor); sold.push(materialName(state,k)+" x"+n); state.life.materials[k]=0; }
   });
   if(!sold.length) return {ok:false,msg:"沒有素材可賣。"};
   p.gold+=total;
-  pushLog(state,"出售素材（"+sold.join("、")+"），獲得 "+total+" 金幣。");
-  return {ok:true,msg:"獲得 "+total+" 金幣"};
+  pushLog(state,"出售素材（"+sold.join("、")+"），獲得 "+total+" 魂米。");
+  return {ok:true,msg:"獲得 "+total+" 魂米"};
 }
 function eatFood(state){
   var p=state.player; if(!p) return {ok:false,msg:"尚無角色"};
-  if(state.life.foods<=0) return {ok:false,msg:"沒有星環便當，先烹飪吧。"};
+  if(state.life.foods<=0) return {ok:false,msg:"沒有"+foodName(state)+"，先烹飪吧。"};
   state.life.foods--;
   state.life.buff={atkPct:0.10,expPct:0.10,untilSec:state.worldTimeSec+1800};
-  pushLog(state,"吃下星環便當：攻擊與經驗 +10%，持續 30 分鐘（我方補入設定）。");
+  pushLog(state,"吃下"+foodName(state)+"：攻擊與經驗 +10%，持續 30 分鐘（我方補入設定）。");
   return {ok:true,msg:"增益生效"};
 }
 
@@ -567,7 +697,7 @@ function registerCustomNpc(state,name,styleKey){
   name=(name||"").trim();
   if(!name) return {ok:false,msg:"請輸入自訂 NPC 名字。"};
   if(!STYLES[styleKey]) return {ok:false,msg:"請選擇流派。"};
-  if(p.gold<CONFIG.customNpcCost) return {ok:false,msg:"金幣不足，登錄需要 "+CONFIG.customNpcCost+" 金幣。"};
+  if(p.gold<CONFIG.customNpcCost) return {ok:false,msg:"魂米不足，登錄需要 "+CONFIG.customNpcCost+" 魂米。"};
   var target=null;
   for(var i=0;i<state.npcs.length;i++){
     var n=state.npcs[i];
@@ -593,7 +723,7 @@ function recruit(state,npcId,tierIdx){
   if(!n.alive||n.party) return {ok:false,msg:"對方無法加入。"};
   if(state.party.length+1>=(state.partyCap||5)) return {ok:false,msg:"隊伍已滿（上限含主角 "+(state.partyCap||5)+" 人）。"};
   var cost=Math.round(treat.costPerLevel*n.level*state.market.factor);
-  if(p.gold<cost) return {ok:false,msg:"金幣不足，請客需要 "+cost+"。"};
+  if(p.gold<cost) return {ok:false,msg:"魂米不足，請客需要 "+cost+"。"};
   p.gold-=cost;
   var rate=clamp(treat.rate + n.affection/100, 0, 0.98);
   if(rand(state)<rate){
@@ -611,35 +741,54 @@ function potionPrice(state){return Math.max(5,Math.round(20*state.market.factor)
 function buyPotions(state,count){
   var p=state.player; if(!p) return {ok:false,msg:"尚無角色"};
   var cost=potionPrice(state)*count;
-  if(p.gold<cost) return {ok:false,msg:"金幣不足，需要 "+cost+"。"};
+  if(p.gold<cost) return {ok:false,msg:"魂米不足，需要 "+cost+"。"};
   p.gold-=cost; p.potions+=count;
-  pushLog(state,"買入藥水 x"+count+"，花費 "+cost+" 金幣（市場浮動價 "+potionPrice(state)+"／瓶）。");
+  pushLog(state,"買入回復藥水 x"+count+"，花費 "+cost+" 魂米（市場浮動價 "+potionPrice(state)+"／瓶）。");
   return {ok:true,msg:"已買入"};
 }
 function enhance(state,slot){
   var p=state.player; if(!p||!p.equipment[slot]) return {ok:false,msg:"該部位沒有裝備。"};
   var eq=p.equipment[slot];
   if(eq.enhance>=CONFIG.enhanceMax) return {ok:false,msg:"已達強化上限 +"+CONFIG.enhanceMax+"。"};
-  var cost=Math.round((150+eq.enhance*180)*state.market.factor);
-  if(p.gold<cost) return {ok:false,msg:"金幣不足，強化需要 "+cost+"。"};
-  p.gold-=cost;
+  var useStone=(p.enhanceStones||0)>0;
+  var cost=useStone?Math.round((60+eq.enhance*70)*state.market.factor)
+                   :Math.round((150+eq.enhance*180)*state.market.factor);
+  if(p.gold<cost) return {ok:false,msg:"魂米不足，強化需要 "+cost+" 魂米"+(useStone?"＋強化石 1 顆":"（無強化石，鐵匠鋪代購價）")+"。"};
+  p.gold-=cost; if(useStone) p.enhanceStones--;
   var rate=eq.enhance<5?1:clamp(0.85-(eq.enhance-4)*0.12,0.25,0.85);
   if(rand(state)<rate){
     eq.enhance++;
-    pushLog(state,"強化成功："+eq.name+" → +"+eq.enhance);
+    pushLog(state,"鐵匠鋪強化成功："+eq.name+" → +"+eq.enhance+(useStone?"（消耗強化石 1 顆）":""));
     return {ok:true,msg:"強化成功 +"+eq.enhance};
   }
-  eq.enhance=Math.max(5,eq.enhance-1); // 進階失敗降級、不爆裝
-  pushLog(state,"強化失敗："+eq.name+" 降為 +"+eq.enhance+"（裝備未損毀）。");
+  eq.enhance=Math.max(5,eq.enhance-1);
+  pushLog(state,"鐵匠鋪強化失敗："+eq.name+" 降為 +"+eq.enhance+"（裝備未損毀）。");
   return {ok:true,msg:"強化失敗，降級"};
+}
+function buyEscapeScrolls(state,count){
+  var p=state.player; if(!p) return {ok:false,msg:"尚無角色"};
+  var cost=Math.round(300*state.market.factor)*count;
+  if(p.gold<cost) return {ok:false,msg:"魂米不足，逃生卷軸需要 "+cost+" 魂米。"};
+  p.gold-=cost; p.escapeScrolls=(p.escapeScrolls||0)+count;
+  pushLog(state,"在藥水店買入逃生卷軸 x"+count+"，花費 "+cost+" 魂米。");
+  return {ok:true,msg:"已買入逃生卷軸"};
+}
+function useEscapeScroll(state){
+  var p=state.player; if(!p) return {ok:false,msg:"尚無角色"};
+  if(p.zone==="town") return {ok:false,msg:"已經在城鎮了。"};
+  if(p.encounter&&p.encounter.zone==="boss") return {ok:false,msg:"首領房禁止逃跑，逃生卷軸無法使用。"};
+  if((p.escapeScrolls||0)<=0) return {ok:false,msg:"沒有逃生卷軸，回城後到藥水店購買。"};
+  p.escapeScrolls--; p.lastZone=p.zone; p.zone="town"; p.encounter=null;
+  pushLog(state,"使用逃生卷軸，瞬間返回城鎮。（剩 "+p.escapeScrolls+" 張）");
+  return {ok:true,msg:"已返回城鎮"};
 }
 function sellInventory(state){
   var p=state.player; if(!p||!p.inventory.length) return {ok:false,msg:"背包是空的。"};
   var total=0;
   p.inventory.forEach(function(eq){ total+=Math.round(equipScore(eq)*6*state.market.factor); });
   p.inventory=[]; p.gold+=total;
-  pushLog(state,"出售背包裝備，獲得 "+total+" 金幣。");
-  return {ok:true,msg:"獲得 "+total+" 金幣"};
+  pushLog(state,"出售背包裝備，獲得 "+total+" 魂米。");
+  return {ok:true,msg:"獲得 "+total+" 魂米"};
 }
 
 /* ---------- 世界引擎 tick ---------- */
@@ -737,19 +886,70 @@ function settleOffline(state,nowMs){
   return state.offlineSummary;
 }
 
-/* ---------- 存檔遷移（v0.1 schema1 → v0.2 schema2 → v0.3 schema3） ---------- */
-function ensureV3(data){
-  data.schemaVersion=3;
+/* ---------- 存檔遷移（v0.1 schema1 → v0.4 schema4，名稱對齊） ---------- */
+var STYLE_MIGRATION={blade:"swordsman",spear:"berserker",shield:"shield",bow:"archer",
+  staff:"mage",fist:"assassin"};
+function hashStr(str){var h=0;for(var i=0;i<str.length;i++)h=(h*31+str.charCodeAt(i))%100000;return h;}
+function convertLegacyItem(eq,styleKey){
+  if(!eq) return null;
+  var slotMap={armor:"helmet",trinket:"ring"};
+  var slot=slotMap[eq.slot]||eq.slot;
+  if(SLOTS.indexOf(slot)<0) slot="ring";
+  eq.slot=slot;
+  if(!eq.quality){
+    eq.quality={普通:1,精良:2,稀有:3,史詩:4}[eq.rarity]||1;
+    eq.rarity="Q"+eq.quality+" "+QUALITY[eq.quality-1].name;
+    var sub=slot==="weapon"?(STYLES[styleKey]||STYLES.swordsman).weapon:SLOT_SUBCLASS[slot];
+    eq.sub=sub;
+    var names=EQUIP_NAMES[sub][eq.quality-1];
+    eq.name=names[hashStr(eq.id||eq.name)%names.length];
+    eq.affixes=[];
+    var count=QUALITY[eq.quality-1].affixes, h=hashStr(eq.id||eq.name);
+    for(var i=0;i<count;i++){
+      var def=AFFIX_DEFS[(h+i*17)%AFFIX_DEFS.length];
+      if(eq.affixes.some(function(a){return a.name===def.name;})) continue;
+      eq.affixes.push({name:def.name,stat:def.stat,val:def.base});
+    }
+  }
+  if(!eq.affixes) eq.affixes=[];
+  return eq;
+}
+function ensureV4(data){
+  data.schemaVersion=4;
   if(!data.partyCap) data.partyCap=partyCapFor(data.portalFloor||1);
   if(!data.life) data.life=defaultLife();
   if(!data.battleReports) data.battleReports=[];
-  if(data.player&&!data.player.encounter) data.player.encounter=null;
   if(!data.settings) data.settings={potionPct:60,retreatPct:25,autoEquip:true,autoReturn:true,paused:false};
+  (data.npcs||[]).forEach(function(n){
+    if(n.style&&STYLE_MIGRATION[n.style]) n.style=STYLE_MIGRATION[n.style];
+    if(!n.style||!STYLES[n.style]) n.style=Object.keys(STYLES)[(n.id||0)%7];
+  });
+  var p=data.player;
+  if(p){
+    if(STYLE_MIGRATION[p.style]) p.style=STYLE_MIGRATION[p.style];
+    if(!STYLES[p.style]) p.style="swordsman";
+    var eq={weapon:null,shield:null,helmet:null,earring:null,necklace:null,ring:null,shoes:null};
+    Object.keys(p.equipment||{}).forEach(function(slot){
+      var item=convertLegacyItem(p.equipment[slot],p.style);
+      if(item) eq[item.slot]=item;
+    });
+    p.equipment=eq;
+    p.inventory=(p.inventory||[]).map(function(item){return convertLegacyItem(item,p.style);});
+    if(p.enhanceStones===undefined) p.enhanceStones=3;
+    if(p.escapeScrolls===undefined) p.escapeScrolls=1;
+    if(!p.skillMastery) p.skillMastery={};
+    if(p.shield===undefined) p.shield=0;
+    if(!p.encounter) p.encounter=null;
+  }
+  if(data.deadInfo&&data.deadInfo.inherit&&data.deadInfo.inherit.items){
+    data.deadInfo.inherit.items=data.deadInfo.inherit.items.map(function(item){
+      return convertLegacyItem(item,"swordsman");});
+  }
   return data;
 }
 function migrateSave(data){
   if(!data||typeof data!=="object") return null;
-  if(data.schemaVersion===1||data.schemaVersion===2||data.schemaVersion===3) return ensureV3(data);
+  if([1,2,3,4].indexOf(data.schemaVersion)>=0) return ensureV4(data);
   return null;
 }
 
@@ -780,7 +980,12 @@ if(typeof module!=="undefined"&&module.exports){
     checkPartyCap:checkPartyCap,migrateSave:migrateSave,bossName:bossName,floorTheme:floorTheme,
     monsterName:monsterName,bossLevel:bossLevel,monsterLevel:monsterLevel,raidNeeded:raidNeeded,
     LIFE_SKILLS:LIFE_SKILLS,startLife:startLife,stopLife:stopLife,sellMaterials:sellMaterials,
-    eatFood:eatFood,registerCustomNpc:registerCustomNpc,pushBattleReport:pushBattleReport};
+    eatFood:eatFood,registerCustomNpc:registerCustomNpc,pushBattleReport:pushBattleReport,
+    EQUIP_NAMES:EQUIP_NAMES,QUALITY:QUALITY,AFFIX_DEFS:AFFIX_DEFS,SKILLS:SKILLS,FLOORS:FLOORS,
+    SLOTS:SLOTS,SLOT_LABELS:SLOT_LABELS,monsterNamesForFloor:monsterNamesForFloor,
+    rollQuality:rollQuality,makeEquipment:makeEquipment,unlockedSkills:unlockedSkills,
+    affixTotals:affixTotals,materialName:materialName,foodName:foodName,chapterName:chapterName,
+    buyEscapeScrolls:buyEscapeScrolls,useEscapeScroll:useEscapeScroll,equipScore:equipScore};
 }
 
 /* ============================================================
@@ -810,7 +1015,7 @@ function renderCreate(app,isInherit){
     return '<label><input type="radio" name="style" value="'+k+'"'+(i===0?" checked":"")+'> <b>'+s.name+'</b><br><span class="muted">'+s.desc+'<br>HP '+s.hp+'／攻 '+s.atk+'／防 '+s.def+'</span></label>';
   }).join("");
   app.innerHTML='<div class="center"><section class="panel"><h2>'+(isInherit?"繼承者登塔":"建立登塔者")+'</h2>'+
-    '<p class="muted">星環之塔有 140 名登塔者一起生活。攻略組會自己推層開傳送門，你可以蹭門練功，也可以親手挑戰首領。死亡是真的——角色會被刪除，繼承者只能接手一半金幣與最強的一半裝備。</p>'+
+    '<p class="muted">星環之塔有 140 名登塔者一起生活。攻略組會自己推層開傳送門，你可以蹭門練功，也可以親手挑戰首領。死亡是真的——角色會被刪除，繼承者只能接手一半魂米與最強的一半裝備。</p>'+
     '<p><label>名字 <input id="charName" maxlength="12" placeholder="你的登塔者名字"></label></p>'+
     '<div class="stylegrid">'+styles+'</div>'+
     '<p><button class="primary" data-action="create" type="button">進入星環之塔</button></p>'+
@@ -825,7 +1030,7 @@ function renderDeath(app){
   app.innerHTML='<div class="center"><section class="panel"><h2 class="danger">訃聞</h2>'+
     '<p><b>'+esc(d.name)+'</b>（Lv'+d.level+'）'+esc(d.cause)+'。</p>'+
     '<p class="muted">真死刪角。世界不會停下來等你——攻略組與 140 名登塔者仍在推進。</p>'+
-    '<h3>繼承內容</h3><p>金幣 '+d.inherit.gold+'（一半）</p><ul>'+(items||"<li>無裝備</li>")+'</ul>'+
+    '<h3>繼承內容</h3><p>魂米 '+d.inherit.gold+'（一半）</p><ul>'+(items||"<li>無裝備</li>")+'</ul>'+
     '<button class="primary" data-action="inheritCreate" type="button">建立繼承者</button></section></div>';
 }
 function feedHtml(list){
@@ -846,7 +1051,8 @@ function monsterCardsHtml(){
       (locked?'<div class="locktag">◎ 鎖定攻擊中</div>':"")+
       (m.alive?"":'<div><b>擊倒</b></div>')+
       '<div class="bar hp"><i style="width:'+pct+'%"></i></div>'+
-      '<div class="muted">HP '+Math.ceil(m.hp)+'／'+m.maxHp+'</div></div>';
+      '<div class="muted">HP '+Math.ceil(m.hp)+'／'+m.maxHp+'</div>'+
+      (m.lastHit?'<div class="muted">'+esc(m.lastHit)+'</div>':"")+'</div>';
   }).join("");
   return '<h3>敵人 '+alive+'／'+enc.monsters.length+'（'+p.floor+'F '+zoneName(p.zone)+'）</h3><div class="monsters">'+cards+'</div>';
 }
@@ -866,14 +1072,14 @@ function lifeHtml(){
       '<div class="muted">'+def.desc+'，每 '+def.cycleSec+' 秒產出一次。</div>';
   }).join("");
   var mats=Object.keys(MATERIAL_NAMES).map(function(k){
-    return MATERIAL_NAMES[k]+' x'+(life.materials[k]||0);
+    return materialName(state,k)+' x'+(life.materials[k]||0);
   }).join("、");
   return '<p class="muted">在城鎮掛機進行，離開城鎮暫停；進行中不會自動返回狩獵。</p>'+rows+
     '<div class="kv"><span>素材</span><b>'+mats+'</b></div>'+
-    '<div class="kv"><span>星環便當</span><b>'+life.foods+' 份</b></div>'+
+    '<div class="kv"><span>'+foodName(state)+'</span><b>'+life.foods+' 份</b></div>'+
     '<div class="row">'+(life.active?'<button data-action="lifeStop" type="button">停止生活技能</button>':"")+
     '<button data-action="sellMats" type="button">出售素材</button>'+
-    '<button data-action="eatFood" type="button">吃便當（攻擊/經驗 +10%，30 分）</button></div>';
+    '<button data-action="eatFood" type="button">吃'+foodName(state)+'（攻擊/經驗 +10%，30 分）</button></div>';
 }
 function renderGame(app){
   var p=state.player, st=playerStats(state);
@@ -882,12 +1088,20 @@ function renderGame(app){
     var n=npcById(state,id); if(!n) return "";
     return '<div class="kv"><span>'+esc(n.name)+' Lv'+n.level+'</span><button data-action="dismiss" data-id="'+n.id+'" type="button">離隊</button></div>';
   }).join("")||'<p class="muted">尚無隊友，去城鎮招募吧。每名隊友經驗 +5%。</p>';
-  var equipHtml=["weapon","armor","trinket"].map(function(slot){
-    var eq=p.equipment[slot], label={weapon:"武器",armor:"防具",trinket:"飾品"}[slot];
-    return '<div class="kv"><span>'+label+'</span><b>'+(eq?esc(eq.name)+" +"+eq.enhance+"（"+Math.round(equipScore(eq))+"）":"—")+'</b></div>';
+  var equipHtml=SLOTS.map(function(slot){
+    var eq=p.equipment[slot];
+    var aff=eq&&(eq.affixes||[]).length?'<div class="muted">'+eq.affixes.map(function(a){
+      return a.name+" +"+Math.round(a.val*1000)/10+"%";}).join("、")+'</div>':"";
+    return '<div class="kv"><span>'+SLOT_LABELS[slot]+'</span><b>'+(eq?esc(eq.name)+" +"+eq.enhance+
+      ' <span class="tag">'+eq.rarity+'</span>（'+Math.round(equipScore(eq))+"）":"—")+'</b></div>'+aff;
   }).join("");
+  var skillHtml=unlockedSkills(p).map(function(sk){
+    var casts=(p.skillMastery&&p.skillMastery[sk.name])||0;
+    return '<div class="kv"><span>'+sk.name+'</span><b>熟練 Lv'+skillMasteryLevel(p,sk.name)+'（施放 '+casts+' 次）</b></div>';
+  }).join("")+'<p class="muted">每 5 級解鎖一招，共 14 招；戰鬥中自動施放，熟練度隨施放成長。'+
+    (p.level<66?"下一招於 Lv"+(Math.floor((p.level-1)/5)*5+6)+" 解鎖。":"已全解鎖。")+'</p>';
   var invHtml=p.inventory.slice(0,12).map(function(eq){
-    return '<div class="kv"><span>'+esc(eq.name)+'（'+eq.rarity+' '+Math.round(equipScore(eq))+'）</span><button data-action="equip" data-id="'+eq.id+'" type="button">裝備</button></div>';
+    return '<div class="kv"><span>'+esc(eq.name)+'（'+SLOT_LABELS[eq.slot]+'・'+eq.rarity+' '+Math.round(equipScore(eq))+'）</span><button data-action="equip" data-id="'+eq.id+'" type="button">裝備</button></div>';
   }).join("")||'<p class="muted">背包空空。</p>';
   var raidPct=clamp(state.raid.progress/state.raid.needed*100,0,100);
   var floorOptions="";
@@ -899,9 +1113,9 @@ function renderGame(app){
     var btns=TREATS.map(function(t,i){
       var cost=Math.round(t.costPerLevel*n.level*state.market.factor);
       var rate=Math.round(clamp(t.rate+n.affection/100,0,0.98)*100);
-      return '<button data-action="recruit" data-id="'+n.id+'" data-tier="'+i+'" type="button">'+t.name+' '+cost+'金（'+rate+'%）</button>';
+      return '<button data-action="recruit" data-id="'+n.id+'" data-tier="'+i+'" type="button">'+t.name+' '+cost+'魂米（'+rate+'%）</button>';
     }).join("");
-    return '<div class="card"><b>'+esc(n.name)+'</b>'+(n.custom?' <span class="tag">自訂</span>':"")+' <span class="tag">Lv'+n.level+'</span><span class="tag">'+n.floor+'F</span><span class="tag">'+n.role+'</span>'+
+    return '<div class="card"><b>'+esc(n.name)+'</b>'+(n.custom?' <span class="tag">自訂</span>':"")+(n.style?' <span class="tag">'+STYLES[n.style].name+'</span>':"")+' <span class="tag">Lv'+n.level+'</span><span class="tag">'+n.floor+'F</span><span class="tag">'+n.role+'</span>'+
       (n.affection?' <span class="tag">好感 +'+n.affection+'%</span>':"")+'<div class="row">'+btns+'</div></div>';
   }).join("");
   var aliveCount=state.npcs.filter(function(n){return n.alive;}).length;
@@ -913,14 +1127,14 @@ function renderGame(app){
     var sm=state.offlineSummary;
     summaryHtml='<section class="panel"><h2>離線結算</h2><p>你離開了 '+Math.round(sm.secs/60)+' 分鐘'+(sm.capped?"（超過 1 天的部分已凍結，不補算）":"")+
       '。傳送門 '+sm.portalBefore+'F → '+sm.portalAfter+'F；等級 '+(sm.levelBefore||"—")+' → '+(sm.levelAfter||"—")+
-      '；掛機擊倒 '+sm.kills+' 隻；金幣變化 '+(sm.goldGain>=0?"+":"")+sm.goldGain+'。</p>'+
+      '；掛機擊倒 '+sm.kills+' 隻；魂米變化 '+(sm.goldGain>=0?"+":"")+sm.goldGain+'。</p>'+
       '<button data-action="closeSummary" type="button">知道了</button></section>';
   }
   var warnHtml="";
   if(hpPct<state.settings.retreatPct+10&&p.zone!=="town")
     warnHtml='<div class="warn danger">⚠ 生命偏低（'+Math.round(hpPct)+'%），接近回城門檻 '+state.settings.retreatPct+'%。</div>';
   else if(p.potions===0&&p.zone!=="town")
-    warnHtml='<div class="warn danger">⚠ 藥水用完了，回城補給吧。</div>';
+    warnHtml='<div class="warn danger">⚠ 回復藥水用完了，回城補給吧。</div>';
   var infoTabs=[["news","世界新聞"],["reports","戰報"],["society","社會"],["deaths","死亡名單"]].map(function(t){
     return '<button data-action="infoTab" data-tab="'+t[0]+'" type="button"'+(uiState.infoTab===t[0]?' class="active"':"")+'>'+t[1]+'</button>';
   }).join("");
@@ -942,19 +1156,21 @@ function renderGame(app){
     '<div class="kv"><span>生命</span><b>'+Math.ceil(p.hp)+'／'+st.maxHp+'</b></div><div class="bar hp"><i style="width:'+hpPct+'%"></i></div>'+
     '<div class="kv"><span>經驗</span><b>'+p.exp+'／'+expNeed(p.level)+'</b></div><div class="bar"><i style="width:'+expPct+'%"></i></div>'+
     '<div class="kv"><span>攻擊／防禦</span><b>'+st.atk+'（隊友 +'+st.partyAtk+'）／'+st.def+'</b></div>'+
-    '<div class="kv"><span>金幣／藥水</span><b>'+p.gold+'／'+p.potions+' 瓶</b></div>'+
+    '<div class="kv"><span>魂米／回復藥水</span><b>'+p.gold+'／'+p.potions+' 瓶</b></div>'+
+    '<div class="kv"><span>強化石／逃生卷軸</span><b>'+(p.enhanceStones||0)+' 顆／'+(p.escapeScrolls||0)+' 張</b></div>'+
     '<div class="kv"><span>擊倒</span><b>'+p.kills+' 隻</b></div>'+
     (state.life&&state.worldTimeSec<state.life.buff.untilSec?
-      '<div class="kv"><span>便當增益</span><b>攻擊/經驗 +10%（剩 '+Math.ceil((state.life.buff.untilSec-state.worldTimeSec)/60)+' 分）</b></div>':"")+
+      '<div class="kv"><span>'+foodName(state)+'增益</span><b>攻擊/經驗 +10%（剩 '+Math.ceil((state.life.buff.untilSec-state.worldTimeSec)/60)+' 分）</b></div>':"")+
     '<h3>隊伍（'+(state.party.length+1)+'／'+(state.partyCap||5)+'）</h3>'+partyHtml+
     '<h3>任務摘要</h3>'+
     '<div class="kv"><span>攻略組推進</span><b>'+state.raid.targetFloor+'F 首領</b></div>'+
     '<div class="bar"><i style="width:'+raidPct+'%"></i></div>'+
     '<div class="kv"><span>傳送門</span><b>至 '+state.portalFloor+'F（已攻略 '+state.clearedFloor+'F）</b></div>'+
+    collapsible("skills","技能（"+STYLES[p.style].name+"）",skillHtml)+
     collapsible("equip","裝備與背包（"+p.inventory.length+"）",equipHtml+invHtml+
       '<button data-action="sell" type="button">出售背包裝備</button>')+
     collapsible("risk","風險設定",
-      '<p><label>喝藥門檻 <input type="number" id="potionPct" min="5" max="95" value="'+state.settings.potionPct+'"> %</label></p>'+
+      '<p><label>回復藥水門檻 <input type="number" id="potionPct" min="5" max="95" value="'+state.settings.potionPct+'"> %</label></p>'+
       '<p><label>回城門檻 <input type="number" id="retreatPct" min="1" max="90" value="'+state.settings.retreatPct+'"> %</label></p>'+
       '<p><label><input type="checkbox" id="autoEquip" '+(state.settings.autoEquip?"checked":"")+'> 掉裝自動換裝</label> '+
       '<label><input type="checkbox" id="autoReturn" '+(state.settings.autoReturn?"checked":"")+'> 休整後自動返回</label></p>')+
@@ -967,7 +1183,7 @@ function renderGame(app){
   var centerHtml=summaryHtml+'<section class="panel" id="secBattle">'+
     '<div class="mobile-status"><b>'+esc(p.name)+' Lv'+p.level+'</b> <span class="muted">'+p.floor+'F '+zoneName(p.zone)+'・隊伍 '+(state.party.length+1)+'／'+(state.partyCap||5)+'</span>'+
     '<div class="bar hp"><i style="width:'+hpPct+'%"></i></div>'+
-    '<div class="muted">HP '+Math.ceil(p.hp)+'／'+st.maxHp+'・金幣 '+p.gold+'・藥水 '+p.potions+'</div></div>'+
+    '<div class="muted">HP '+Math.ceil(p.hp)+'／'+st.maxHp+'・魂米 '+p.gold+'・回復藥水 '+p.potions+'</div></div>'+
     '<h2>冒險</h2>'+warnHtml+
     '<div class="row"><label>樓層 <select id="floorSel">'+floorOptions+'</select></label>'+
     '<button data-action="go" data-zone="town" type="button">回城鎮</button>'+
@@ -979,16 +1195,21 @@ function renderGame(app){
     (p.bossReady[p.floor]?'　<b>首領房已開啟！</b>':"")+'　遭遇上限 '+encounterCapFor(state.partyCap||5)+' 隻（隨隊伍上限提升）</p>'+
     '<button class="primary" data-action="boss" type="button" '+(p.zone==="dungeon"&&p.bossReady[p.floor]?"":"disabled")+'>親自挑戰 '+p.floor+'F 首領「'+bossName(p.floor)+'」Lv'+bossLevel(p.floor)+'</button>'+
     '<p class="muted">首領房禁止自動逃跑，戰死即真死。親手首殺有 4 倍賞金與永久加成；也可以等攻略組推開傳送門蹭門上樓。</p>'+
-    collapsible("town","城鎮設施（商店／鍛造）",
-      '<div class="kv"><span>藥水市價（供需浮動）</span><b>'+potionPrice(state)+' 金／瓶（x'+state.market.factor.toFixed(2)+'）</b></div>'+
-      '<div class="row"><button data-action="buyPotion" data-count="1" type="button">買藥水 x1</button>'+
-      '<button data-action="buyPotion" data-count="10" type="button">買藥水 x10</button></div>'+
-      '<div class="row"><button data-action="enhance" data-slot="weapon" type="button">強化武器</button>'+
-      '<button data-action="enhance" data-slot="armor" type="button">強化防具</button></div>'+
-      '<p class="muted">強化 +1～+5 必成；+6 起有機率失敗降級、不爆裝，上限 +10。商店、鍛造、招募限城鎮進行。</p>')+
+    (p.zone!=="town"?'<button data-action="useEscape" type="button">使用逃生卷軸回城（剩 '+(p.escapeScrolls||0)+' 張）</button>':"")+
+    collapsible("town","城鎮設施（藥水店／鐵匠鋪／冒險者公會）",
+      '<h3>藥水店</h3>'+
+      '<div class="kv"><span>回復藥水市價（供需浮動）</span><b>'+potionPrice(state)+' 魂米／瓶（x'+state.market.factor.toFixed(2)+'）</b></div>'+
+      '<div class="row"><button data-action="buyPotion" data-count="1" type="button">買回復藥水 x1</button>'+
+      '<button data-action="buyPotion" data-count="10" type="button">買回復藥水 x10</button>'+
+      '<button data-action="buyEscape" data-count="1" type="button">買逃生卷軸 x1（'+Math.round(300*state.market.factor)+' 魂米）</button></div>'+
+      '<h3>鐵匠鋪（強化消耗強化石 1 顆＋魂米，無強化石時代購價）</h3>'+
+      '<div class="row">'+SLOTS.filter(function(slot){return p.equipment[slot];}).map(function(slot){
+        return '<button data-action="enhance" data-slot="'+slot+'" type="button">強化'+SLOT_LABELS[slot]+'（'+esc(p.equipment[slot].name)+' +'+p.equipment[slot].enhance+'）</button>';
+      }).join("")+'</div>'+
+      '<p class="muted">強化 +1～+5 必成；+6 起有機率失敗降級、不爆裝，上限 +10。強化石由狩獵與首領掉落。冒險者公會在下方招募區；藥水店、鐵匠鋪、招募限城鎮進行。</p>')+
     collapsible("life","生活技能（採集／釣魚／烹飪）",lifeHtml())+
-    collapsible("recruit","招募登塔者",
-      '<h3>自訂 NPC 登錄（'+CONFIG.customNpcCost+' 金幣）</h3>'+
+    collapsible("recruit","冒險者公會（招募登塔者）",
+      '<h3>自訂 NPC 登錄（'+CONFIG.customNpcCost+' 魂米）</h3>'+
       '<p class="muted">登錄一名自訂名字與流派的登塔者，等級為主角 -2，取代一名普通登塔者（總數維持 140），可招募入隊、會真死。</p>'+
       '<div class="row"><input id="customName" maxlength="12" placeholder="自訂 NPC 名字">'+
       '<select id="customStyle">'+Object.keys(STYLES).map(function(k){return '<option value="'+k+'">'+STYLES[k].name+'</option>';}).join("")+'</select>'+
@@ -1065,7 +1286,7 @@ document.addEventListener("click",function(ev){
     if(document.getElementById("app").dataset.inherit==="1"&&state.deadInfo){
       inherit=state.deadInfo.inherit; delete document.getElementById("app").dataset.inherit;
     }
-    createPlayer(state,name,styleEl?styleEl.value:"blade",inherit);
+    createPlayer(state,name,styleEl?styleEl.value:"swordsman",inherit);
     save(); render(); return;
   }
   if(action==="deleteSave"){
@@ -1102,18 +1323,20 @@ document.addEventListener("click",function(ev){
     pushLog(state,"前往 "+p.floor+"F "+zoneName(p.zone)+"。");
   }
   else if(action==="boss"){ if(confirm("挑戰首領無法自動逃跑，戰死即真死刪角。確定挑戰？")) result=challengeBoss(state); }
-  else if(action==="buyPotion"||action==="enhance"||action==="recruit"||action==="lifeStart"||action==="registerNpc"){
+  else if(action==="buyPotion"||action==="buyEscape"||action==="enhance"||action==="recruit"||action==="lifeStart"||action==="registerNpc"){
     if(p.zone!=="town") result={ok:false,msg:"商店、鍛造、招募與生活技能要在城鎮進行，先回城吧。"};
     else if(action==="buyPotion") result=buyPotions(state,parseInt(btn.getAttribute("data-count"),10)||1);
+    else if(action==="buyEscape") result=buyEscapeScrolls(state,parseInt(btn.getAttribute("data-count"),10)||1);
     else if(action==="enhance") result=enhance(state,btn.getAttribute("data-slot"));
     else if(action==="lifeStart") result=startLife(state,btn.getAttribute("data-skill"));
     else if(action==="registerNpc"){
       var cn=document.getElementById("customName"), cs=document.getElementById("customStyle");
-      result=registerCustomNpc(state,cn?cn.value:"",cs?cs.value:"blade");
+      result=registerCustomNpc(state,cn?cn.value:"",cs?cs.value:"swordsman");
       if(result.ok) uiState.open.recruit=true;
     }
     else result=recruit(state,parseInt(btn.getAttribute("data-id"),10),parseInt(btn.getAttribute("data-tier"),10));
   }
+  else if(action==="useEscape") result=useEscapeScroll(state);
   else if(action==="lifeStop") result=stopLife(state);
   else if(action==="sellMats") result=sellMaterials(state);
   else if(action==="eatFood") result=eatFood(state);
