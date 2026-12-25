@@ -17,16 +17,23 @@ header .sub{color:var(--muted);font-size:var(--fs-small);white-space:nowrap;over
 main{display:grid;grid-template-columns:minmax(0,24fr) minmax(0,50fr) minmax(0,26fr);gap:var(--gap);padding:var(--gap);max-width:1920px;margin:0 auto;align-items:start}
 .col{min-width:0;min-height:0;display:flex;flex-direction:column;gap:var(--gap)}
 .col>section.panel{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
-#colRight .info-body{flex:1 1 auto;overflow:auto;min-height:0;scrollbar-width:thin}
+#colRight .info-body{flex:1 1 0;overflow:auto;min-height:0;scrollbar-width:thin;scrollbar-gutter:stable;padding-right:.35rem}
 #colRight ul.feed{max-height:none}
-.info-fill{flex:0 1 auto;display:flex;flex-direction:column;gap:.1rem;margin-top:.3rem;border-top:1px solid var(--border);padding-top:.3rem;overflow-x:hidden;overflow-y:auto;min-height:0;min-width:0;max-height:46%}
+.info-fill{flex:none;display:flex;flex-direction:column;gap:.05rem;margin-top:.3rem;border-top:1px solid var(--border);padding:.3rem .55rem 0 0;overflow:visible;min-width:0}
 .info-fill h3{margin:0}
-.info-fill .kv{padding:.12rem 0}
+.info-fill .kv{padding:.07rem 0}
+.info-fill h3{margin:.25rem 0 .1rem}
 .char-fixed{flex:none}
-.func-area{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;border-top:1px solid var(--border);padding-top:.3rem;margin-top:.3rem}
-.tabbody{flex:1 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;padding-right:.15rem}
-.battle-fixed{flex:0 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;max-height:48%}
-.logwrap{flex:none;height:7.2rem;overflow:auto;scrollbar-width:thin;border-top:1px solid var(--border);padding-top:.3rem;margin-top:.3rem}
+.func-area{flex:1 1 0;min-height:0;display:flex;flex-direction:column;border-top:1px solid var(--border);padding-top:.3rem;margin-top:.3rem}
+.tabbody{flex:1 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-gutter:stable;padding-right:.35rem}
+.battle-fixed{flex:0 0 58%;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-gutter:stable;padding-right:.3rem}
+.battle-head{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;margin-bottom:.2rem}
+.battle-head h2{margin:0;flex:none}
+.battle-head .head-btns{display:flex;gap:.25rem;flex-wrap:wrap;margin-left:auto}
+.battle-head .head-btns button{margin:0;padding:.16rem .4rem;font-size:.78rem}
+.battle-fixed h3{margin:.25rem 0 .12rem}
+.battle-fixed p{margin:.15rem 0}
+.logwrap{flex:none;height:5.4rem;overflow:auto;scrollbar-width:thin;border-top:1px solid var(--border);padding-top:.3rem;margin-top:.3rem}
 .logwrap ul.feed{max-height:none;overflow:visible}
 @media(min-width:761px){
  html,body{height:100dvh;overflow:hidden}
@@ -72,13 +79,16 @@ ul.feed li .muted{white-space:nowrap}
 .tag{display:inline-block;border:1px solid var(--border);border-radius:20px;padding:.02rem .5rem;font-size:var(--fs-xs);color:var(--muted);white-space:nowrap;line-height:1.5}
 .card{border:1px solid var(--border);border-radius:7px;padding:var(--pad-s) .4rem;margin:.25rem 0;background:var(--panel2);min-width:0}
 .card>b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:inline-block;max-width:100%;vertical-align:bottom}
-.monsters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.28rem;margin:.18rem 0 .25rem}
-.monster{border:1px solid var(--border);border-radius:7px;padding:.26rem .38rem;background:var(--panel2);min-width:0}
+.monsters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.22rem;margin:.12rem 0 .15rem}
+.monster{border:1px solid var(--border);border-radius:7px;padding:.16rem .3rem;background:var(--panel2);min-width:0}
 .monster.locked{outline:2px solid var(--accent);outline-offset:1px}
 .monster.dead{opacity:.45;filter:grayscale(1)}
-.monster .mname{font-weight:700;font-size:.88rem;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.monster .mname{display:flex;align-items:center;gap:.3rem;font-weight:700;font-size:.82rem;line-height:1.25;white-space:nowrap}
+.monster .mname .mname-t{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.monster .mname .tag,.monster .mname .locktag{flex:none}
 .monster .mhp{display:flex;justify-content:space-between;gap:.5rem;white-space:nowrap;font-size:var(--fs-small);color:var(--muted)}
-.monster .bar{margin:.14rem 0 .18rem}
+.monster .bar{height:5px;margin:.08rem 0 .1rem}
+.monster .mhit{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
 .locktag{color:var(--accent);font-weight:700;font-size:var(--fs-xs);white-space:nowrap;line-height:1.3}
 .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.22rem;overflow:visible;margin-bottom:.3rem;flex:none}.tabs.cols3{grid-template-columns:repeat(3,minmax(0,1fr))}.tabs.cols5{grid-template-columns:repeat(5,minmax(0,1fr))}
 .tabs button{min-width:0;margin:0;padding:.24rem .1rem;font-size:.8rem;text-align:center}
@@ -133,7 +143,7 @@ html[data-theme="bw"] .phase-tag.enrage{color:#111}
  .col>section.panel{height:auto}
  #colRight .info-body{max-height:38vh;flex:none}
  .info-fill{max-height:none}
- .battle-fixed{max-height:none;overflow:visible}
+ .battle-fixed{flex:none;max-height:none;overflow:visible}
  .tabbody{overflow:visible}
  .logwrap{height:auto;max-height:12rem}
 }
@@ -158,7 +168,7 @@ html[data-theme="bw"] .phase-tag.enrage{color:#111}
 </head>
 <body>
 <header>
-  <div><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界（v1.1 一屏緊湊版，開放完整 1–100F）</span></div>
+  <div><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界（v1.1.1 版面修正版，開放完整 1–100F）</span></div>
   <div class="row">
     <span id="clock" class="tag"></span>
     <button data-action="theme" type="button">切換黑白／彩色</button>
@@ -1901,12 +1911,11 @@ function monsterCardsHtml(){
     var pct=clamp(m.hp/m.maxHp*100,0,100);
     var locked=m.alive&&i===enc.targetIdx;
     return '<div class="monster'+(locked?" locked":"")+(m.alive?"":" dead")+'">'+
-      '<div class="mname" title="'+esc(m.name)+' '+esc(m.label)+'">'+esc(m.name)+' '+esc(m.label)+' <span class="tag">Lv'+m.level+'</span></div>'+
-      (locked?'<div class="locktag">◎ 鎖定攻擊中</div>':"")+
-      (m.alive?"":'<div><b>擊倒</b></div>')+
+      '<div class="mname" title="'+esc(m.name)+' '+esc(m.label)+'"><span class="mname-t">'+esc(m.name)+' '+esc(m.label)+'</span><span class="tag">Lv'+m.level+'</span>'+
+      (locked?'<span class="locktag">◎ 鎖定</span>':"")+(m.alive?"":'<span class="locktag">擊倒</span>')+'</div>'+
       '<div class="bar hp"><i style="width:'+pct+'%"></i></div>'+
       '<div class="mhp"><span>HP</span><span>'+Math.ceil(m.hp)+'／'+m.maxHp+'</span></div>'+
-      (m.lastHit?'<div class="muted">'+esc(m.lastHit)+'</div>':"")+'</div>';
+      (m.lastHit?'<div class="muted mhit" title="'+esc(m.lastHit)+'">'+esc(m.lastHit)+'</div>':"")+'</div>';
   }).join("");
   return '<h3>敵人 '+alive+'／'+enc.monsters.length+'（'+p.floor+'F '+zoneName(p.zone)+'）</h3><div class="monsters">'+cards+'</div>';
 }
@@ -2153,18 +2162,18 @@ function renderGame(app){
     '<div class="mobile-status"><b>'+esc(p.name)+' Lv'+p.level+'</b> <span class="muted">'+p.floor+'F '+zoneName(p.zone)+'・隊伍 '+(state.party.length+1)+'／'+(state.partyCap||5)+'</span>'+
     '<div class="bar hp"><i style="width:'+hpPct+'%"></i></div>'+
     '<div class="muted">HP '+Math.ceil(p.hp)+'／'+st.maxHp+'・魂米 '+p.gold+'・回復藥水 '+p.potions+'</div></div>'+
-    '<h2>冒險</h2>'+(uiState.bossReplay?bossArenaHtml():warnHtml)+
+    '<div class="battle-head"><h2>冒險</h2><div class="head-btns">'+
+    '<button class="primary" data-action="boss" type="button" title="首領房禁止自動逃跑，戰死即真死；親手首殺 4 倍賞金＋永久加成" '+(p.zone==="dungeon"&&p.bossReady[p.floor]?"":"disabled")+'>挑戰首領「'+bossName(p.floor)+'」Lv'+bossLevel(p.floor)+'</button>'+
+    (p.zone!=="town"?'<button data-action="useEscape" type="button">逃生卷軸回城（剩 '+(p.escapeScrolls||0)+'）</button>':"")+
+    '</div></div>'+(uiState.bossReplay?bossArenaHtml():warnHtml)+
     '<div class="row"><label>樓層 <select id="floorSel">'+floorOptions+'</select></label>'+
     '<button data-action="go" data-zone="town" type="button">回城鎮</button>'+
     '<button data-action="go" data-zone="field" type="button">野外狩獵</button>'+
     '<button data-action="go" data-zone="dungeon" type="button">迷宮</button>'+
     '<button data-action="go" data-zone="secret" type="button">秘境（高風險）</button></div>'+
     (uiState.bossReplay?"":monsterCardsHtml())+
-    '<p class="muted">迷宮擊倒進度 '+p.floor+'F：'+(p.dungeonKills[p.floor]||0)+'／'+dungeonKillsNeed(p.floor)+
-    (p.bossReady[p.floor]?'　<b>首領房已開啟！</b>':"")+'　遭遇上限 '+encounterCapFor(state.partyCap||5)+' 隻（隨隊伍上限提升）</p>'+
-    '<button class="primary" data-action="boss" type="button" '+(p.zone==="dungeon"&&p.bossReady[p.floor]?"":"disabled")+'>親自挑戰 '+p.floor+'F 首領「'+bossName(p.floor)+'」Lv'+bossLevel(p.floor)+'</button>'+
-    '<p class="muted">首領房禁止自動逃跑，戰死即真死。親手首殺有 4 倍賞金與永久加成；也可以等攻略組推開傳送門蹭門上樓。</p>'+
-    (p.zone!=="town"?'<button data-action="useEscape" type="button">使用逃生卷軸回城（剩 '+(p.escapeScrolls||0)+' 張）</button>':"")+
+    '<p class="muted">迷宮擊倒 '+p.floor+'F：'+(p.dungeonKills[p.floor]||0)+'／'+dungeonKillsNeed(p.floor)+
+    (p.bossReady[p.floor]?'　<b>首領房已開啟！</b>':'　擊滿開啟首領房')+'　遭遇上限 '+encounterCapFor(state.partyCap||5)+' 隻（隨隊伍上限提升）；首領戰真死、首殺 4 倍賞金＋永久加成，也可等攻略組開門蹭門。</p>'+
     '</div><div class="func-area">'+tabBar("centerTab",uiState.centerTab,centerTabs,"cols5")+
     '<div class="tabbody">'+centerTabBody+'</div></div>'+
     '<div class="logwrap"><h3>戰鬥紀錄 <button data-action="logExpand" type="button">'+(uiState.logExpanded?"收合":"展開")+'</button></h3>'+
