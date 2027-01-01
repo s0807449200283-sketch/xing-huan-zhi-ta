@@ -1266,13 +1266,27 @@ html[data-theme="bw"] .feed li .drop-name{color:var(--text)!important;text-decor
 .arena-replay{outline:2px solid var(--accent)}
 /* v6.10 建立/繼承/死亡頁捲動：桌機 #app 固定高度時，.center 自己垂直捲到底 */
 .center{flex:1 1 auto;min-height:0;width:100%;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable}
-/* v6.11 戰鬥呈現/事件匣/商店批量（固定錨點不動，怪物格高維持96px） */
+/* v6.11 戰鬥呈現/事件匣/商店批量；v6.12 浮字標攻擊者不重疊、商店三步驟（固定錨點不動，怪物格高維持96px） */
 .monster{position:relative}
 .monster .silhouette{display:inline-block;width:22px;height:16px;border-radius:45% 45% 35% 35%;vertical-align:-3px;margin-right:4px;opacity:.9;clip-path:polygon(50% 0,82% 22%,100% 72%,76% 100%,24% 100%,0 72%,18% 22%)}
 .monster .mtimer{font-size:.72rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.monster .fx,.pcard .fx{position:absolute;right:4px;top:2px;font-weight:700;pointer-events:none;animation:fxrise 1.6s ease-out forwards;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.fx{position:absolute;z-index:6;font-weight:700;font-size:.78rem;white-space:nowrap;max-width:96%;overflow:hidden;text-overflow:ellipsis;pointer-events:none;background:rgba(10,10,16,.72);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:1px 7px;animation:fxrise 1.8s ease-out forwards;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.monster .fx{left:50%;top:25px;transform:translateX(-50%)}
+.party-member{position:relative}
+.party-member .fx{right:6px;top:28px}
+.char-fixed{position:relative}
+.char-fixed .fx{right:4px;top:46px}
+.pcard{position:relative}
+.pcard .fx{left:50%;top:24px;transform:translateX(-50%)}
+.boss-card{position:relative}
+.boss-card .fx{left:50%;top:30px;transform:translateX(-50%)}
+.shop-step{border:1px solid var(--border,#444);border-radius:8px;padding:.5rem .6rem;margin:.5rem 0;text-align:left}
+.shop-step h4{margin:.1rem 0 .4rem}
+.shop-total{font-size:1.15rem;font-weight:800}
+.shop-check{display:flex;align-items:center;gap:.5rem;font-weight:700;cursor:pointer;padding:.25rem 0}
+.shop-check input{width:22px;height:22px;flex:0 0 auto}
 .fx.dmg{color:#f87171}.fx.crit{color:#fbbf24}.fx.heal{color:#4ade80}.fx.block{color:#93c5fd}.fx.miss{color:#cbd5e1}
-@keyframes fxrise{from{transform:translateY(6px);opacity:0}25%{opacity:1}to{transform:translateY(-8px);opacity:0}}
+@keyframes fxrise{from{margin-top:6px;opacity:0}20%{opacity:1}75%{opacity:1}to{margin-top:-8px;opacity:0}}
 .monster.empty-slot{display:flex;align-items:center;justify-content:center;color:var(--muted,#888);font-size:.78rem}
 .auto-panel{border:1px solid var(--border,#444);border-radius:8px;padding:.45rem .6rem;margin:.4rem 0;text-align:left}
 .auto-panel .stage{font-weight:700}
@@ -1291,7 +1305,7 @@ html[data-theme="bw"] .feed li .drop-name{color:var(--text)!important;text-decor
 </head>
 <body>
 <header>
-  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v6.11（1–100F）</span></div>
+  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v6.12（1–100F）</span></div>
   <div id="topStatus" class="top-status" aria-live="polite"></div>
   <div class="row">
     <span id="clock" class="tag"></span>
@@ -3392,6 +3406,16 @@ function addCombatFx(state,key,text,kind){
   state.combatFx.push({key:key,text:text,kind:kind||"dmg",t:state.worldTimeSec});
   if(state.combatFx.length>40) state.combatFx=state.combatFx.slice(-40);
 }
+function combatFxFor(key){
+  if(typeof state==="undefined"||!state||!Array.isArray(state.combatFx)) return null;
+  var found=null;
+  state.combatFx.forEach(function(f){ if(f.key===key&&state.worldTimeSec-f.t<4) found=f; });
+  return found;
+}
+function fxSpan(key){
+  var f=combatFxFor(key); if(!f) return "";
+  return '<span class="fx '+esc(f.kind)+'" title="'+esc(f.text)+'">'+esc(f.text)+'</span>';
+}
 function priestHealParty(state,context,lines){
   lines=lines||[]; var p=state.player; if(!p) return lines;
   var priests=joinedMembers(state).filter(function(n){return n.style==="priest";});
@@ -3406,29 +3430,30 @@ function priestHealParty(state,context,lines){
       t.hpPct=Math.min(100,before+healPct);
       var line="✚ "+pr.name+"（祭司）治療 "+t.name+" +"+Math.round(t.hpPct-before)+"%（"+Math.round(before)+"%→"+Math.round(t.hpPct)+"%）";
       lines.push(line); pushLog(state,line+(context?"（"+context+"）":""));
-      addCombatFx(state,"npc:"+t.id,"+"+Math.round(t.hpPct-before)+"%","heal");
+      addCombatFx(state,"npc:"+t.id,pr.name+" 治療 +"+Math.round(t.hpPct-before)+"%","heal");
     }else if(pPct<92){
       var amt=st.maxHp*healPct/100; p.hp=Math.min(st.maxHp,p.hp+amt);
       var line2="✚ "+pr.name+"（祭司）治療 "+p.name+" +"+Math.round(amt)+" HP";
       lines.push(line2); pushLog(state,line2+(context?"（"+context+"）":""));
-      addCombatFx(state,"player","+"+Math.round(amt),"heal");
+      addCombatFx(state,"player",pr.name+" 治療 +"+Math.round(amt),"heal");
     }
   });
   return lines;
 }
 /* 隊員承傷：護盾→實際扣血→喝藥→祭司已在回合內治療→血量歸零才真死。無獨立隨機死亡。 */
-function damageTeammate(state,n,hurtPct,cause,lines){
+function damageTeammate(state,n,hurtPct,cause,lines,attacker){
   lines=lines||[]; if(!n||!n.alive) return lines;
   ensureNpcQuality(n);
   var absorb=Math.min(n.shieldPct||0,hurtPct);
   n.shieldPct=Math.max(0,(n.shieldPct||0)-absorb);
   var net=Math.max(0,hurtPct-absorb);
   n.hpPct=(n.hpPct===undefined?100:n.hpPct)-net;
-  if(absorb>0) addCombatFx(state,"npc:"+n.id,"護盾吸收 "+Math.round(absorb)+"%","block");
+  if(net>0) addCombatFx(state,"npc:"+n.id,(attacker||"敵人")+" -"+Math.round(net)+"%","dmg");
+  else if(absorb>0) addCombatFx(state,"npc:"+n.id,(attacker||"敵人")+" 護盾吸收 "+Math.round(absorb)+"%","block");
   if(n.hpPct<55&&(n.potions||0)>0){
     n.potions--; n.hpPct=Math.min(100,n.hpPct+potionHealPct(state)*100);
     var dl=n.name+" 喝下自己的回復藥水（剩 "+n.potions+"／10 瓶，生命回至 "+Math.round(n.hpPct)+"%）。";
-    lines.push(dl); pushLog(state,dl); addCombatFx(state,"npc:"+n.id,"藥水 +"+Math.round(potionHealPct(state)*100)+"%","heal");
+    lines.push(dl); pushLog(state,dl); addCombatFx(state,"npc:"+n.id,n.name+" 藥水 +"+Math.round(potionHealPct(state)*100)+"%","heal");
   }
   if(n.hpPct<=0){
     n.hpPct=0;
@@ -3577,6 +3602,12 @@ function automationDecision(state){
   if(check&&check.route==="boss") return {stage:"6 BOSS 檢查通過",reason:"勝率 "+check.winPct+"%／門檻 "+set.autoBossWinPct+"%，準備進首領房",next:"立即挑戰"};
   if(check) return {stage:"5 安全刷怪",reason:"BOSS 未打："+(check.reasons.join("；")||"條件未達"),next:"刷怪後每回合重查 BOSS"};
   return {stage:"5 安全刷怪",reason:"在 "+p.floor+"F "+zoneInfo(p.zone).name+" 打怪，掉落先分配主角與隊員",next:"每回合檢查保命與補給"};
+}
+function shopMatches(eq,filter,qf,sub){
+  if(filter!=="all"&&eq.slot!==filter&&!(filter==="ring"&&eq.slot==="ring2")) return false;
+  if(filter==="weapon"&&sub&&sub!=="all"&&eq.sub!==sub) return false;
+  if(qf&&eq.quality!==qf) return false;
+  return true;
 }
 function sellItemsToShop(state,ids,confirmHigh){
   var p=state.player; if(!p) return {ok:false,msg:"尚無角色"};
@@ -4065,11 +4096,11 @@ function combatRound(state){
     var md=ti===0?dmg:dmg*(ti<=3?0.24:0.12);
     md*=100/(100+(m.def||0));
     var miss=rand(state)>(st.hitRate||0.95);
-    if(miss){ md*=0.5; addCombatFx(state,"mon:"+m.label,"未命中","miss"); }
+    if(miss){ md*=0.5; addCombatFx(state,"mon:"+m.label,p.name+" 未命中","miss"); }
     m.hp-=md; totalDealt+=md;
     m.lastHit=p.name+"「"+(cast?cast.node.name:"普通攻擊")+"」-"+Math.round(md)+(crit&&ti===0?"（暴擊）":"");
     m.recent=m.lastHit;
-    addCombatFx(state,"mon:"+m.label,(crit&&ti===0?"暴擊 ":"")+"-"+Math.round(md),crit&&ti===0?"crit":"dmg");
+    addCombatFx(state,"mon:"+m.label,p.name+(crit&&ti===0?" 暴擊":"")+" -"+Math.round(md).toLocaleString("zh-TW"),crit&&ti===0?"crit":"dmg");
     pushLog(state,"⚔ "+p.name+" "+(cast?cast.note:"普通攻擊")+" → 「"+m.name+" "+m.label+"」-"+Math.round(md)+(crit&&ti===0?"（暴擊）":"")+(miss?"（擦過）":""));
     if(m.hp<=0&&m.alive){m.hp=0;m.alive=false;m.deadAt=now;m.recent="擊倒，搜尋下一隻";settleKill(state,m);}
   });
@@ -4083,7 +4114,7 @@ function combatRound(state){
     var crit2=rand(state)<(ns.critRate||0.05); if(crit2)md2*=ns.critDmg||1.5;
     mt.hp-=md2; mt.lastHit=n.name+"「"+STYLES[n.style].name+"攻擊」-"+Math.round(md2)+(crit2?"（暴擊）":"");
     mt.recent=mt.lastHit;
-    addCombatFx(state,"mon:"+mt.label,"-"+Math.round(md2),crit2?"crit":"dmg");
+    addCombatFx(state,"mon:"+mt.label,n.name+(crit2?" 暴擊":"")+" -"+Math.round(md2).toLocaleString("zh-TW"),crit2?"crit":"dmg");
     pushLog(state,"⚔ "+n.name+"（"+STYLES[n.style].name+"）→ 「"+mt.name+" "+mt.label+"」-"+Math.round(md2)+(crit2?"（暴擊）":""));
     if(mt.hp<=0&&mt.alive){mt.hp=0;mt.alive=false;mt.deadAt=now;mt.recent="擊倒，搜尋下一隻";settleKill(state,mt);}
   });
@@ -4092,6 +4123,7 @@ function combatRound(state){
     var mt=aliveNow[(idx+1)%aliveNow.length];
     var md3=shadowAtk(sh)*0.5*(0.8+rand(state)*0.4);
     mt.hp-=md3; mt.recent=sh.characterName+"（影子）-"+Math.round(md3);
+    addCombatFx(state,"mon:"+mt.label,sh.characterName+"（影子） -"+Math.round(md3).toLocaleString("zh-TW"),"dmg");
     pushLog(state,"⚔ "+sh.characterName+"（真人影子）→ 「"+mt.name+" "+mt.label+"」-"+Math.round(md3));
     if(mt.hp<=0&&mt.alive){mt.hp=0;mt.alive=false;mt.deadAt=now;settleKill(state,mt);}
   });
@@ -4105,7 +4137,7 @@ function combatRound(state){
     if(now>=(m.chargeAt||0)-2.5&&now<(m.chargeAt||0)&&!m.chargeWarned){
       m.chargeWarned=true; m.recent="⚠ 蓄力中，下一擊加重";
       pushLog(state,"⚠ 「"+m.name+" "+m.label+"」蓄力中，下一擊加重，先補藥／開護盾。");
-      addCombatFx(state,"mon:"+m.label,"蓄力!","crit");
+      addCombatFx(state,"mon:"+m.label,m.name+" "+m.label+" 蓄力!","crit");
     }
     if(now<(m.nextAt||0)) return;
     var heavy=now>=(m.chargeAt||0);
@@ -4118,20 +4150,22 @@ function combatRound(state){
     if(rand(state)<(st.dodgeRate||0)){missSpam++;m.recent="攻擊 "+victim.name+" 未命中";return;}
     if(victim.kind==="player"){
       var dd=d;
-      if(rand(state)<(st.blockRate||0)){dd*=0.5;addCombatFx(state,"player","格擋","block");}
+      var blockedFx=false; if(rand(state)<(st.blockRate||0)){dd*=0.5;blockedFx=true;}
       dd*=1-(st.dmgReduce||0);
       if(p.shield>0){var ab=Math.min(p.shield,dd);p.shield-=ab;dd-=ab;if(ab>0)absorbedSpam++;}
       if(dd<=0){absorbedSpam++;m.recent="攻擊 "+p.name+" 被護盾吸收";return;}
       p.hp-=dd; m.recent="攻擊 "+p.name+" -"+Math.round(dd)+(heavy?"（蓄力重擊）":"");
-      addCombatFx(state,"player","-"+Math.round(dd),"dmg");
+      addCombatFx(state,"player",m.name+" "+m.label+(blockedFx?" 格擋":"")+" -"+Math.round(dd).toLocaleString("zh-TW"),blockedFx?"block":"dmg");
       pushLog(state,"🩸 「"+m.name+" "+m.label+"」"+(heavy?"蓄力重擊":"攻擊")+" → "+p.name+" -"+Math.round(dd));
     }else if(victim.kind==="npc"){
       var hurtPct=clamp(d/st.maxHp*100,0.4,6);
       m.recent="攻擊 "+victim.name+" -"+Math.round(hurtPct)+"%"+(heavy?"（蓄力重擊）":"");
       pushLog(state,"🩸 「"+m.name+" "+m.label+"」"+(heavy?"蓄力重擊":"攻擊")+" → "+victim.name+" -"+Math.round(hurtPct)+"%");
-      damageTeammate(state,victim.n,hurtPct,"在第 "+p.floor+" 層"+zoneInfo(p.zone).name+"被「"+m.name+"」擊倒");
+      damageTeammate(state,victim.n,hurtPct,"在第 "+p.floor+" 層"+zoneInfo(p.zone).name+"被「"+m.name+"」擊倒",null,m.name+" "+m.label);
     }else{
-      victim.sh.hpPct=Math.max(5,(victim.sh.hpPct===undefined?100:victim.sh.hpPct)-clamp(d/st.maxHp*100,0.4,5));
+      var shHurt=clamp(d/st.maxHp*100,0.4,5);
+      victim.sh.hpPct=Math.max(5,(victim.sh.hpPct===undefined?100:victim.sh.hpPct)-shHurt);
+      addCombatFx(state,"shadow:"+victim.sh.characterName,m.name+" "+m.label+" -"+Math.round(shHurt)+"%","dmg");
       m.recent="攻擊 "+victim.name+"（影子）";
       pushLog(state,"🩸 「"+m.name+" "+m.label+"」攻擊 → "+victim.name+"（影子）");
     }
@@ -4238,7 +4272,7 @@ function challengeArena(state,opponent){
   function frame(lines,lastHit,phase){
     frames.push({round:rounds,phase:phase||"常態",bossHp:Math.max(0,Math.ceil(oppHp)),
       guardHp:[],playerHp:Math.max(0,Math.ceil(myHp)),partyHpPct:[],
-      lines:lines,lastHit:lastHit||""});
+      lines:lines,lastHit:lastHit||"",fxByName:fxByName||{}});
   }
   frame(["競技場開始："+p.name+" vs "+opponent.characterName+"（影子對戰，不真死）。"],"");
   while(myHp>0&&oppHp>0&&rounds<60){
@@ -4540,7 +4574,7 @@ function challengeBoss(state){
     guards:encMonsters.slice(1).map(function(m){return {name:m.name,level:m.level,maxHp:m.maxHp};}),
     party:arenaParty,frames:[],result:"",reward:""};
   var totalPool=bossHp;
-  function arenaFrame(lines,lastHit){
+  function arenaFrame(lines,lastHit,fxByName){
     var ratio=clamp(bossHp/totalPool,0,1);
     arena.frames.push({round:rounds,phase:(rounds>0&&rounds%5===0)?"狂暴":"常態",enrageIn:5-(rounds%5),
       bossHp:Math.max(0,Math.round(arena.bossMaxHp*ratio)),
@@ -4596,25 +4630,28 @@ function challengeBoss(state){
     });
     if(rounds%4===0) roundLines.push("【架式變化】首領壓低身形，下一回合攻擊加重，先補藥。");
     if(hpRatio<=0.15) roundLines.push("【瀕死加速】首領殘血狂攻，節奏加快！");
-    if(!lastHit) lastHit="合擊 -"+Math.round(dealt); else lastHit+=" -"+Math.round(dealt);
+    lastHit=p.name+" -"+Math.round(dealt).toLocaleString("zh-TW");
     var dmg=(Math.max(2,(bossAtk-st.def*0.5))+st.maxHp*Math.min(0.028,0.012+blv*0.00008))*(teammateCount(state)?0.75:1)*(1+guards*0.12)*(0.8+rand(state)*0.5); /* v5.4 首領傷害含生命比例 */
     if(rounds%5===0){ dmg*=1.6; pushLog(state,"首領進入狂暴階段，重擊全隊！");
       roundLines.push("【狂暴】首領重擊全隊！"); }
     if(hpRatio<=0.15&&rounds%2===0){ var combo=dmg*0.7; dmg+=combo;
       roundLines.push("【連擊】首領殘血連擊，追加 "+Math.round(combo)+" 傷害！"); }
     p.hp-=dmg;
+    var bossFx={}; bossFx[p.name]={text:bossName(floor)+" -"+Math.round(dmg).toLocaleString("zh-TW"),kind:"dmg"};
     roundLines.push("🩸 「"+bossName(floor)+"」反擊 → "+p.name+" -"+Math.round(dmg)+"。");
     joinedMembers(state).forEach(function(n){
       roundLines.push("🩸 「"+bossName(floor)+"」攻擊 → "+n.name+" -"+Math.round(clamp(dmg/st.maxHp*38,0.5,7))+"%");
-      damageTeammate(state,n,clamp(dmg/st.maxHp*38,0.5,7),"在第 "+floor+" 層首領戰中被「"+bossName(floor)+"」擊倒",roundLines);
+      bossFx[n.name]={text:bossName(floor)+" -"+Math.round(clamp(dmg/st.maxHp*38,0.5,7))+"%",kind:"dmg"};
+      damageTeammate(state,n,clamp(dmg/st.maxHp*38,0.5,7),"在第 "+floor+" 層首領戰中被「"+bossName(floor)+"」擊倒",roundLines,bossName(floor));
     });
     (state.shadowParty||[]).forEach(function(sh){
+      bossFx[sh.characterName+"（真人影子）"]={text:bossName(floor)+" -"+Math.round(clamp(dmg/st.maxHp*38,0.5,6))+"%",kind:"dmg"};
       sh.hpPct=Math.max(5,(sh.hpPct===undefined?100:sh.hpPct)-clamp(dmg/st.maxHp*38,0.5,6)); });
     if(ensureSettings(state.settings).autoPotion!==false&&p.hp/st.maxHp*100<state.settings.potionPct){
       if(useHealthPotion(state,true).ok) roundLines.push(p.name+" 喝下回復藥水（獨立 CD）。");
     }
     /* v6.11 取消 BOSS 戰獨立隨機真死：死亡只由實際血量歸零觸發（damageTeammate） */
-    arenaFrame(roundLines,lastHit);
+    arenaFrame(roundLines,lastHit,bossFx);
   }
   if(p.hp<=0){
     p.encounter=null;
@@ -6176,7 +6213,7 @@ if(typeof module!=="undefined"&&module.exports){
     ZONES:ZONES,zoneInfo:zoneInfo,zoneLevelRange:zoneLevelRange,defaultSettings:defaultSettings,ensureSettings:ensureSettings,
     defaultLootFilter:defaultLootFilter,lootAllows:lootAllows,applyLootPreset:applyLootPreset,toggleLootCell:toggleLootCell,toggleLootRow:toggleLootRow,toggleLootColumn:toggleLootColumn,
     acceptSystemQuest:acceptSystemQuest,claimSystemQuest:claimSystemQuest,systemQuestOffer:systemQuestOffer,
-    dailyShortStory:dailyShortStory,dailyUnlocked:dailyUnlocked,nextStepHint:nextStepHint,automationTick:automationTick,automationStatus:automationStatus,autoBossCheck:autoBossCheck,estimateBossWinPct:estimateBossWinPct,autoDesired:autoDesired,autoRecruitCandidate:autoRecruitCandidate,autoEquipSelf:autoEquipSelf,allocateEquipment:allocateEquipment,priestHealParty:priestHealParty,damageTeammate:damageTeammate,pushMajorEvent:pushMajorEvent,ensureMajorEvents:ensureMajorEvents,supplyPlan:supplyPlan,bossDetail:bossDetail,estimateBossDeathRisk:estimateBossDeathRisk,automationDecision:automationDecision,sellItemsToShop:sellItemsToShop,skillLayerInfo:skillLayerInfo,joinedMembers:joinedMembers,pendingMembers:pendingMembers,equipValueFor:equipValueFor,
+    dailyShortStory:dailyShortStory,dailyUnlocked:dailyUnlocked,nextStepHint:nextStepHint,automationTick:automationTick,automationStatus:automationStatus,autoBossCheck:autoBossCheck,estimateBossWinPct:estimateBossWinPct,autoDesired:autoDesired,autoRecruitCandidate:autoRecruitCandidate,autoEquipSelf:autoEquipSelf,allocateEquipment:allocateEquipment,priestHealParty:priestHealParty,damageTeammate:damageTeammate,pushMajorEvent:pushMajorEvent,ensureMajorEvents:ensureMajorEvents,supplyPlan:supplyPlan,bossDetail:bossDetail,estimateBossDeathRisk:estimateBossDeathRisk,automationDecision:automationDecision,sellItemsToShop:sellItemsToShop,shopMatches:shopMatches,skillLayerInfo:skillLayerInfo,joinedMembers:joinedMembers,pendingMembers:pendingMembers,equipValueFor:equipValueFor,
     ACHIEVEMENTS:ACHIEVEMENTS,achievementBonus:achievementBonus,checkAchievements:checkAchievements,
     AUTO_SELL_TIERS:AUTO_SELL_TIERS,buyAutoSellTier:buyAutoSellTier,autoSellTick:autoSellTick,
     isProtectedEquip:isProtectedEquip,ensureAutoSell:ensureAutoSell,addGold:addGold,
@@ -6206,7 +6243,7 @@ if(typeof module!=="undefined"&&module.exports){
    ============================================================ */
 if(typeof document!=="undefined"){
 var state=null;
-var uiState={infoTab:"chat",leftTab:"party",centerTab:"town",page:"action",manualTab:"boss",plazaTab:"progress",equipTab:"bag",settingsTab:"automation",equipSlotFilter:"all",weaponSubFilter:"all",floorPickerOpen:false,floorChapter:0,equipQuality:0,lastPointerAt:0,open:{town:true,equip:true},logExpanded:false,serverStatus:"",serverWorld:null,serverPlayers:null,serverBusy:false,bossReplay:null,shopFilter:"all",shopQuality:0,shopSelected:{},shopConfirm:false,localSavedMs:0,syncDirty:false,
+var uiState={infoTab:"chat",leftTab:"party",centerTab:"town",page:"action",manualTab:"boss",plazaTab:"progress",equipTab:"bag",settingsTab:"automation",equipSlotFilter:"all",weaponSubFilter:"all",floorPickerOpen:false,floorChapter:0,equipQuality:0,lastPointerAt:0,open:{town:true,equip:true},logExpanded:false,serverStatus:"",serverWorld:null,serverPlayers:null,serverBusy:false,bossReplay:null,shopFilter:"all",shopWeaponSub:"all",shopQuality:0,shopSelected:{},shopConfirm:false,localSavedMs:0,syncDirty:false,
   chatChannel:"world",gemUseOpen:false,gemUse:null,skillShowAll:false,codexQuery:"",codexFilter:"all",syncHash:"",syncLastMs:0,syncInFlight:false,syncHold:false,syncPendingImmediate:false,lastPortal:1,lastDeadSig:"",lastImportantDropSeq:0,formDrafts:{},drawerOpen:false,pendingOpen:false,skillAxis:null,listLimits:{},listQuery:{},equipSort:"power",equipReplaceOnly:false,deleteArmed:false,groupPage:{},survivalOpen:false,storyModalOpen:false,storyModalIdx:-1,storyModalClosedIdx:-1,storyReviewOpen:false,mateOpen:{},statDetailOpen:false,eqSel:null,codexChapterOpen:{},localPaused:null,arenaMode:"duel",arenaLineup:[],arenaReplay:null,arenaAuto:false,recruitMsg:"",lastScrollAt:0,scrollPos:{}};
 var INVITE_KEY="xing_huan_zhi_ta_invite";
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
@@ -6432,7 +6469,9 @@ function bossArenaHtml(){
     if(m.me){ hp=fr.playerHp; pct=clamp(hp/m.maxHp*100,0,100); }
     else{ pct=clamp(fr.partyHpPct[i-1]===undefined?100:fr.partyHpPct[i-1],0,100); hp=Math.round(m.maxHp*pct/100); }
     var down=pct<=0;
+    var pfx=(fr.fxByName||{})[m.name];
     return '<div class="pcard'+(m.me?" me":"")+(down?" down":"")+'">'+
+      (pfx?'<span class="fx '+esc(pfx.kind)+'" title="'+esc(pfx.text)+'">'+esc(pfx.text)+'</span>':"")+
       '<div class="pname" title="'+esc(m.name)+'">'+esc(m.name)+(m.me?"（你）":"")+'</div>'+
       '<div class="pmeta">'+esc(m.style)+'・Lv'+m.level+(down?"・<b>倒下</b>":"")+'</div></div>'; /* v6.4 Boss內我方不再重複血條+數字 */
   }).join("");
@@ -6455,6 +6494,7 @@ function bossArenaHtml(){
     '<div class="arena-grid"><div><h3>我方隊伍（'+a.party.length+' 人）</h3>'+
     '<div class="'+partyCls+'">'+partyCards+'</div></div>'+
     '<div class="arena-boss"><div class="boss-card">'+
+    (fr.lastHit?'<span class="fx dmg" title="'+esc(fr.lastHit)+'">'+esc(fr.lastHit)+'</span>':"")+
     '<div class="boss-name"><span class="silhouette" style="background:hsl('+((hashStr(a.boss)*47)%360)+',60%,38%)" aria-hidden="true"></span>'+esc(a.boss)+'</div>'+
     '<div class="muted">'+(a.arena?'影子對手':a.floor+'F 首領')+'・Lv'+a.bossLevel+'</div>'+
     '<div class="bar hp"><i style="width:'+bossPct+'%"></i></div>'+
@@ -6523,16 +6563,12 @@ function monsterCardsHtml(){
   var visible=enc.monsters.slice(0,16);
   var alive=enc.monsters.filter(function(m){return m.alive;}).length;
   var slots=visible.length>12?16:visible.length>8?12:8;
-  var fxByKey={};
-  (state.combatFx||[]).forEach(function(f){ if(state.worldTimeSec-f.t<4) fxByKey[f.key]=f; });
   var cards=visible.map(function(m){
     var pct=clamp(m.hp/m.maxHp*100,0,100);
     var hue=m.hue===undefined?(hashStr(m.name+p.floor)*47)%360:m.hue;
     var timer=m.alive?Math.max(0,(m.nextAt||0)-state.worldTimeSec):0;
     var charge=m.alive&&state.worldTimeSec>=(m.chargeAt||0)-2.5&&state.worldTimeSec<(m.chargeAt||0);
-    var fx=fxByKey["mon:"+m.label];
-    return '<div class="monster'+(m.alive?"":" dying")+'">'+
-      (fx?'<span class="fx '+esc(fx.kind)+'">'+esc(fx.text)+'</span>':"")+
+    return '<div class="monster'+(m.alive?"":" dying")+'">'+fxSpan("mon:"+m.label)+
       '<div class="mname" title="'+esc(m.name)+' '+esc(m.label)+'"><span class="silhouette" style="background:hsl('+hue+',55%,42%)" aria-hidden="true"></span><span class="mname-t">'+esc(m.name)+' '+esc(m.label)+'</span><span class="tag">Lv'+m.level+'</span>'+
       (m.alive?"":'<span class="locktag">擊倒</span>')+'</div>'+
       '<div class="bar hp"><i style="width:'+pct+'%"></i></div>'+
@@ -6779,37 +6815,51 @@ function marketHtml(){
 function shopSellHtml(){
   var p=state.player;
   function affText(eq){return (dedupeAffixes(eq).affixes||[]).map(function(a){return a.name;}).join("、")||"無";}
-  var filter=uiState.shopFilter||"all", qf=uiState.shopQuality||0;
-  var shown=p.inventory.filter(function(eq){
-    return (filter==="all"||eq.slot===filter||(filter==="ring"&&eq.slot==="ring2"))&&(!qf||eq.quality===qf);
-  });
-  var selected=shown.filter(function(eq){return uiState.shopSelected&&uiState.shopSelected[eq.id];});
-  var selTotal=selected.reduce(function(a,eq){return a+shopSellPrice(state,eq);},0);
+  var filter=uiState.shopFilter||"all", qf=uiState.shopQuality||0, sub=uiState.shopWeaponSub||"all";
+  if(filter!=="weapon") sub="all";
+  var shown=p.inventory.filter(function(eq){return shopMatches(eq,filter,qf,sub);});
+  var selectedAll=p.inventory.filter(function(eq){return uiState.shopSelected&&uiState.shopSelected[eq.id]&&!eq.locked;});
+  var selTotal=selectedAll.reduce(function(a,eq){return a+shopSellPrice(state,eq);},0);
   var allSellable=shown.filter(function(eq){return !eq.locked;});
   var allTotal=allSellable.reduce(function(a,eq){return a+shopSellPrice(state,eq);},0);
+  function slotCount(slot){return p.inventory.filter(function(eq){return shopMatches(eq,slot,qf,"all");}).length;}
   var slotBtns=[["all","全部"],["weapon","武器"],["shield","盾"],["helmet","頭盔"],["earring","耳環"],["necklace","項鍊"],["ring","戒指"],["shoes","鞋子"]]
-    .map(function(t){return '<button data-action="shopFilter" data-slot="'+t[0]+'" type="button"'+(filter===t[0]?' class="active"':"")+'>'+t[1]+'</button>';}).join("");
+    .map(function(t){return '<button data-action="shopFilter" data-slot="'+t[0]+'" type="button"'+(filter===t[0]?' class="active"':"")+'>'+t[1]+'（'+slotCount(t[0])+'）</button>';}).join("");
+  var weaponSubs=["單手劍","單手槌","雙手巨劍","雙手斧","匕首","弓","法杖","祈杖"];
+  var subBtns=filter==="weapon"?'<div class="shop-toolbar" aria-label="武器種類"><span><b>武器種類：</b></span>'+
+    [["all","全部武器"]].concat(weaponSubs.map(function(w){return [w,w];})).map(function(t){
+      var c=p.inventory.filter(function(eq){return shopMatches(eq,"weapon",qf,t[0]);}).length;
+      return '<button data-action="shopWeaponSub" data-sub="'+t[0]+'" type="button"'+(sub===t[0]?' class="active"':"")+'>'+t[1]+'（'+c+'）</button>';
+    }).join("")+'</div>':"";
   var qBtns=[[0,"全部品質"]].concat(QUALITY.map(function(q,i){return [i+1,"Q"+(i+1)+" "+q.name];}))
-    .map(function(t){return '<button data-action="shopQuality" data-q="'+t[0]+'" type="button"'+(qf===t[0]?' class="active"':"")+'>'+t[1]+'</button>';}).join("");
+    .map(function(t){
+      var c=p.inventory.filter(function(eq){return shopMatches(eq,filter,t[0],sub);}).length;
+      return '<button data-action="shopQuality" data-q="'+t[0]+'" type="button"'+(qf===t[0]?' class="active"':"")+'>'+t[1]+'（'+c+'）</button>';
+    }).join("");
   var cards=shown.map(function(eq){
     var price=shopSellPrice(state,eq);
     var checked=uiState.shopSelected&&uiState.shopSelected[eq.id];
-    var actions='<div class="market-extra"><label><input type="checkbox" data-shop-check="'+eq.id+'" '+(checked?"checked":"")+(eq.locked?" disabled":"")+'> 勾選批量出售'+(eq.locked?"（鎖定保護）":(eq.quality>=5?"（高品質需確認）":""))+'</label>'+
-      '<div class="muted">詞綴：'+esc(affText(eq))+'｜市集建議價 '+fmtNum(marketSuggestedPrice(state,eq))+' 魂米</div>'+
+    var actions='<div class="market-extra"><label class="shop-check"><input type="checkbox" data-shop-check="'+eq.id+'" '+(checked?"checked":"")+(eq.locked?" disabled":"")+'> '+(eq.locked?"已鎖定，不能勾選出售":"勾選這件出售")+'</label>'+
+      '<div class="muted">詞綴：'+esc(affText(eq))+'｜市集建議價 '+fmtNum(marketSuggestedPrice(state,eq))+' 魂米'+(eq.quality>=5?'｜<b>高品質：批量出售時需再按一次確認</b>':"")+'</div>'+
       '<div class="market-foot"><span class="market-price">收購 '+fmtNum(price)+' 魂米</span>'+
-      '<button data-action="sellToShop" data-id="'+eq.id+'" type="button"'+(eq.locked?' disabled title="已鎖定保護，先解除鎖定"':"")+'>'+(eq.locked?"已鎖定":"賣給商店")+'</button></div></div>';
+      '<button data-action="sellToShop" data-id="'+eq.id+'" type="button"'+(eq.locked?' disabled title="已鎖定保護，先解除鎖定"':"")+'>'+(eq.locked?"已鎖定":"只賣這件")+'</button></div></div>';
     return equipCardHtml(eq,eq.slot,actions,actions,"shopSell");
-  }).join("")||'<p class="muted">沒有符合篩選的背包裝備。</p>';
+  }).join("")||'<p class="muted">這個分類目前沒有裝備，換上面的分類看看。</p>';
   return '<h3>商店收購</h3>'+
-    '<p class="muted">立即成交、價格較低；想賣高價到市集自訂價上架。鎖定裝備不可賣，高品質批量出售需再確認。背包 '+p.inventory.length+'／'+bagCapacity(state)+' 格。</p>'+
-    '<div class="shop-toolbar" aria-label="商店收購篩選">'+slotBtns+'</div>'+
-    '<div class="shop-toolbar" aria-label="商店收購品質篩選">'+qBtns+'</div>'+
-    '<div class="shop-toolbar"><button data-action="shopSelectAll" type="button">勾選目前篩選（未鎖定 '+allSellable.length+' 件）</button>'+
-    '<button data-action="shopClearSel" type="button">清除勾選</button>'+
-    '<span class="total">已勾 '+selected.length+' 件，總額預覽 '+fmtNum(selTotal)+' 魂米</span>'+
-    '<button class="primary" data-action="shopBulkSell" type="button"'+(selected.length?"":" disabled")+'>'+(uiState.shopConfirm?"確認批量出售（含高品質）":"批量出售勾選")+'</button>'+
-    '<button data-action="shopSellAll" type="button"'+(allSellable.length?"":" disabled")+'>'+(uiState.shopConfirm?"確認全面出售目前篩選":"全面出售目前篩選")+'（'+fmtNum(allTotal)+' 魂米）</button></div>'+
-    '<div class="shop-sell-cards">'+cards+'</div>';
+    '<p class="muted">立即成交、價格較低；想賣高價到市集自訂價上架。背包 '+p.inventory.length+'／'+bagCapacity(state)+' 格。切換分類不會清掉已勾選。</p>'+
+    '<div class="shop-step"><h4>① 選分類（括號是件數）</h4>'+
+    '<div class="shop-toolbar" aria-label="商店收購部位篩選">'+slotBtns+'</div>'+subBtns+
+    '<div class="shop-toolbar" aria-label="商店收購品質篩選"><span><b>品質：</b></span>'+qBtns+'</div></div>'+
+    '<div class="shop-step"><h4>② 勾選要賣的（目前分類顯示 '+shown.length+' 件，其中可賣 '+allSellable.length+' 件）</h4>'+
+    '<div class="shop-toolbar"><button data-action="shopSelectAll" type="button">一鍵勾選目前分類（'+allSellable.length+' 件）</button>'+
+    '<button data-action="shopClearSel" type="button">清除全部勾選</button>'+
+    '<span class="muted">鎖定裝備不能勾選；高品質（Q5 以上）出售前會再確認一次。</span></div>'+
+    '<div class="shop-sell-cards">'+cards+'</div></div>'+
+    '<div class="shop-step"><h4>③ 看總額，再出售</h4>'+
+    '<div class="shop-total">已勾選 '+selectedAll.length+' 件，可賣 '+fmtNum(selTotal)+' 魂米</div>'+
+    '<div class="shop-toolbar"><button class="primary" data-action="shopBulkSell" type="button"'+(selectedAll.length?"":" disabled")+'>'+(uiState.shopConfirm?"確認出售已勾選（含高品質）":"出售已勾選的 "+selectedAll.length+" 件")+'（'+fmtNum(selTotal)+' 魂米）</button>'+
+    '<button data-action="shopSellAll" type="button"'+(allSellable.length?"":" disabled")+'>'+(uiState.shopConfirm?"確認全面出售目前分類":"全面出售目前分類")+'：'+allSellable.length+' 件（'+fmtNum(allTotal)+' 魂米）</button></div>'+
+    '<p class="muted">「出售已勾選」只賣你勾的；「全面出售目前分類」賣目前分類全部可賣裝備（不含鎖定），不用先勾選。</p></div>';
 }
 function storyHtml(){
   var flat=storyFlat(), cur=state.story?state.story.idx:0;
@@ -7596,7 +7646,7 @@ function renderGame(app){
         '<button data-action="unequipMate" data-id="'+n.id+'" data-slot="'+slot+'" type="button">卸下</button>':"")+'</div></div>';
     }).join("");
     var mateHpPct=clamp(n.hpPct===undefined?100:n.hpPct,0,100), mateExpPct=clamp((n.exp||0)/expNeed(n.level)*100,0,100);
-    return '<div class="party-member"><b class="q'+npcQualityOf(n)+'">'+esc(n.name)+'・'+ns.quality.name+'</b> Lv'+n.level+' '+STYLES[n.style].name+(n.joinAt&&state.worldTimeSec<n.joinAt?' <span class="tag">戰鬥中・約 '+Math.max(1,Math.ceil((n.joinAt-state.worldTimeSec)/60))+' 分鐘後加入</span>':"")+
+    return '<div class="party-member">'+fxSpan("npc:"+n.id)+'<b class="q'+npcQualityOf(n)+'">'+esc(n.name)+'・'+ns.quality.name+'</b> Lv'+n.level+' '+STYLES[n.style].name+(n.joinAt&&state.worldTimeSec<n.joinAt?' <span class="tag">戰鬥中・約 '+Math.max(1,Math.ceil((n.joinAt-state.worldTimeSec)/60))+' 分鐘後加入</span>':"")+
       '<div class="party-bars"><div class="party-bar-row"><span>生命</span><div class="bar hp"><i style="width:'+mateHpPct+'%"></i></div><b>'+Math.round(mateHpPct)+'%</b></div>'+
       '<div class="party-bar-row"><span>經驗</span><div class="bar exp"><i style="width:'+mateExpPct+'%"></i></div><b>'+fmtNum(n.exp||0)+'／'+fmtNum(expNeed(n.level))+'</b></div></div>'+
       '<span class="muted">攻 '+ns.atk+'・防 '+ns.def+'・戰力 '+ns.power+
@@ -7605,7 +7655,7 @@ function renderGame(app){
       '<details class="mate-detail" data-mate-id="'+n.id+'"'+(uiState.mateOpen[n.id]?" open":"")+'><summary>全部數據・裝備・手動換裝／強化</summary>'+mateStats+mateGear+
       '<p class="muted">強化最高 +'+CONFIG.enhanceMax+'，失敗降級不爆裝；強化限城鎮。自動換裝在系統設定勾選。</p></details></div>';
   }).join("")+(state.shadowParty||[]).map(function(sh){
-    return '<div class="party-member"><span class="tag">真人影子</span> <b>'+esc(sh.characterName)+'</b>（'+esc(sh.playerName)+'）Lv'+sh.level+
+    return '<div class="party-member">'+fxSpan("shadow:"+sh.characterName)+'<span class="tag">真人影子</span> <b>'+esc(sh.characterName)+'</b>（'+esc(sh.playerName)+'）Lv'+sh.level+
       '<div class="party-bars"><div class="party-bar-row"><span>生命</span><div class="bar hp"><i style="width:'+clamp(sh.hpPct===undefined?100:sh.hpPct,0,100)+'%"></i></div><b>'+Math.round(sh.hpPct===undefined?100:sh.hpPct)+'%</b></div></div>'+
       '<button data-action="removeShadow" data-source="'+esc(sh.sourceId)+'" type="button">移除</button></div>';
   }).join("");
@@ -8056,7 +8106,7 @@ var skillTree=ensureSkillTree(state);
   }
   else
     leftTabBody='<h3>隊伍（'+partySize(state)+'／'+(state.partyCap||6)+'）</h3>'+partyHtml;
-  var leftHtml='<section class="panel" id="secChar"><div class="char-fixed"><div class="char-level"><span class="lv">Lv'+p.level+'</span><span class="cname">'+esc(p.name)+'</span></div>'+
+  var leftHtml='<section class="panel" id="secChar"><div class="char-fixed">'+fxSpan("player")+'<div class="char-level"><span class="lv">Lv'+p.level+'</span><span class="cname">'+esc(p.name)+'</span></div>'+
     '<div class="muted">'+STYLES[p.style].name+'・'+p.floor+'F '+floorTheme(p.floor)+'・'+zoneName(p.zone)+
     (currentTitle(state)?'・稱號：'+esc(currentTitle(state).name):"")+'</div>'+
     '<div class="kv"><span>生命</span><b>'+fmtNum(Math.ceil(p.hp))+'／'+fmtNum(st.maxHp)+'</b></div><div class="bar hp"><i style="width:'+hpPct+'%"></i></div>'+
@@ -8711,15 +8761,16 @@ document.addEventListener("click",function(ev){
     var cc=document.getElementById("colCenter"); if(cc) cc.scrollTop=0;
     return;
   }
-  if(action==="shopFilter"){uiState.shopFilter=btn.getAttribute("data-slot");uiState.shopConfirm=false;render();return;}
+  if(action==="shopFilter"){uiState.shopFilter=btn.getAttribute("data-slot");if(uiState.shopFilter!=="weapon")uiState.shopWeaponSub="all";uiState.shopConfirm=false;render();return;}
+  if(action==="shopWeaponSub"){uiState.shopWeaponSub=btn.getAttribute("data-sub");uiState.shopConfirm=false;render();return;}
   if(action==="shopQuality"){uiState.shopQuality=parseInt(btn.getAttribute("data-q"),10)||0;uiState.shopConfirm=false;render();return;}
-  if(action==="shopSelectAll"){uiState.shopSelected={};state.player.inventory.forEach(function(eq){
-    if(!eq.locked&&(uiState.shopFilter==="all"||eq.slot===uiState.shopFilter||(uiState.shopFilter==="ring"&&eq.slot==="ring2"))&&(!uiState.shopQuality||eq.quality===uiState.shopQuality))uiState.shopSelected[eq.id]=true;});
+  if(action==="shopSelectAll"){if(!uiState.shopSelected)uiState.shopSelected={};state.player.inventory.forEach(function(eq){
+    if(!eq.locked&&shopMatches(eq,uiState.shopFilter||"all",uiState.shopQuality||0,uiState.shopWeaponSub||"all"))uiState.shopSelected[eq.id]=true;});
     uiState.shopConfirm=false;render();return;}
   if(action==="shopClearSel"){uiState.shopSelected={};uiState.shopConfirm=false;render();return;}
   if(action==="shopBulkSell"||action==="shopSellAll"){
     var ids=action==="shopBulkSell"?Object.keys(uiState.shopSelected||{}):
-      state.player.inventory.filter(function(eq){return !eq.locked&&(uiState.shopFilter==="all"||eq.slot===uiState.shopFilter||(uiState.shopFilter==="ring"&&eq.slot==="ring2"))&&(!uiState.shopQuality||eq.quality===uiState.shopQuality);}).map(function(eq){return eq.id;});
+      state.player.inventory.filter(function(eq){return !eq.locked&&shopMatches(eq,uiState.shopFilter||"all",uiState.shopQuality||0,uiState.shopWeaponSub||"all");}).map(function(eq){return eq.id;});
     var sr=sellItemsToShop(state,ids,uiState.shopConfirm);
     if(sr.needConfirm){uiState.shopConfirm=true;pushLog(state,sr.msg);}
     else if(sr.ok){uiState.shopSelected={};uiState.shopConfirm=false;uiState.eqSel=null;}
