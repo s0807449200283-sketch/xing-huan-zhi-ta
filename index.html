@@ -1305,7 +1305,7 @@ html[data-theme="bw"] .feed li .drop-name{color:var(--text)!important;text-decor
 </head>
 <body>
 <header>
-  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v6.14.2（1–100F）</span></div>
+  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v6.14.3（1–100F）</span></div>
   <div id="topStatus" class="top-status" aria-live="polite"></div>
   <div class="row">
     <span id="clock" class="tag"></span>
@@ -6298,7 +6298,7 @@ var SupabaseAdapter={
         players:self.summaries(r&&r.players)};
     }).catch(function(e){
       if(e&&/invalid invite/i.test(e.message||""))
-        throw new Error("邀請碼不正確：只輸入最後 8 碼，英文字母大小寫必須完全相同。");
+        throw new Error("邀請碼不正確：請輸入完整 12 碼，英文字母大小寫必須完全相同。");
       throw e;
     });
   },
@@ -6671,7 +6671,7 @@ function serverHtml(){
     '未登入時單機照常，存檔在本機。私服已建好在雲端（Supabase），有網頁就能玩，你的電腦不用一直開著；換電腦／手機開同一網頁、輸入自己的邀請碼即可接續。自架 server/ 只是進階選項，不是必要條件。</p>'+'<div class="group"><h3>同步選邊是什麼？</h3><p class="muted">雲端版＝私服存檔（登入邀請碼後上傳的那份，5 人共享世界、各自角色存檔）；本機版＝這台瀏覽器裡的單機存檔。已設定雲端同步為準：登入時雲端較新會直接自動載入雲端存檔，之後進度自動同步上雲端（5 人真人同一世界、各自角色），你的電腦關機沒差。手動按鈕仍保留給特殊情況：載入雲端＝以私服存檔取代本機；以本機覆蓋雲端＝以這台的進度取代私服存檔（請謹慎，會洗掉雲端進度）。</p></div>';
   if(!loggedIn){
     return '<div class="server-page">'+head+
-      '<p><label>邀請碼（只輸入後 8 碼，不要輸入固定前綴） <input id="serverInvite" type="'+(uiState.inviteVisible?"text":"password")+'" maxlength="8" placeholder="只輸入後 8 碼" autocomplete="off" autocapitalize="none" spellcheck="false"></label> <button data-action="toggleInvite" type="button">'+(uiState.inviteVisible?"隱藏":"顯示")+'</button></p><p class="muted">邀請碼呈現格式是固定前綴＋8 碼；登入只打後面 8 碼，英文字母大小寫必須完全相同，連同前綴整串輸入會失敗。同一邀請碼不要同時在兩台裝置玩；若偵測到雲端已被另一台更新，自動同步會停住並警告，請選載入雲端或以本機覆蓋。</p>'+
+      '<p><label>邀請碼（輸入完整 12 碼） <input id="serverInvite" type="'+(uiState.inviteVisible?"text":"password")+'" maxlength="12" placeholder="輸入完整 12 碼" autocomplete="off" autocapitalize="none" spellcheck="false"></label> <button data-action="toggleInvite" type="button">'+(uiState.inviteVisible?"隱藏":"顯示")+'</button></p><p class="muted">邀請碼是完整 12 碼，整串輸入，英文字母大小寫必須完全相同。同一邀請碼不要同時在兩台裝置玩；若偵測到雲端已被另一台更新，自動同步會停住並警告，請選載入雲端或以本機覆蓋。</p>'+
       '<div class="row"><button class="primary" data-action="serverLogin" type="button"'+
       (uiState.serverBusy?" disabled":"")+'>登入私服</button></div>'+
       (uiState.serverStatus?'<p>'+esc(uiState.serverStatus)+'</p>':"")+worldHtml+playersHtml+'</div>';
@@ -8783,8 +8783,8 @@ function checkImmediateSync(){
 function doServerLogin(invite,auto){
   if(uiState.serverBusy) return;
   invite=String(invite||"").trim();
-  if(!invite){ uiState.serverStatus="請輸入邀請碼後 8 碼。"; render(); return; }
-  if(invite.length!==8){ uiState.serverStatus="邀請碼只輸入後 8 碼，不要連同固定前綴整串輸入（目前輸入 "+invite.length+" 碼）。"; render(); return; }
+  if(!invite){ uiState.serverStatus="請輸入完整 12 碼邀請碼。"; render(); return; }
+  if(invite.length!==12){ uiState.serverStatus="邀請碼要輸入完整 12 碼（目前輸入 "+invite.length+" 碼）。"; render(); return; }
   uiState.serverBusy=true;
   uiState.serverStatus=auto?"以記住的邀請碼自動登入中……":"連線中……";
   if(!auto) render();
