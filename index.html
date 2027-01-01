@@ -1305,7 +1305,7 @@ html[data-theme="bw"] .feed li .drop-name{color:var(--text)!important;text-decor
 </head>
 <body>
 <header>
-  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v6.12（1–100F）</span></div>
+  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v6.13（1–100F）</span></div>
   <div id="topStatus" class="top-status" aria-live="polite"></div>
   <div class="row">
     <span id="clock" class="tag"></span>
@@ -3400,6 +3400,9 @@ function pendingMembers(state){
   return (state.party||[]).map(function(id){return npcById(state,id);})
     .filter(function(n){return n&&n.alive&&!npcJoined(state,n);});
 }
+/* esc 必須在引擎層定義：fxSpan 在引擎層，渲染層的 function 宣告在 strict mode 是區塊作用域，
+   v6.12 因此只要有戰鬥浮字 render 就 throw、畫面鎖死在舊 DOM（導航無反應）。 */
+function esc(s){return String(s).replace(/[&<>\"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function addCombatFx(state,key,text,kind){
   if(!Array.isArray(state.combatFx)) state.combatFx=[];
   state.combatFx=state.combatFx.filter(function(f){return state.worldTimeSec-f.t<4;});
@@ -6246,7 +6249,6 @@ var state=null;
 var uiState={infoTab:"chat",leftTab:"party",centerTab:"town",page:"action",manualTab:"boss",plazaTab:"progress",equipTab:"bag",settingsTab:"automation",equipSlotFilter:"all",weaponSubFilter:"all",floorPickerOpen:false,floorChapter:0,equipQuality:0,lastPointerAt:0,open:{town:true,equip:true},logExpanded:false,serverStatus:"",serverWorld:null,serverPlayers:null,serverBusy:false,bossReplay:null,shopFilter:"all",shopWeaponSub:"all",shopQuality:0,shopSelected:{},shopConfirm:false,localSavedMs:0,syncDirty:false,
   chatChannel:"world",gemUseOpen:false,gemUse:null,skillShowAll:false,codexQuery:"",codexFilter:"all",syncHash:"",syncLastMs:0,syncInFlight:false,syncHold:false,syncPendingImmediate:false,lastPortal:1,lastDeadSig:"",lastImportantDropSeq:0,formDrafts:{},drawerOpen:false,pendingOpen:false,skillAxis:null,listLimits:{},listQuery:{},equipSort:"power",equipReplaceOnly:false,deleteArmed:false,groupPage:{},survivalOpen:false,storyModalOpen:false,storyModalIdx:-1,storyModalClosedIdx:-1,storyReviewOpen:false,mateOpen:{},statDetailOpen:false,eqSel:null,codexChapterOpen:{},localPaused:null,arenaMode:"duel",arenaLineup:[],arenaReplay:null,arenaAuto:false,recruitMsg:"",lastScrollAt:0,scrollPos:{}};
 var INVITE_KEY="xing_huan_zhi_ta_invite";
-function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function save(){ if(state){state.lastSeenMs=Date.now(); Storage.save(state); uiState.localSavedMs=Date.now(); if(SupabaseAdapter.inviteCode&&stateFingerprint(state)!==uiState.syncHash) uiState.syncDirty=true;} }
 function isPaused(){return uiState.localPaused!==null?!!uiState.localPaused:!!(state&&state.settings&&state.settings.paused);}
 function applyLocalPause(){if(state&&state.settings&&uiState.localPaused!==null)state.settings.paused=!!uiState.localPaused;return isPaused();}
@@ -6311,7 +6313,15 @@ function render(){
   document.querySelectorAll("[data-scroll-key]").forEach(function(el){nestedScrolls[el.getAttribute("data-scroll-key")]={top:el.scrollTop,left:el.scrollLeft};});
   var treeScrolls={};
   document.querySelectorAll(".skill-branch-wrap[data-axis]").forEach(function(el){treeScrolls[el.getAttribute("data-axis")]=el.scrollLeft;});
-  renderMain();
+  try{ renderMain(); uiState._renderError=null; }
+  catch(e){ /* 防護：單頁 render 出錯不可鎖死導航；錯誤可見顯示並記錄，下一秒 tick 會再試 */
+    uiState._renderError=String(e&&e.message||e);
+    if(window.console) console.error("render error",e);
+    var _te=document.getElementById("topStatus");
+    if(_te) _te.innerHTML='<span class="top-chip sync-warn">畫面更新出錯（已記錄，可切換分頁或重新整理）：'+esc(uiState._renderError)+'</span>';
+    if(state&&state.log&&uiState._renderErrorLogged!==uiState._renderError){uiState._renderErrorLogged=uiState._renderError;pushLog(state,"畫面更新出錯："+uiState._renderError);}
+    return;
+  }
   var restoreScrolls=function(){
     Object.keys(colScrolls).forEach(function(id){var el=document.getElementById(id);if(el)el.scrollTop=(samePage||id!=="colCenter")?colScrolls[id]:0;});
     if(samePage)document.querySelectorAll("[data-scroll-key]").forEach(function(el){var v=nestedScrolls[el.getAttribute("data-scroll-key")];if(v){el.scrollTop=v.top;el.scrollLeft=v.left;}});
