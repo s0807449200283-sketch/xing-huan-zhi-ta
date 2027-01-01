@@ -1302,7 +1302,7 @@ html[data-theme="bw"] .feed li .drop-name{color:var(--text)!important;text-decor
 .skill-slot.active-cast{outline:2px solid #f59e0b}
 .log-important{font-weight:700}
 
-/* v6.15 三批：文字不截斷/不遮擋、裝備同一模板、每頁首屏、欄寬與空白修正（固定錨點不動） */
+/* v6.15.1 三批：文字不截斷/不遮擋、裝備同一模板、每頁首屏、欄寬與空白修正（固定錨點不動） */
 .first-three{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:4px 0 8px}
 .first-three .ft{min-width:0;padding:6px 8px}.first-three .ft b{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.45}
 .compact-status{display:none!important}
@@ -1348,7 +1348,7 @@ ul.feed li,.chat-msg,.event-inbox .ev{white-space:normal;overflow-wrap:anywhere;
 </head>
 <body>
 <header>
-  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v6.15（1–100F）</span></div>
+  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v6.15.1（1–100F）</span></div>
   <div id="topStatus" class="top-status" aria-live="polite"></div>
   <div class="row">
     <span id="clock" class="tag"></span>
@@ -1374,7 +1374,7 @@ ul.feed li,.chat-msg,.event-inbox .ev{white-space:normal;overflow-wrap:anywhere;
 
 /* ---------- 資料表（名稱對齊文字遊戲設計資料：7 流派／14 技能／49 詞綴／100 層／784 裝備名） ---------- */
 var CONFIG = {
-  schemaVersion: 20,
+  schemaVersion: 21,
   maxFloorPrototype: 100,       // v0.3 開放完整 1–100F
   customNpcCost: 30000,         // 自訂 NPC 隊友登錄費（我方補入設定）
   maxFloorDesign: 100,
@@ -1782,7 +1782,7 @@ var TREATS = [
   {name:"粗茶淡飯", costPerLevel:360, rate:0.12},
   {name:"家常好菜", costPerLevel:950, rate:0.28},
   {name:"星環大餐", costPerLevel:2600, rate:0.48}
-]; /* v6.15 招募只留成功率懲罰：請客價降至約四成，失敗很少跑掉 */
+]; /* v6.15.1 招募只留成功率懲罰：請客價降至約四成，失敗很少跑掉 */
 
 var LIFE_SKILLS = {
   gather:{name:"採集", cycleSec:60, desc:"採集曙草與星紋木"},
@@ -2280,7 +2280,7 @@ function bossCombatEstimate(state,floor){
   var p=state.player,set=ensureSettings(state.settings),st=playerStats(state),blv=bossLevel(floor);
   var members=joinedMembers(state),priests=members.filter(function(n){return n.style==="priest";}).length;
   var joined=1+members.length+(state.shadowParty||[]).length;
-  var guards=joined>=12?2:joined>=8?1:0; /* v6.15 護衛依實際到場人數，不依隊伍上限 */
+  var guards=joined>=12?2:joined>=8?1:0; /* v6.15.1 護衛依實際到場人數，不依隊伍上限 */
   var scale=1+(joined-1)*0.12,atkScale=1+(joined-1)*0.07;
   var bossHp=(900+blv*260)*scale,guardHpEach=300+blv*80,summonHp=(200+blv*60)*scale; /* 援軍70%血量觸發，估算計入但另列 */
   var totalHp=bossHp+guards*guardHpEach+summonHp;
@@ -3308,10 +3308,10 @@ function encounterCapFor(stateOrCap,level){
   return clamp(cap,1,16);
 }
 function partyYieldMult(state){var extra=Math.max(0,teammateCount(state));
-  return 1/(1+extra*0.09);} /* v6.15 隊伍收益遞減：人多打得快，但每隻經驗/魂米被全隊分攤 */
+  return 1/(1+extra*0.09);} /* v6.15.1 隊伍收益遞減：人多打得快，但每隻經驗/魂米被全隊分攤 */
 function partyDamageWeight(index){return Math.pow(0.90,Math.max(0,index||0));} /* 第2名隊員起輸出遞減 */
 function encounterStrengthMult(state){var actual=1+teammateCount(state),extra=actual-1;
-  return {hp:1+1.6*(1-Math.exp(-extra/6)), atk:1+0.9*(1-Math.exp(-extra/7)), actual:actual,yieldMult:partyYieldMult(state)};} /* v6.15 怪物血量/攻擊有效抵銷人數 */
+  return {hp:1+1.6*(1-Math.exp(-extra/6)), atk:1+0.9*(1-Math.exp(-extra/7)), actual:actual,yieldMult:partyYieldMult(state)};} /* v6.15.1 怪物血量/攻擊有效抵銷人數 */
 function checkPartyCap(state){
   var cap=partyCapFor(state.portalFloor);
   if(cap>(state.partyCap||0)){
@@ -3339,7 +3339,7 @@ function recruitRate(state,n,tierIdx){
   return clamp(treat.rate-qualityPenalty-levelPenalty+affectionBonus,0.03,0.65);
 }
 function recruitRunawayRate(n,tierIdx){
-  /* v6.15 失敗主要累積好感；跑掉只剩小機率（約1–8%），不再和價格/成功率三重懲罰 */
+  /* v6.15.1 失敗主要累積好感；跑掉只剩小機率（約1–8%），不再和價格/成功率三重懲罰 */
   return clamp(0.035+npcQualityOf(n)*0.012-(tierIdx||0)*0.015-Math.min(0.025,((n&&n.affection)||0)*0.001),0.01,0.08);
 }
 function ensureNpcQuality(n){ if(n&&n.quality===undefined) n.quality=npcQualityOf(n); if(n&&n.potions===undefined) n.potions=10; return n; }
@@ -3464,7 +3464,7 @@ function newWorld(seed){
     chatMessages: [], honors: {}, sharedArenaRatings: {}, expLog: [],
     achievements: defaultAchievements(), codex: defaultCodex(), ledger: [],
     autoSell: defaultAutoSell(), capacity: defaultCapacity(), missedLoot: [], claimedRewards: {}, bossCooldownUntil: {}, majorEvents: [], combatFx: [],
-    server: defaultServerInfo(), pendingNewcomers: [], population: {deaths:0, arrivals:0},
+    server: defaultServerInfo(), pendingNewcomers: [], population: {deaths:0, arrivals:0}, partyLedger:{ids:[],members:[],updatedAt:0,reason:"new"},
     stats: {kills:0, deaths:0, firstKills:0}
   };
   for(var i=0;i<CONFIG.npcTotal;i++){ state.npcs.push(makeNpc(state, state.nextNpcId++)); }
@@ -3494,8 +3494,114 @@ function ensureMajorEvents(state){ if(!Array.isArray(state.majorEvents)) state.m
 function pushMajorEvent(state,kind,text){
   var ev={t:state.worldTimeSec,kind:kind||"info",text:text};
   ensureMajorEvents(state).unshift(ev);
-  if(state.majorEvents.length>120) state.majorEvents.length=120;
+  /* v6.15.1.1 死亡/招募/同步保護事件不可被一般事件擠掉；只裁切非保護事件。 */
+  var protectedKinds={death:1,recruit:1,sync:1,party:1};
+  var kept=[],ordinary=0;
+  state.majorEvents.forEach(function(e){
+    if(protectedKinds[e.kind]) kept.push(e);
+    else if(ordinary<80){kept.push(e);ordinary++;}
+  });
+  state.majorEvents=kept.slice(0,240);
   return ev;
+}
+function partySnapshot(state){
+  return (state.party||[]).map(function(id){
+    var n=(state.npcs||[]).filter(function(x){return x.id===id;})[0];
+    return n?{id:n.id,name:n.name,level:n.level,style:n.style,quality:npcQualityOf(n),joinAt:n.joinAt||0}: {id:id,missing:true};
+  });
+}
+function syncPartyLedger(state,reason){
+  state.partyLedger={ids:(state.party||[]).slice(),members:partySnapshot(state),
+    updatedAt:state.worldTimeSec||0,reason:reason||"sync"};
+  return state.partyLedger;
+}
+function hasPartyDeathEvent(state,n){
+  return ensureMajorEvents(state).some(function(e){
+    return e.kind==="death"&&e.text.indexOf(n.name)>=0;
+  })||(state.deathList||[]).some(function(d){return d.name===n.name&&d.level===n.level;});
+}
+/* v6.15.1.1 隊伍完整性守衛：修復重複ID/旗標不一致；帳本成員若無死亡紀錄不得消失。 */
+function reconcilePartyIntegrity(state,reason){
+  if(!state||!Array.isArray(state.npcs)) return {repaired:0,restored:0};
+  if(!Array.isArray(state.party)) state.party=[];
+  ensureMajorEvents(state);
+  var repaired=0,restored=0,seen={},maxId=state.nextNpcId||1;
+  state.npcs.forEach(function(n){if(n.id>=maxId)maxId=n.id+1;});
+  state.npcs.forEach(function(n){
+    if(seen[n.id]){
+      var oldId=n.id;n.id=maxId++;repaired++;
+      if(n.party&&state.party.indexOf(n.id)<0)state.party.push(n.id);
+      pushMajorEvent(state,"party","隊伍完整性修復：發現重複 NPC ID "+oldId+"（"+n.name+"），已改為唯一 ID "+n.id+"，未移除任何隊員。");
+    }
+    seen[n.id]=true;
+  });
+  state.nextNpcId=Math.max(state.nextNpcId||1,maxId);
+  var ledger=state.partyLedger&&Array.isArray(state.partyLedger.members)?state.partyLedger.members:[];
+  ledger.forEach(function(m){
+    if(!m||m.missing)return;
+    var n=state.npcs.filter(function(x){return x.id===m.id;})[0];
+    if(!n){
+      n={id:m.id,name:m.name,level:m.level||1,style:m.style||"swordsman",quality:m.quality||0,
+        floor:state.player?state.player.floor:1,role:"休息",alive:true,party:true,potions:10,hpPct:100,exp:0,joinAt:m.joinAt||0};
+      state.npcs.push(n);restored++;
+      pushMajorEvent(state,"party","隊伍完整性修復："+m.name+" 的 NPC 資料遺失且無死亡紀錄，已依隊伍帳本還原，未讓隊員莫名消失。");
+    }else if(!n.alive&&!hasPartyDeathEvent(state,n)){
+      n.alive=true;n.hpPct=Math.max(1,n.hpPct||1);restored++;
+      pushMajorEvent(state,"party","隊伍完整性修復："+n.name+" 被標記死亡但無死亡事件／訃聞，已還原為存活；隊員只能因生命歸零戰死。");
+    }
+    if(n.alive){
+      if(!n.party){n.party=true;repaired++;}
+      if(state.party.indexOf(n.id)<0){state.party.push(n.id);restored++;
+        pushMajorEvent(state,"party","隊伍完整性修復："+n.name+" 無死亡紀錄卻不在隊伍名單，已自動歸隊。");}
+    }
+  });
+  var uniq=[];
+  state.party.forEach(function(id){
+    var n=state.npcs.filter(function(x){return x.id===id;})[0];
+    if(!n){
+      pushMajorEvent(state,"party","隊伍完整性警告：隊伍名單有不存在的 NPC ID "+id+"，已保留帳本待查，未靜默刪除紀錄。");
+      return;
+    }
+    if(uniq.indexOf(id)<0)uniq.push(id);
+    if(n.alive&&!n.party){n.party=true;repaired++;}
+  });
+  state.party=uniq;
+  state.npcs.forEach(function(n){
+    if(n.alive&&n.party&&state.party.indexOf(n.id)<0){
+      state.party.push(n.id);restored++;
+      pushMajorEvent(state,"party","隊伍完整性修復："+n.name+" 標記為隊員但名單遺漏，已自動歸隊。");
+    }
+  });
+  syncPartyLedger(state,reason||"reconcile");
+  return {repaired:repaired,restored:restored,party:(state.party||[]).slice()};
+}
+function removePartyMember(state,n,reason,explicit){
+  if(!state||!n)return false;
+  if(!explicit&&n.alive){
+    pushMajorEvent(state,"party","已阻止隊員莫名移除："+n.name+" 仍存活（生命 "+Math.round(n.hpPct===undefined?100:n.hpPct)+"%），原因「"+reason+"」不成立；隊員只能戰死或由玩家明確離隊。");
+    reconcilePartyIntegrity(state,"blocked-remove");
+    return false;
+  }
+  n.party=false;
+  state.party=(state.party||[]).filter(function(id){return id!==n.id;});
+  syncPartyLedger(state,reason||"remove");
+  return true;
+}
+function chooseCloudSave(local,cloud,cloudMs){
+  if(!cloud||!cloud.player)return {adopt:false,hold:false,reason:"cloud-empty"};
+  if(!local||!local.player)return {adopt:true,hold:false,reason:"local-empty"};
+  var localParty=(local.party||[]),cloudParty=(cloud.party||[]);
+  var missing=localParty.filter(function(id){return cloudParty.indexOf(id)<0;});
+  var localMs=local.lastSeenMs||0,lastSync=local.server&&local.server.lastSyncMs||0;
+  if(missing.length&&localMs>lastSync+1000){
+    return {adopt:false,hold:true,missingParty:missing,
+      reason:"本機隊伍比雲端多 "+missing.length+" 人且本機有未同步進度，已保留本機，避免雲端舊隊伍覆蓋。"};
+  }
+  if(localMs>cloudMs+5000&&missing.length){
+    return {adopt:false,hold:true,missingParty:missing,
+      reason:"本機存檔較新且隊伍較完整，已保留本機，未用雲端覆蓋。"};
+  }
+  return {adopt:cloudMs>lastSync+5000,hold:false,reason:"cloud-newer"};
 }
 function joinedMembers(state){
   return (state.party||[]).map(function(id){return npcById(state,id);})
@@ -3543,7 +3649,7 @@ function priestTurn(state,context,lines){
   lines=lines||[];var events=[];var p=state.player;if(!p)return events;
   joinedMembers(state).filter(function(n){return n.style==="priest";}).forEach(function(pr){
     var ns=npcStats(pr,state),st=playerStats(state),pPct=st.maxHp?p.hp/st.maxHp*100:100;
-    var healPct=clamp(3.5+(ns.healPct||0)*100+pr.level*0.035,3.5,10); /* v6.15 祭司治療不再把藥水消耗壓到長期0 */
+    var healPct=clamp(3.5+(ns.healPct||0)*100+pr.level*0.035,3.5,10); /* v6.15.1 祭司治療不再把藥水消耗壓到長期0 */
     var targets=joinedMembers(state).filter(function(n){return (n.hpPct===undefined?100:n.hpPct)<92;})
       .map(function(n){return {kind:"npc",n:n,pct:n.hpPct===undefined?100:n.hpPct};});
     if(pPct<92)targets.push({kind:"player",pct:pPct});
@@ -3635,7 +3741,7 @@ function isSetPieceProtected(state,eq){
   return ch>=2||q>=2;
 }
 /* 掉落分配順序：主角→隊員（依職業/定位/實際提升）→之後才允許販售/清包 */
-function autoEquipGainThreshold(currentValue){return Math.max(8,Math.abs(currentValue||0)*0.04);} /* v6.15 最小提升門檻：至少+8且約+4% */
+function autoEquipGainThreshold(currentValue){return Math.max(8,Math.abs(currentValue||0)*0.04);} /* v6.15.1 最小提升門檻：至少+8且約+4% */
 function allocateEquipment(state,only){
   var p=state.player; if(!p) return {self:0,party:0,lines:[],changes:[]};
   var set=ensureSettings(state.settings), lines=[], selfChanged=0, partyChanged=0, guard=0, changes=[];
@@ -3664,7 +3770,7 @@ function allocateEquipment(state,only){
       selfChanged++; markCooldown("self:"+best.eq.slot);
       var line="自動換裝："+p.name+" 換上「"+best.eq.name+"」（"+SLOT_LABELS[best.eq.slot]+"・"+best.eq.quality+"階，提升約 "+Math.round(best.gain)+"）"+(old?"，換下「"+old.name+"」再分配隊員":"")+"。";
       lines.push(line); changes.push({gain:best.gain,text:line}); pushLog(state,line,{quality:best.eq.quality,dropName:best.eq.name});
-      /* v6.15 自動換裝不進重大事件匣；離線摘要只取最佳3件 */
+      /* v6.15.1 自動換裝不進重大事件匣；離線摘要只取最佳3件 */
     }
   }
   if(set.autoEquipParty&&only!=="self"){
@@ -4111,7 +4217,7 @@ function playerStats(state){
   var partyAtk = 0, partyIdx=0;
   state.party.forEach(function(id){
     var n = npcById(state,id);
-    if(n && n.alive && npcJoined(state,n)) partyAtk += Math.round(npcStats(n,state).atk*0.25*partyDamageWeight(partyIdx++)); /* v6.15 隊友貢獻遞減 */
+    if(n && n.alive && npcJoined(state,n)) partyAtk += Math.round(npcStats(n,state).atk*0.25*partyDamageWeight(partyIdx++)); /* v6.15.1 隊友貢獻遞減 */
   });
   (state.shadowParty||[]).forEach(function(sh){ partyAtk += Math.round(shadowAtk(sh)*partyDamageWeight(partyIdx++)); });
   if(state.supportBuff&&state.supportBuff.kind==="break"&&state.worldTimeSec<state.supportBuff.untilSec) partyAtk*=1+(state.supportBuff.breakPct||0);
@@ -4139,7 +4245,7 @@ function npcById(state,id){
 }
 function gainExp(state,amount){
   var p=state.player; if(!p) return;
-  var bonus = 1 + 0.18*(1-Math.exp(-teammateCount(state)/4)) + playerStats(state).expPct; /* v6.15 經驗加成遞減封頂約+18% */
+  var bonus = 1 + 0.18*(1-Math.exp(-teammateCount(state)/4)) + playerStats(state).expPct; /* v6.15.1 經驗加成遞減封頂約+18% */
   if(state.life&&state.life.buff&&state.worldTimeSec<state.life.buff.untilSec) bonus+=state.life.buff.expPct;
   var gained=Math.round(amount*bonus);
   p.exp += gained;
@@ -5094,8 +5200,69 @@ function processNewcomers(state){
   });
   return arrived;
 }
+/* v6.15.1 最高品質完整隊伍：主角劍士 + 盾衛/祭司/法師/弓手/刺客，5名傳說。
+   只改被選中的5名NPC與party名單，不動主角、金錢、背包、樓層、劇情。 */
+function legendaryPartyPlan(state){
+  var lv=state&&state.player?state.player.level:68;
+  return [
+    {style:"shield",role:"主坦／全隊護盾",skill:"盾牆",gear:"盾牌+頭盔優先，詞綴防禦/生命/護盾",potions:10},
+    {style:"priest",role:"主治療／聖光輸出",skill:"群體治療",gear:"祈杖優先，詞綴治療/護盾/生命",potions:10},
+    {style:"mage",role:"範圍爆發",skill:"火焰爆發",gear:"法杖優先，詞綴攻擊/技能/暴擊傷害",potions:10},
+    {style:"archer",role:"穩定遠程／雙目標",skill:"連珠箭",gear:"弓優先，詞綴攻擊/暴擊/首領傷害",potions:10},
+    {style:"assassin",role:"單體斬殺",skill:"背刺",gear:"匕首優先，詞綴暴擊/暴擊傷害/攻擊",potions:10}
+  ].map(function(x){x.level=lv;x.quality=4;x.qualityName="傳說";x.qualityMult=1.5;return x;});
+}
+function bestLegendaryEquipment(state,n){
+  var floor=clamp(Math.ceil((n.level||68)/2),1,100),eq={};
+  SLOTS.forEach(function(slot){
+    if(slot==="shield"&&n.style!=="shield"){eq[slot]=null;return;}
+    var best=null;
+    for(var i=0;i<24;i++){
+      var cand=makeEquipment(state,slot,floor,{quality:7,style:n.style,boss:true});
+      cand.enhance=CONFIG.enhanceMax;
+      if(!best||equipValueFor(state,cand,n.style,eq)>equipValueFor(state,best,n.style,eq))best=cand;
+    }
+    eq[slot]=best;
+  });
+  return eq;
+}
+function applyLegendaryParty(state){
+  if(!state||!state.player)return {ok:false,msg:"尚無主角，不能套用隊伍配置。"};
+  reconcilePartyIntegrity(state,"before-legendary-party");
+  var before=partySnapshot(state);
+  var pool=state.npcs.filter(function(n){return n.alive&&n.role!=="攻略組";})
+    .sort(function(a,b){
+      var ap=state.party.indexOf(a.id)>=0?1:0,bp=state.party.indexOf(b.id)>=0?1:0;
+      return bp-ap||npcQualityOf(b)-npcQualityOf(a)||b.level-a.level;
+    });
+  if(pool.length<5)return {ok:false,msg:"可用NPC不足5名，未套用。"};
+  var plan=legendaryPartyPlan(state),chosen=pool.slice(0,5),chosenIds=chosen.map(function(n){return n.id;});
+  state.npcs.forEach(function(n){if(n.party&&chosenIds.indexOf(n.id)<0)n.party=false;});
+  chosen.forEach(function(n,i){
+    var cfg=plan[i];
+    n.style=cfg.style;n.level=cfg.level;n.quality=4;n.exp=0;n.alive=true;n.party=true;
+    n.role="休息";n.floor=state.player.floor;n.hpPct=100;n.shieldPct=0;n.potions=10;n.joinAt=0;
+    n.affection=Math.max(n.affection||0,30);n.equipment=bestLegendaryEquipment(state,n);
+    n.skillReadyAt=state.worldTimeSec;
+  });
+  state.party=chosenIds.slice();
+  state.candidates=(state.candidates||[]).filter(function(id){return chosenIds.indexOf(id)<0;});
+  syncPartyLedger(state,"legendary-party-applied");
+  pushMajorEvent(state,"party","最高品質完整隊伍已套用："+chosen.map(function(n){return n.name+"（傳說 Lv"+n.level+" "+STYLES[n.style].name+"）";}).join("、")+"。原隊伍："+(before.map(function(m){return m.name;}).join("、")||"無")+"；主角與其他進度未改。");
+  return {ok:true,msg:"傳說隊伍已套用",members:chosen.map(function(n){
+    var st=npcStats(n,state);return {id:n.id,name:n.name,style:n.style,level:n.level,quality:"傳說",
+      hp:st.hp,atk:st.atk,def:st.def,power:st.power,gearScore:st.gearScore,potions:n.potions,
+      skill:teamSkillFor(n).name,equipment:SLOTS.map(function(slot){var eq=n.equipment[slot];
+        return eq?{slot:slot,name:eq.name,sub:eq.sub,quality:eq.quality,enhance:eq.enhance,power:Math.round(equipScore(eq))}:null;}).filter(Boolean)};
+  })};
+}
 function killNpc(state,n,cause){
-  if(!n||!n.alive) return;
+  if(!n||!n.alive) return false;
+  if(n.party&&(n.hpPct===undefined||n.hpPct>0)){
+    pushMajorEvent(state,"party","已阻止隊員莫名死亡："+n.name+" 生命仍有 "+Math.round(n.hpPct===undefined?100:n.hpPct)+"%，不能被「"+cause+"」移除；隊員只能生命歸零戰死。");
+    reconcilePartyIntegrity(state,"blocked-kill");
+    return false;
+  }
   ensurePopulation(state);
   var wasRaid=n.role==="攻略組"; var wasParty=!!n.party;
   n.alive=false; n.party=false;
@@ -5106,6 +5273,7 @@ function killNpc(state,n,cause){
   state.population.deaths++;
   pushNews(state,"【訃聞】"+n.name+"（Lv"+n.level+"・"+n.role+"）"+cause+"。");
   if(wasParty) pushMajorEvent(state,"death","隊員死亡："+n.name+"（Lv"+n.level+"）"+cause+"。");
+  syncPartyLedger(state,wasParty?"teammate-death":"npc-death");
   /* 補入不瞬間：6–18 小時後新登塔者 Lv1–3 從 1F 抵達，期間存活 <140、招募池變小 */
   var delayH=randInt(state,6,18);
   state.pendingNewcomers.push({arriveAt:state.worldTimeSec+delayH*3600,delayH:delayH,replacesRole:n.role});
@@ -5141,8 +5309,11 @@ function killPlayer(state,cause){
   if(state.deathList.length>60) state.deathList.length=60;
   pushNews(state,"【訃聞】登塔者 "+p.name+"（Lv"+p.level+"）"+cause+"。真死刪角，繼承者需親自抽籤確認遺產。");
   checkTitles(state);
+  var disbandNames=state.party.map(function(id){var n=npcById(state,id);return n?n.name:"ID"+id;});
   state.party.forEach(function(id){ var n=npcById(state,id); if(n) n.party=false; });
   state.party=[]; state.shadowParty=[];
+  if(disbandNames.length)pushMajorEvent(state,"party","主角真死，隊伍解散（非隊員死亡）："+disbandNames.join("、")+"。繼承者需重新招募。");
+  syncPartyLedger(state,"player-death");
   state.player=null;
 }
 function confirmInheritanceDraw(state){
@@ -5317,7 +5488,7 @@ function recruit(state,npcId,tierIdx){
   if(rand(state)<rate){
     n.party=true; n.affection=0; if(typeof n.exp!=="number")n.exp=0; ensureNpcQuality(n); ensureNpcEquipment(state,n); if(n.potions===undefined||n.potions<10) n.potions=10; state.party.push(n.id);
     var joinDelay=recruitJoinDelaySec(state,n); n.joinAt=joinDelay?state.worldTimeSec+joinDelay:0;
-    state.quests.counters.recruits++; ensureWeekly(state).social++;
+    state.quests.counters.recruits++; ensureWeekly(state).social++; syncPartyLedger(state,"recruit");
     if(joinDelay){pushLog(state,"招募成功："+n.name+"（Lv"+n.level+"）戰鬥中，約 "+Math.ceil(joinDelay/60)+" 分鐘後加入隊伍。");pushMajorEvent(state,"recruit","招募成功："+n.name+" 趕來中，約 "+Math.ceil(joinDelay/60)+" 分鐘到場。");}
     else{pushLog(state,"招募成功："+n.name+"（Lv"+n.level+"）加入隊伍！");pushNews(state,n.name+" 加入了 "+p.name+" 的隊伍。");pushMajorEvent(state,"recruit","招募成功："+n.name+"（Lv"+n.level+"）加入隊伍。");}
     refreshCandidates(state);
@@ -5715,7 +5886,7 @@ function stepWorld(state,step){
   if(state.candidateRefreshAt===undefined) state.candidateRefreshAt=state.worldTimeSec+12*3600;
   if(state.worldTimeSec>=state.candidateRefreshAt){ refreshCandidates(state);
     pushLog(state,"招募名單已自動刷新（每12小時一次）。"); }
-  (state.party||[]).forEach(function(id){var n=npcById(state,id);if(n&&n.joinAt&&state.worldTimeSec>=n.joinAt){n.joinAt=0;pushLog(state,n.name+" 已抵達，正式加入隊伍！");if(state.player)pushNews(state,n.name+" 加入了 "+state.player.name+" 的隊伍。");}});
+  (state.party||[]).forEach(function(id){var n=npcById(state,id);if(n&&n.joinAt&&state.worldTimeSec>=n.joinAt){n.joinAt=0;pushLog(state,n.name+" 已抵達，正式加入隊伍！");pushMajorEvent(state,"recruit","招募抵達："+n.name+"（Lv"+n.level+"）已正式加入隊伍。");syncPartyLedger(state,"recruit-arrived");if(state.player)pushNews(state,n.name+" 加入了 "+state.player.name+" 的隊伍。");}});
   // 攻略組推層
   if(state.clearedFloor<CONFIG.maxFloorPrototype){
     var raidMembers=state.npcs.filter(function(n){return n.alive&&n.role==="攻略組";});
@@ -5814,6 +5985,7 @@ function settleOffline(state,nowMs){
     eventSeq:ensureMajorEvents(state).length?state.majorEvents[0].t+"|"+state.majorEvents[0].text:"",
     equipLogSeq:(state.log||[]).length?state.log[0].t+"|"+state.log[0].msg:"",
     partyIds:(state.party||[]).slice()};
+  reconcilePartyIntegrity(state,"offline-before");
   if(secs>=60&&ensureSettings(state.settings).paused){
     state.offlineSummary=null; /* 本機暫停：離開期間不推進、不結算收益 */
   }else if(secs>=60){
@@ -5841,6 +6013,7 @@ function settleOffline(state,nowMs){
       partyBefore:before.partyIds.length,partyAfter:(state.party||[]).length
     }:null;
   }
+  reconcilePartyIntegrity(state,"offline-after");
   state.lastSeenMs=nowMs;
   return state.offlineSummary;
 }
@@ -6204,9 +6377,20 @@ function ensureV20(data){
   }
   return data;
 }
+function ensureV21(data){
+  var beforeParty=(data.party||[]).slice();
+  ensureV20(data); data.schemaVersion=21;
+  reconcilePartyIntegrity(data,"migration-v21");
+  var afterParty=(data.party||[]).slice();
+  if(JSON.stringify(beforeParty)!==JSON.stringify(afterParty)){
+    pushMajorEvent(data,"party","存檔遷移隊伍對帳：遷移前 "+beforeParty.length+" 名隊員，遷移後 "+afterParty.length+" 名；差異已依完整性守衛處理，未靜默消失。");
+    syncPartyLedger(data,"migration-v21-reconciled");
+  }
+  return data;
+}
 function migrateSave(data){
   if(!data||typeof data!=="object") return null;
-  if([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20].indexOf(data.schemaVersion)>=0) return ensureV20(data);
+  if([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21].indexOf(data.schemaVersion)>=0) return ensureV21(data);
   return null;
 }
 
@@ -6591,7 +6775,7 @@ if(typeof module!=="undefined"&&module.exports){
     ZONES:ZONES,zoneInfo:zoneInfo,zoneLevelRange:zoneLevelRange,defaultSettings:defaultSettings,ensureSettings:ensureSettings,
     defaultLootFilter:defaultLootFilter,lootAllows:lootAllows,applyLootPreset:applyLootPreset,toggleLootCell:toggleLootCell,toggleLootRow:toggleLootRow,toggleLootColumn:toggleLootColumn,
     acceptSystemQuest:acceptSystemQuest,claimSystemQuest:claimSystemQuest,systemQuestOffer:systemQuestOffer,
-    dailyShortStory:dailyShortStory,dailyUnlocked:dailyUnlocked,nextStepHint:nextStepHint,automationTick:automationTick,automationStatus:automationStatus,autoBossCheck:autoBossCheck,estimateBossWinPct:estimateBossWinPct,autoDesired:autoDesired,autoRecruitCandidate:autoRecruitCandidate,autoEquipSelf:autoEquipSelf,allocateEquipment:allocateEquipment,priestHealParty:priestHealParty,priestTurn:priestTurn,damageTeammate:damageTeammate,TEAM_SKILLS:TEAM_SKILLS,teamSkillFor:teamSkillFor,teamSkillReady:teamSkillReady,pushMajorEvent:pushMajorEvent,ensureMajorEvents:ensureMajorEvents,supplyPlan:supplyPlan,bossDetail:bossDetail,estimateBossDeathRisk:estimateBossDeathRisk,bossCombatEstimate:bossCombatEstimate,partyYieldMult:partyYieldMult,partyDamageWeight:partyDamageWeight,autoEquipGainThreshold:autoEquipGainThreshold,teammateIncomingPct:teammateIncomingPct,automationDecision:automationDecision,sellItemsToShop:sellItemsToShop,shopMatches:shopMatches,repairEquipmentIds:repairEquipmentIds,equipmentRefs:equipmentRefs,nextEquipId:nextEquipId,skillLayerInfo:skillLayerInfo,joinedMembers:joinedMembers,pendingMembers:pendingMembers,equipValueFor:equipValueFor,
+    dailyShortStory:dailyShortStory,dailyUnlocked:dailyUnlocked,nextStepHint:nextStepHint,automationTick:automationTick,automationStatus:automationStatus,autoBossCheck:autoBossCheck,estimateBossWinPct:estimateBossWinPct,autoDesired:autoDesired,autoRecruitCandidate:autoRecruitCandidate,autoEquipSelf:autoEquipSelf,allocateEquipment:allocateEquipment,priestHealParty:priestHealParty,priestTurn:priestTurn,damageTeammate:damageTeammate,TEAM_SKILLS:TEAM_SKILLS,teamSkillFor:teamSkillFor,teamSkillReady:teamSkillReady,pushMajorEvent:pushMajorEvent,ensureMajorEvents:ensureMajorEvents,reconcilePartyIntegrity:reconcilePartyIntegrity,legendaryPartyPlan:legendaryPartyPlan,applyLegendaryParty:applyLegendaryParty,removePartyMember:removePartyMember,chooseCloudSave:chooseCloudSave,syncPartyLedger:syncPartyLedger,supplyPlan:supplyPlan,bossDetail:bossDetail,estimateBossDeathRisk:estimateBossDeathRisk,bossCombatEstimate:bossCombatEstimate,partyYieldMult:partyYieldMult,partyDamageWeight:partyDamageWeight,autoEquipGainThreshold:autoEquipGainThreshold,teammateIncomingPct:teammateIncomingPct,automationDecision:automationDecision,sellItemsToShop:sellItemsToShop,shopMatches:shopMatches,repairEquipmentIds:repairEquipmentIds,equipmentRefs:equipmentRefs,nextEquipId:nextEquipId,skillLayerInfo:skillLayerInfo,joinedMembers:joinedMembers,pendingMembers:pendingMembers,equipValueFor:equipValueFor,
     ACHIEVEMENTS:ACHIEVEMENTS,achievementBonus:achievementBonus,checkAchievements:checkAchievements,
     AUTO_SELL_TIERS:AUTO_SELL_TIERS,buyAutoSellTier:buyAutoSellTier,autoSellTick:autoSellTick,
     isProtectedEquip:isProtectedEquip,ensureAutoSell:ensureAutoSell,addGold:addGold,
@@ -7734,7 +7918,7 @@ function equipCardHtml(eq,slot,actionsHtml,extraHtml,source,opts){
     '<div class="muted">'+esc(equipMetaText(eq,true))+'</div>'+
     '<div class="eq-affix">詞綴：'+esc(equipAffixText(eq))+'</div><div>'+diffHtml+'</div></div>';
   var sel=uiState.eqSel&&uiState.eqSel.id===eq.id&&uiState.eqSel.source===src;
-  /* v6.15 同一模板欄位順序：名稱→種類/品質/階/Lv→詞綴→情境/價格→動作列；各頁只換動作列 */
+  /* v6.15.1 同一模板欄位順序：名稱→種類/品質/階/Lv→詞綴→情境/價格→動作列；各頁只換動作列 */
   return '<div class="equip-card q'+eq.quality+(sel?" eq-selected":"")+'" data-action="eqSelect" data-eq-source="'+src+'" data-eq-mode="'+esc(mode)+'" data-slot="'+eq.slot+'" data-eq-id="'+eq.id+'" data-id="'+eq.id+'" data-source="'+src+'" tabindex="0" role="button" aria-label="'+esc(eq.name)+'，點擊看詳細比較與操作"><div class="eq-slim">'+
     '<span class="eq-name">'+esc(eq.name)+(eq.enhance?' +'+eq.enhance:"")+(eq._stackCount>1?' <span class="stack-count">×'+eq._stackCount+'</span>':"")+(eq.locked?' <span class="tag">🔒 鎖定</span>':"")+'</span>'+
     '<span class="eq-meta">'+esc(equipMetaText(eq,false))+'</span></div>'+
@@ -8929,12 +9113,14 @@ function doServerLogin(invite,auto){
     /* v5.9 雲端同步為準：雲端較新時直接載入雲端存檔，不再停住選邊；
        本機進度會被雲端取代（使用者已定案雲端版）。載入失敗才保留本機並提示。 */
     var cloudMs=data.cloudUpdatedAt?Date.parse(data.cloudUpdatedAt):0;
-    var cloudNewer=!!(data.hasSave&&data.cloudSave&&(!state.server.lastSyncMs||cloudMs>state.server.lastSyncMs+5000));
+    var cloudChoice=data.hasSave&&data.cloudSave?chooseCloudSave(state,data.cloudSave,cloudMs):{adopt:false,hold:false};
+    var cloudNewer=!!cloudChoice.adopt;
     uiState.syncHold=false;
     if(cloudNewer){
       var loadedCloud=migrateSave(JSON.parse(JSON.stringify(data.cloudSave)));
       if(loadedCloud){
         var keepName2=data.player.name;
+        reconcilePartyIntegrity(loadedCloud,"cloud-adopt");
         state=loadedCloud;
         if(!state.server) state.server=defaultServerInfo();
         state.server.mode="supabase"; state.server.connected=true;
@@ -8945,6 +9131,8 @@ function doServerLogin(invite,auto){
         uiState.cloudAdopted=true;
       }else uiState.syncHold=true; /* 雲端存檔版本不符才停住，避免洗掉任一邊 */
     }
+    if(cloudChoice.hold){uiState.syncHold=true;pushMajorEvent(state,"sync",cloudChoice.reason);}
+    reconcilePartyIntegrity(state,"login");
     uiState.syncHash=stateFingerprint(state);
     uiState.syncLastMs=Date.now();
     uiState.serverStatus="已登入私服："+data.player.name+"。共享世界傳送門至 "+state.portalFloor+"F。"+
@@ -9011,7 +9199,11 @@ function handleServerAction(action){
         uiState.serverStatus="伺服器存檔版本不符，未載入，本機存檔未受影響。"; render(); return;
       }
       var keepName=state.server.playerName;
+      var localPartyBefore=(state.party||[]).length;
+      reconcilePartyIntegrity(loaded,"manual-download");
       state=loaded;
+      if(localPartyBefore!==(state.party||[]).length)pushMajorEvent(state,"sync","手動下載雲端存檔：隊員由本機 "+localPartyBefore+" 名改為雲端 "+(state.party||[]).length+" 名，此為玩家明確選擇下載。");
+      applySharedWorld(state,data.world);
       if(!state.server) state.server=defaultServerInfo();
       state.server.mode="supabase";
       state.server.playerId=SupabaseAdapter.inviteCode;
@@ -9383,8 +9575,7 @@ document.addEventListener("click",function(ev){
   else if(action==="refreshCand") result=refreshCandidatesPaid(state);
   else if(action==="dismiss"){
     var id=parseInt(btn.getAttribute("data-id"),10), n=npcById(state,id);
-    if(n){n.party=false; pushLog(state,n.name+" 離開隊伍。");}
-    state.party=state.party.filter(function(x){return x!==id;});
+    if(n){removePartyMember(state,n,"玩家明確按下離隊",true);pushLog(state,n.name+" 離開隊伍。");pushMajorEvent(state,"party","隊員離隊："+n.name+"（Lv"+n.level+"）由玩家明確操作離隊，非死亡、非莫名消失。");}
   }
   else if(action==="buyAutoSell") result=buyAutoSellTier(state,btn.getAttribute("data-kind"));
   else if(action==="openGemUse"){ uiState.gemUseOpen=true; uiState.gemUse=null; }
