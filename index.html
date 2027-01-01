@@ -1305,7 +1305,7 @@ html[data-theme="bw"] .feed li .drop-name{color:var(--text)!important;text-decor
 </head>
 <body>
 <header>
-  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v6.14（1–100F）</span></div>
+  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v6.14.1（1–100F）</span></div>
   <div id="topStatus" class="top-status" aria-live="polite"></div>
   <div class="row">
     <span id="clock" class="tag"></span>
@@ -6102,11 +6102,29 @@ function migrateSave(data){
   return null;
 }
 
+function classifyStoredSave(raw){
+  if(!raw)return {status:"empty",state:newWorld()};
+  var parsed;
+  try{parsed=JSON.parse(raw);}catch(e){
+    return {status:"blocked",state:newWorld(),reason:"本機存檔資料損壞，已停止覆寫；請重新整理或匯入備份存檔。"};
+  }
+  if(!parsed||typeof parsed!=="object")
+    return {status:"blocked",state:newWorld(),reason:"本機存檔格式異常，已停止覆寫；請重新整理或匯入備份存檔。"};
+  if((parsed.schemaVersion||0)>CONFIG.schemaVersion)
+    return {status:"blocked",state:newWorld(),fromSchema:parsed.schemaVersion,
+      reason:"偵測到較新版本存檔（schema "+parsed.schemaVersion+"），目前頁面可能是舊快取。已停止覆寫存檔，請重新整理載入最新版。"};
+  var migrated=null;
+  try{migrated=migrateSave(parsed);}catch(e){migrated=null;}
+  if(!migrated)
+    return {status:"blocked",state:newWorld(),fromSchema:parsed.schemaVersion,
+      reason:"本機存檔版本無法遷移，已停止覆寫；請重新整理或匯入備份存檔。"};
+  return {status:"ok",state:migrated,fromSchema:parsed.schemaVersion};
+}
 /* ---------- 存檔 adapter（私服接口預留） ---------- */
 var SAVE_KEY="xing_huan_zhi_ta_save_v1";
 var LocalStorageAdapter={
   load:function(){ try{var s=localStorage.getItem(SAVE_KEY);return s?JSON.parse(s):null;}catch(e){return null;} },
-  save:function(state){ try{localStorage.setItem(SAVE_KEY,JSON.stringify(state));}catch(e){} },
+  save:function(state){ try{localStorage.setItem(SAVE_KEY,JSON.stringify(state));return true;}catch(e){return false;} },
   clear:function(){ try{localStorage.removeItem(SAVE_KEY);}catch(e){} }
 };
 /* SupabaseAdapter（v1.0 實作）：同一個公開網頁、5 人邀請碼登入的共享私服。
@@ -6427,7 +6445,7 @@ if(typeof module!=="undefined"&&module.exports){
     killPlayer:killPlayer,offlineSeconds:offlineSeconds,settleOffline:settleOffline,
     playerStats:playerStats,expNeed:expNeed,gainExp:gainExp,monsterExpGain:monsterExpGain,npcById:npcById,refreshCandidates:refreshCandidates,
     partyCapFor:partyCapFor,npcStats:npcStats,npcQualityOf:npcQualityOf,ensureNpcEquipment:ensureNpcEquipment,recruitCost:recruitCost,equipTeammate:equipTeammate,unequipTeammate:unequipTeammate,enhanceTeammate:enhanceTeammate,enhanceQuote:enhanceQuote,recordMissedLoot:recordMissedLoot,bagCapacity:bagCapacity,styleWeapons:styleWeapons,weaponFitsStyle:weaponFitsStyle,autoEquipParty:autoEquipParty,ensureShopStock:ensureShopStock,refillPartyPotions:refillPartyPotions,encounterCapFor:encounterCapFor,spawnEncounter:spawnEncounter,combatRound:combatRound,
-    checkPartyCap:checkPartyCap,migrateSave:migrateSave,bossName:bossName,floorTheme:floorTheme,
+    checkPartyCap:checkPartyCap,migrateSave:migrateSave,classifyStoredSave:classifyStoredSave,bossName:bossName,floorTheme:floorTheme,
     monsterName:monsterName,bossLevel:bossLevel,monsterLevel:monsterLevel,raidNeeded:raidNeeded,
     LIFE_SKILLS:LIFE_SKILLS,startLife:startLife,stopLife:stopLife,sellMaterials:sellMaterials,
     eatFood:eatFood,registerCustomNpc:registerCustomNpc,pushBattleReport:pushBattleReport,
@@ -6496,9 +6514,17 @@ if(typeof module!=="undefined"&&module.exports){
 if(typeof document!=="undefined"){
 var state=null;
 var uiState={infoTab:"chat",leftTab:"party",centerTab:"town",page:"action",manualTab:"boss",plazaTab:"progress",equipTab:"bag",settingsTab:"automation",equipSlotFilter:"all",weaponSubFilter:"all",floorPickerOpen:false,floorChapter:0,equipQuality:0,lastPointerAt:0,open:{town:true,equip:true},logExpanded:false,serverStatus:"",serverWorld:null,serverPlayers:null,serverBusy:false,bossReplay:null,shopFilter:"all",shopWeaponSub:"all",shopQuality:0,shopSelected:{},shopConfirm:false,localSavedMs:0,syncDirty:false,
-  chatChannel:"world",gemUseOpen:false,gemUse:null,skillShowAll:false,codexQuery:"",codexFilter:"all",syncHash:"",syncLastMs:0,syncInFlight:false,syncHold:false,syncPendingImmediate:false,lastPortal:1,lastDeadSig:"",lastImportantDropSeq:0,formDrafts:{},drawerOpen:false,pendingOpen:false,skillAxis:null,listLimits:{},listQuery:{},equipSort:"power",equipReplaceOnly:false,deleteArmed:false,groupPage:{},survivalOpen:false,storyModalOpen:false,storyModalIdx:-1,storyModalClosedIdx:-1,storyReviewOpen:false,mateOpen:{},statDetailOpen:false,eqSel:null,codexChapterOpen:{},localPaused:null,arenaMode:"duel",arenaLineup:[],arenaReplay:null,arenaAuto:false,recruitMsg:"",lastScrollAt:0,scrollPos:{}};
+  chatChannel:"world",gemUseOpen:false,gemUse:null,skillShowAll:false,codexQuery:"",codexFilter:"all",syncHash:"",syncLastMs:0,syncInFlight:false,syncHold:false,syncPendingImmediate:false,lastPortal:1,lastDeadSig:"",lastImportantDropSeq:0,formDrafts:{},drawerOpen:false,pendingOpen:false,skillAxis:null,listLimits:{},listQuery:{},equipSort:"power",equipReplaceOnly:false,deleteArmed:false,groupPage:{},survivalOpen:false,storyModalOpen:false,storyModalIdx:-1,storyModalClosedIdx:-1,storyReviewOpen:false,mateOpen:{},statDetailOpen:false,eqSel:null,saveBlocked:"",saveError:"",codexChapterOpen:{},localPaused:null,arenaMode:"duel",arenaLineup:[],arenaReplay:null,arenaAuto:false,recruitMsg:"",lastScrollAt:0,scrollPos:{}};
 var INVITE_KEY="xing_huan_zhi_ta_invite";
-function save(){ if(state){state.lastSeenMs=Date.now(); Storage.save(state); uiState.localSavedMs=Date.now(); if(SupabaseAdapter.inviteCode&&stateFingerprint(state)!==uiState.syncHash) uiState.syncDirty=true;} }
+function save(){
+  if(!state||uiState.saveBlocked)return false;
+  state.lastSeenMs=Date.now();
+  var okSave=Storage.save(state);
+  uiState.saveError=okSave?"":"本機存檔寫入失敗（瀏覽器空間可能已滿），請匯出 JSON 備份。";
+  if(okSave)uiState.localSavedMs=Date.now();
+  if(SupabaseAdapter.inviteCode&&stateFingerprint(state)!==uiState.syncHash)uiState.syncDirty=true;
+  return okSave;
+}
 function isPaused(){return uiState.localPaused!==null?!!uiState.localPaused:!!(state&&state.settings&&state.settings.paused);}
 function applyLocalPause(){if(state&&state.settings&&uiState.localPaused!==null)state.settings.paused=!!uiState.localPaused;return isPaused();}
 function applyTheme(){
@@ -6597,7 +6623,7 @@ function renderMain(){
   if(topEl){
     if(state&&state.player){
       var tp=state.player;
-      var _wp=worldProgress(state);topEl.innerHTML='<span class="top-chip'+(uiState.syncHold?' sync-warn':'')+'">'+serverStatusLabel()+'・傳送門 '+_wp.portalFloor+'F（已攻略 '+_wp.clearedFloor+'F・攻略組 '+_wp.raidTarget+'F '+Math.round(_wp.raidPct)+'%）</span>';
+      var _wp=worldProgress(state);topEl.innerHTML='<span class="top-chip'+(uiState.syncHold||uiState.saveError?' sync-warn':'')+'">'+serverStatusLabel()+'・傳送門 '+_wp.portalFloor+'F（已攻略 '+_wp.clearedFloor+'F・攻略組 '+_wp.raidTarget+'F '+Math.round(_wp.raidPct)+'%）'+(uiState.saveError?'・'+esc(uiState.saveError):"")+'</span>';
     }else topEl.innerHTML='';
   }
   var pb=document.getElementById("pendingBadge");
@@ -6674,6 +6700,7 @@ function renderCreate(app,isInherit){
     return '<label><input type="radio" name="style" value="'+k+'"'+(i===0?" checked":"")+'> <b>'+s.name+'</b><br><span class="muted">'+s.desc+'<br>HP '+s.hp+'／攻 '+s.atk+'／防 '+s.def+'</span></label>';
   }).join("");
   app.innerHTML='<div class="center"><section class="panel"><h2>'+(isInherit?"繼承者登塔":"建立登塔者")+'</h2>'+
+    (uiState.saveBlocked?'<div class="warn"><b>存檔保護已啟動</b><br>'+esc(uiState.saveBlocked)+'<br><button data-action="reloadPage" type="button">重新整理載入最新版</button></div>':"")+
     '<p class="muted">星環之塔有 140 名登塔者一起生活。攻略組會自己推層開傳送門，你可以蹭門練功，也可以親手挑戰首領。死亡是真的——角色會被刪除，繼承者親自抽籤接手一半魂米、一半裝備與 20% 技能點，並收到死亡報告書。</p>'+
     '<p><label>名字 <input id="charName" maxlength="12" placeholder="你的登塔者名字"></label></p>'+
     '<div class="stylegrid">'+styles+'</div>'+
@@ -8651,7 +8678,7 @@ function bindImport(){
       try{
         var data=migrateSave(JSON.parse(reader.result));
         if(!data) throw new Error("版本不符");
-        state=data; applyLocalPause(); settleOffline(state,Date.now()); save(); render();
+        state=data; uiState.saveBlocked=""; applyLocalPause(); settleOffline(state,Date.now()); save(); render();
         alert("存檔匯入成功。");
       }catch(e){ alert("匯入失敗：檔案不是有效的星環之塔存檔。"); }
     };
@@ -8958,9 +8985,11 @@ document.addEventListener("click",function(ev){
     return;
   }
   if(!state) state=newWorld();
+  if(action==="reloadPage"){ location.reload(); return; }
   if(action==="pause"){ uiState.localPaused=!isPaused(); applyLocalPause(); save(); render(); return; }
   if(action==="confirmDraw"){ var dr=confirmInheritanceDraw(state); if(!dr.ok) alert(dr.msg); save(); render(); return; }
   if(action==="create"||action==="inheritCreate"){
+    if(uiState.saveBlocked){ alert(uiState.saveBlocked); return; }
     if(action==="inheritCreate"){ var _f=snapshotFormFocus(); renderCreate(document.getElementById("app"),true); restoreFormDrafts(_f);
       // 繼承建立沿用建立表單，按下後以 deadInfo 結算
       document.getElementById("app").dataset.inherit="1"; return; }
@@ -8979,7 +9008,7 @@ document.addEventListener("click",function(ev){
   if(action==="deleteSave"){
     if(!uiState.deleteArmed){ uiState.deleteArmed=true; render(); return; }
     if(confirm("第二次確認：確定刪除存檔？角色與世界進度都會消失，無法復原。")){
-      Storage.clear(); state=newWorld(); uiState.deleteArmed=false; uiState.page="action"; save(); render();
+      Storage.clear(); uiState.saveBlocked=""; state=newWorld(); uiState.deleteArmed=false; uiState.page="action"; save(); render();
     }else uiState.deleteArmed=false;
     return;
   }
@@ -9302,17 +9331,23 @@ document.addEventListener("keydown",function(ev){
   ev.preventDefault(); if(r&&!r.ok) alert(r.msg); save(); render(); checkImmediateSync();
 });
 applyTheme();
-state=migrateSave(Storage.load());
-if(state){
+var _rawSave=null;
+try{_rawSave=localStorage.getItem(SAVE_KEY);}catch(e){}
+var _loadedSave=classifyStoredSave(_rawSave);
+state=_loadedSave.state;
+if(_loadedSave.status==="blocked"){
+  uiState.saveBlocked=_loadedSave.reason;
+}else{
+  if(_loadedSave.status==="ok"&&_loadedSave.fromSchema<CONFIG.schemaVersion){
+    try{localStorage.setItem(SAVE_KEY+"_backup_v"+_loadedSave.fromSchema,_rawSave);}catch(e){}
+  }
   uiState.localPaused=!!(state.settings&&state.settings.paused);
   settleOffline(state,Date.now());
-}else{
-  state=newWorld();
 }
 save(); try{render();}catch(e){if(window.console)console.error(e);}
 markSyncTrackers();
 try{
-  var savedInvite=localStorage.getItem(INVITE_KEY);
+  var savedInvite=uiState.saveBlocked?null:localStorage.getItem(INVITE_KEY);
   if(savedInvite) doServerLogin(savedInvite,true);
 }catch(e){}
 setInterval(function(){
