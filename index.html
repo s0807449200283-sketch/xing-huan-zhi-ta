@@ -1305,7 +1305,7 @@ html[data-theme="bw"] .feed li .drop-name{color:var(--text)!important;text-decor
 </head>
 <body>
 <header>
-  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v6.14.1（1–100F）</span></div>
+  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v6.14.2（1–100F）</span></div>
   <div id="topStatus" class="top-status" aria-live="polite"></div>
   <div class="row">
     <span id="clock" class="tag"></span>
@@ -6298,7 +6298,7 @@ var SupabaseAdapter={
         players:self.summaries(r&&r.players)};
     }).catch(function(e){
       if(e&&/invalid invite/i.test(e.message||""))
-        throw new Error("邀請碼不正確，請向私服管理員確認。");
+        throw new Error("邀請碼不正確：只輸入最後 8 碼，英文字母大小寫必須完全相同。");
       throw e;
     });
   },
@@ -6514,7 +6514,7 @@ if(typeof module!=="undefined"&&module.exports){
 if(typeof document!=="undefined"){
 var state=null;
 var uiState={infoTab:"chat",leftTab:"party",centerTab:"town",page:"action",manualTab:"boss",plazaTab:"progress",equipTab:"bag",settingsTab:"automation",equipSlotFilter:"all",weaponSubFilter:"all",floorPickerOpen:false,floorChapter:0,equipQuality:0,lastPointerAt:0,open:{town:true,equip:true},logExpanded:false,serverStatus:"",serverWorld:null,serverPlayers:null,serverBusy:false,bossReplay:null,shopFilter:"all",shopWeaponSub:"all",shopQuality:0,shopSelected:{},shopConfirm:false,localSavedMs:0,syncDirty:false,
-  chatChannel:"world",gemUseOpen:false,gemUse:null,skillShowAll:false,codexQuery:"",codexFilter:"all",syncHash:"",syncLastMs:0,syncInFlight:false,syncHold:false,syncPendingImmediate:false,lastPortal:1,lastDeadSig:"",lastImportantDropSeq:0,formDrafts:{},drawerOpen:false,pendingOpen:false,skillAxis:null,listLimits:{},listQuery:{},equipSort:"power",equipReplaceOnly:false,deleteArmed:false,groupPage:{},survivalOpen:false,storyModalOpen:false,storyModalIdx:-1,storyModalClosedIdx:-1,storyReviewOpen:false,mateOpen:{},statDetailOpen:false,eqSel:null,saveBlocked:"",saveError:"",codexChapterOpen:{},localPaused:null,arenaMode:"duel",arenaLineup:[],arenaReplay:null,arenaAuto:false,recruitMsg:"",lastScrollAt:0,scrollPos:{}};
+  chatChannel:"world",gemUseOpen:false,gemUse:null,skillShowAll:false,codexQuery:"",codexFilter:"all",syncHash:"",syncLastMs:0,syncInFlight:false,syncHold:false,syncPendingImmediate:false,lastPortal:1,lastDeadSig:"",lastImportantDropSeq:0,formDrafts:{},drawerOpen:false,pendingOpen:false,skillAxis:null,listLimits:{},listQuery:{},equipSort:"power",equipReplaceOnly:false,deleteArmed:false,groupPage:{},survivalOpen:false,storyModalOpen:false,storyModalIdx:-1,storyModalClosedIdx:-1,storyReviewOpen:false,mateOpen:{},statDetailOpen:false,eqSel:null,saveBlocked:"",saveError:"",inviteVisible:true,codexChapterOpen:{},localPaused:null,arenaMode:"duel",arenaLineup:[],arenaReplay:null,arenaAuto:false,recruitMsg:"",lastScrollAt:0,scrollPos:{}};
 var INVITE_KEY="xing_huan_zhi_ta_invite";
 function save(){
   if(!state||uiState.saveBlocked)return false;
@@ -6671,7 +6671,7 @@ function serverHtml(){
     '未登入時單機照常，存檔在本機。私服已建好在雲端（Supabase），有網頁就能玩，你的電腦不用一直開著；換電腦／手機開同一網頁、輸入自己的邀請碼即可接續。自架 server/ 只是進階選項，不是必要條件。</p>'+'<div class="group"><h3>同步選邊是什麼？</h3><p class="muted">雲端版＝私服存檔（登入邀請碼後上傳的那份，5 人共享世界、各自角色存檔）；本機版＝這台瀏覽器裡的單機存檔。已設定雲端同步為準：登入時雲端較新會直接自動載入雲端存檔，之後進度自動同步上雲端（5 人真人同一世界、各自角色），你的電腦關機沒差。手動按鈕仍保留給特殊情況：載入雲端＝以私服存檔取代本機；以本機覆蓋雲端＝以這台的進度取代私服存檔（請謹慎，會洗掉雲端進度）。</p></div>';
   if(!loggedIn){
     return '<div class="server-page">'+head+
-      '<p><label>邀請碼（只輸入後 8 碼，不要輸入固定前綴） <input id="serverInvite" type="password" maxlength="8" placeholder="只輸入後 8 碼"></label></p><p class="muted">邀請碼呈現格式是固定前綴＋8 碼；登入只打後面 8 碼，連同前綴整串輸入會失敗。同一邀請碼不要同時在兩台裝置玩；若偵測到雲端已被另一台更新，自動同步會停住並警告，請選載入雲端或以本機覆蓋。</p>'+
+      '<p><label>邀請碼（只輸入後 8 碼，不要輸入固定前綴） <input id="serverInvite" type="'+(uiState.inviteVisible?"text":"password")+'" maxlength="8" placeholder="只輸入後 8 碼" autocomplete="off" autocapitalize="none" spellcheck="false"></label> <button data-action="toggleInvite" type="button">'+(uiState.inviteVisible?"隱藏":"顯示")+'</button></p><p class="muted">邀請碼呈現格式是固定前綴＋8 碼；登入只打後面 8 碼，英文字母大小寫必須完全相同，連同前綴整串輸入會失敗。同一邀請碼不要同時在兩台裝置玩；若偵測到雲端已被另一台更新，自動同步會停住並警告，請選載入雲端或以本機覆蓋。</p>'+
       '<div class="row"><button class="primary" data-action="serverLogin" type="button"'+
       (uiState.serverBusy?" disabled":"")+'>登入私服</button></div>'+
       (uiState.serverStatus?'<p>'+esc(uiState.serverStatus)+'</p>':"")+worldHtml+playersHtml+'</div>';
@@ -8836,6 +8836,7 @@ function doServerLogin(invite,auto){
 function handleServerAction(action){
   if(uiState.serverBusy) return;
   if(!state.server) state.server=defaultServerInfo();
+  if(action==="toggleInvite"){ uiState.inviteVisible=!uiState.inviteVisible; render(); return; }
   if(action==="serverLogin"){
     var invEl=document.getElementById("serverInvite");
     doServerLogin(invEl?invEl.value.trim():"",false);
@@ -8910,6 +8911,9 @@ function handleServerAction(action){
   }
 }
 document.addEventListener("pointerdown",function(){uiState.lastPointerAt=Date.now();},true);
+document.addEventListener("keydown",function(ev){
+  if(ev.key==="Enter"&&ev.target&&ev.target.id==="serverInvite"){ev.preventDefault();doServerLogin(ev.target.value.trim(),false);}
+});
 /* v6.11 關閉/切換頁面前盡力最後同步；本機先存，雲端 best-effort */
 function finalSyncOnHide(){
   if(!state) return;
