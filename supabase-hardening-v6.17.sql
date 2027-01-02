@@ -37,6 +37,11 @@ create table if not exists backup_20270102.functions_backup as
                        'game_players_summary','game_login','game_load',
                        'game_refresh','game_save','game_chat','game_rename');
 revoke all on all tables in schema backup_20270102 from public, anon, authenticated;
+-- 備份表啟用 RLS 且不建 policy（deny-all），避免 Supabase 新表警告；
+-- 存取僅限 owner（postgres），anon/authenticated 無 grant 也無 policy。
+alter table backup_20270102.players_backup enable row level security;
+alter table backup_20270102.world_state_backup enable row level security;
+alter table backup_20270102.functions_backup enable row level security;
 
 -- ----------------------------------------------------------------------------
 -- 1. 基礎 helper（不開放 execute）
@@ -64,7 +69,12 @@ end;
 $$;
 
 -- 驗證邀請碼存在，回傳 player_name；不存在 raise（前端比對 /invalid invite/i）
-create or replace function public.game_assert_invite(p_invite text)
+-- 現行正式版 returns void，新版改 returns text，create or replace 無法改回傳
+-- 型別（42P13），故先 DROP 再重建。備份已在上方完成（functions_backup）。
+-- 不用 CASCADE：呼叫端皆 plpgsql body 引用、無硬相依，DROP 可直接成功；
+-- 若意外有硬相依，DROP 會失敗並整批 rollback，不會連帶刪掉其他函式。
+drop function if exists public.game_assert_invite(text);
+create function public.game_assert_invite(p_invite text)
 returns text
 language plpgsql
 stable
