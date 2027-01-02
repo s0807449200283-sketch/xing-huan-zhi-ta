@@ -1355,7 +1355,7 @@ ul.feed li,.chat-msg,.event-inbox .ev{white-space:normal;overflow-wrap:anywhere;
 .explore-map{height:220px;box-sizing:border-box}
 .explore-map .map-title{left:0;right:0;top:0;height:32px;padding:6px 10px;box-sizing:border-box;background:var(--panel);border-bottom:1px solid var(--border);z-index:5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .explore-map svg{top:32px;height:calc(100% - 32px)}
-.explore-node{width:84px;min-height:44px;box-sizing:border-box}
+.explore-node{width:84px;min-height:42px;box-sizing:border-box}/* 兩行文字實際高40px，42px框+46.5px中心距=4.5px間距 */
 .monsters.rows-2{grid-template-rows:repeat(2,96px);height:198px}
 .monsters.rows-3{grid-template-rows:repeat(3,96px);height:300px}
 .monsters.rows-4{grid-template-rows:repeat(4,96px);height:402px}
@@ -1426,6 +1426,7 @@ body:has(.eq-panel) .eq-mini,.equip-card.eq-selected .eq-mini{display:none!impor
 
 /* ---------- 資料表（名稱對齊文字遊戲設計資料：7 流派／14 技能／49 詞綴／100 層／784 裝備名） ---------- */
 var CONFIG = {
+  gameVersion: "v6.17.0",
   schemaVersion: 22,
   maxFloorPrototype: 100,       // v0.3 開放完整 1–100F
   customNpcCost: 30000,         // 自訂 NPC 隊友登錄費（我方補入設定）
@@ -7560,7 +7561,7 @@ function exploreLayout(floor){
     var col=cell[0], row=cell[1];
     if(variant%2) col=3-col;
     if(variant%4>=2) row=2-row;
-    if(transpose) return [18+row*32,10+col*26.7]; /* v6.17 直向間距46.5px>節點44px，修44層重疊 */
+    if(transpose) return [18+row*32,10+col*26.7]; /* v6.17 直向中心距46.5px，節點框42px，框間距4.5px */
     return [13+col*24.6,18+row*32];
   });
 }
@@ -8512,7 +8513,7 @@ function firstThreeHtml(page){
   else if(page==="manual"){var codex=ensureCodex(state);rows=[["頭目","已攻略 "+state.clearedFloor+"／100 層"],["怪物圖鑑","已擊倒 "+Object.keys(codex.killedMonsters).length+" 種"],["裝備圖鑑","已取得 "+Object.keys(codex.equipment).length+"／784 件"]];}
   else if(page==="settings") rows=[["自動化","每項獨立勾選"],["離線模式",ensureSettings(state.settings).offlineMode],["風險門檻","藥水 "+ensureSettings(state.settings).potionPct+"%／回城 "+ensureSettings(state.settings).retreatPct+"%"]];
   else if(page==="server") rows=[["連線狀態",serverStatusLabel()],["共享傳送門","至 "+state.portalFloor+"F"],["同步","每 60 秒有變更自動上傳；重要掉落／推門／死亡即時上傳；上次同步 "+fmtSyncClock(lastSyncMs())]];
-  else if(page==="data") rows=[["存檔格式","schemaVersion "+state.schemaVersion],["角色",p.name+" Lv"+p.level],["世界進度","傳送門 "+worldProgress(state).portalFloor+"F・已攻略 "+worldProgress(state).clearedFloor+"F・攻略組 "+worldProgress(state).raidTarget+"F "+Math.round(worldProgress(state).raidPct)+"%"]];
+  else if(page==="data") rows=[["目前版本",CONFIG.gameVersion+"・存檔格式 schemaVersion "+state.schemaVersion],["角色",p.name+" Lv"+p.level],["世界進度","傳送門 "+worldProgress(state).portalFloor+"F・已攻略 "+worldProgress(state).clearedFloor+"F・攻略組 "+worldProgress(state).raidTarget+"F "+Math.round(worldProgress(state).raidPct)+"%"]];
   else rows=[["位置",p.floor+"F "+zoneName(p.zone)],["魂米",fmtNum(p.gold)],["下一步",nextStepHint(state)]];
   var townAway=p.zone!=="town"&&["town","market","shopSell","life"].indexOf(page)>=0;
   rows=[["目前狀態",rows[0]?rows[0][0]+"："+rows[0][1]:(p.floor+"F "+zoneName(p.zone))],
@@ -8547,7 +8548,7 @@ function ledgerHtml(){
 }
 function dataHtml(){
   var p=state.player;
-  return '<div class="group"><h3>存檔匯出／匯入</h3><p class="muted">JSON 存檔含 schemaVersion '+state.schemaVersion+
+  return '<div class="group"><h3>存檔匯出／匯入</h3><p class="muted">目前版本 '+CONFIG.gameVersion+'。JSON 存檔含 schemaVersion '+state.schemaVersion+
     '，可跨瀏覽器搬移；匯入會覆蓋目前進度，建議先匯出備份。</p>'+
     '<div class="row"><button data-action="export" type="button">匯出 JSON</button>'+
     '<button data-action="import" type="button">匯入 JSON</button></div>'+
