@@ -1400,7 +1400,7 @@ body:has(.eq-panel) .eq-mini,.equip-card.eq-selected .eq-mini{display:none!impor
 </head>
 <body>
 <header>
-  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v6.15.5（1–100F）</span></div>
+  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v6.16.0（1–100F）</span></div>
   <div id="topStatus" class="top-status" aria-live="polite"></div>
   <div class="row">
     <span id="clock" class="tag"></span>
@@ -1426,7 +1426,7 @@ body:has(.eq-panel) .eq-mini,.equip-card.eq-selected .eq-mini{display:none!impor
 
 /* ---------- 資料表（名稱對齊文字遊戲設計資料：7 流派／14 技能／49 詞綴／100 層／784 裝備名） ---------- */
 var CONFIG = {
-  schemaVersion: 21,
+  schemaVersion: 22,
   maxFloorPrototype: 100,       // v0.3 開放完整 1–100F
   customNpcCost: 30000,         // 自訂 NPC 隊友登錄費（我方補入設定）
   maxFloorDesign: 100,
@@ -2237,6 +2237,7 @@ function buyAutoSellTier(state,kind){
 function isHardProtectedEquip(state,eq){
   if(!eq) return true;
   if(eq.quality>=4||eq.locked||eq.bound||eq.quest||eq.unidentified) return true;
+  if((eq.gems&&eq.gems.length)||(eq.enhance||0)>0) return true; /* v6.16 鑲寶石/已強化不可自動處理 */
   var p=state&&state.player;
   return !!(p&&SLOTS.some(function(sl){return p.equipment[sl]===eq;}));
 }
@@ -2244,6 +2245,7 @@ function isProtectedEquip(state,eq){
   if(!eq) return true;
   if(eq.quality>=4) return true;               /* 史詩以上 */
   if(eq.locked||eq.bound||eq.quest||eq.unidentified) return true;
+  if((eq.gems&&eq.gems.length)||(eq.enhance||0)>0) return true; /* v6.16 寶石不可取下、強化投入不可自動賣熔 */
   var p=state.player;
   if(p){
     for(var i=0;i<SLOTS.length;i++) if(p.equipment[SLOTS[i]]===eq) return true; /* 穿戴中 */
@@ -3718,21 +3720,99 @@ function removePartyMember(state,n,reason,explicit){
   syncPartyLedger(state,reason||"remove");
   return true;
 }
-function chooseCloudSave(local,cloud,cloudMs){
-  if(!cloud||!cloud.player)return {adopt:false,hold:false,reason:"cloud-empty"};
-  if(!local||!local.player)return {adopt:true,hold:false,reason:"local-empty"};
+/* v6.16 存檔身分/同步守衛：邀請碼只留在登入記憶與記住登入欄位，
+   存檔只保存不可逆向的 ownerSourceId（與既有 sourceId 相同雜湊）。 */
+function isDeadSaveState(s){return !!(s&&!s.player&&s.deadInfo&&(s.deadInfo.inherit||s.deadInfo.report||s.deadInfo.name));}
+function isBlankSaveState(s){return !s||(!s.player&&!isDeadSaveState(s));}
+function saveOwnerSourceId(s){return (s&&s.server&&s.server.ownerSourceId)||"";}
+function saveSyncSeq(s){return Math.max(0,parseInt(s&&s.server&&s.server.syncSeq,10)||0);}
+function saveBaseSyncSeq(s){return Math.max(0,parseInt(s&&s.server&&s.server.baseSyncSeq,10)||0);}
+function saveDeathSeq(s){return Math.max(0,parseInt(s&&s.deadInfo&&s.deadInfo.deathSeq,10)||0);}
+function stripInviteSecrets(value){
+  if(Array.isArray(value)) return value.map(stripInviteSecrets);
+  if(value&&typeof value==="object"){
+    var out={};
+    Object.keys(value).forEach(function(k){
+      if(k==="inviteCode"||k==="invite_code") return;
+      out[k]=stripInviteSecrets(value[k]);
+    });
+    return out;
+  }
+  return value;
+}
+function prepareSaveForStorage(state,ownerSourceId){
+  var out=stripInviteSecrets(JSON.parse(JSON.stringify(state||{})));
+  if(!out.server||typeof out.server!=="object") out.server=defaultServerInfo();
+  if(ownerSourceId) out.server.ownerSourceId=ownerSourceId;
+  delete out.server.playerId; delete out.server.inviteCode;
+  out.server.syncSeq=saveSyncSeq(out); out.server.baseSyncSeq=saveBaseSyncSeq(out);
+  out.server.lastDeathSeq=Math.max(0,parseInt(out.server.lastDeathSeq,10)||0);
+  out.server.hasUnsyncedChanges=!!out.server.hasUnsyncedChanges;
+  return out;
+}
+function canUploadSave(state,sourceId){
+  if(isBlankSaveState(state)) return {ok:false,reason:"空白新世界不可上傳覆蓋雲端角色；建立角色或真死待繼承狀態才可同步。"};
+  var owner=saveOwnerSourceId(state);
+  if(sourceId&&owner&&owner!==sourceId) return {ok:false,reason:"本機存檔屬於另一帳號，已阻止同步到目前帳號。"};
+  return {ok:true,reason:""};
+}
+function chooseCloudSave(local,cloud,cloudMs,opts){
+  opts=opts||{};
+  var localDirty=!!opts.localDirty;
+  if(isBlankSaveState(cloud)){
+    if(isBlankSaveState(local)) return {adopt:false,hold:false,uploadLocal:false,reason:"cloud-empty"};
+    return {adopt:false,hold:false,uploadLocal:true,reason:"cloud-empty-local-valid"};
+  }
+  if(isBlankSaveState(local)) return {adopt:true,hold:false,uploadLocal:false,reason:"local-empty"};
+  var localOwner=saveOwnerSourceId(local),cloudOwner=saveOwnerSourceId(cloud);
+  if(localOwner&&cloudOwner&&localOwner!==cloudOwner)
+    return {adopt:false,hold:true,blockUpload:true,uploadLocal:false,reason:"account-mismatch"};
+  if(opts.sourceId&&localOwner&&localOwner!==opts.sourceId)
+    return {adopt:false,hold:true,blockUpload:true,uploadLocal:false,reason:"account-mismatch"};
+  var localSeq=saveSyncSeq(local),localBase=saveBaseSyncSeq(local),cloudSeq=saveSyncSeq(cloud);
+  var localDead=isDeadSaveState(local),cloudDead=isDeadSaveState(cloud);
+  if(cloudDead&&!localDead){
+    var cloudDeathSeq=saveDeathSeq(cloud),lastDeathSeq=Math.max(0,parseInt(local.server&&local.server.lastDeathSeq,10)||0);
+    if(cloudDeathSeq>0&&lastDeathSeq>=cloudDeathSeq&&localSeq>=cloudSeq)
+      return {adopt:false,hold:false,uploadLocal:true,reason:"inheritor-after-death"};
+    return {adopt:true,hold:false,uploadLocal:false,blockUpload:true,reason:"cloud-dead-priority"};
+  }
+  if(localDead&&!cloudDead){
+    var localDeathSeq=saveDeathSeq(local),cloudLastDeath=Math.max(0,parseInt(cloud.server&&cloud.server.lastDeathSeq,10)||0);
+    if(localDeathSeq>0&&cloudLastDeath>=localDeathSeq&&cloudSeq>localSeq)
+      return {adopt:true,hold:false,uploadLocal:false,reason:"cloud-inheritor-after-death"};
+    return {adopt:false,hold:false,uploadLocal:true,reason:"local-dead-priority"};
+  }
+  if(localDead&&cloudDead){
+    if(saveDeathSeq(local)>saveDeathSeq(cloud)||localSeq>cloudSeq)
+      return {adopt:false,hold:false,uploadLocal:true,reason:"local-dead-newer"};
+    if(saveDeathSeq(cloud)>saveDeathSeq(local)||cloudSeq>localSeq)
+      return {adopt:true,hold:false,uploadLocal:false,reason:"cloud-dead-newer"};
+    return {adopt:false,hold:false,uploadLocal:false,reason:"same-death"};
+  }
   var localParty=(local.party||[]),cloudParty=(cloud.party||[]);
   var missing=localParty.filter(function(id){return cloudParty.indexOf(id)<0;});
-  var localMs=local.lastSeenMs||0,lastSync=local.server&&local.server.lastSyncMs||0;
-  if(missing.length&&localMs>lastSync+1000){
-    return {adopt:false,hold:true,missingParty:missing,
-      reason:"本機隊伍比雲端多 "+missing.length+" 人且本機有未同步進度，已保留本機，避免雲端舊隊伍覆蓋。"};
+  /* 同步序號是唯一新舊判準；cloudMs/lastSeenMs 只作顯示，不再跨裝置時鐘比較。 */
+  if(cloudSeq>localBase){
+    if(localDirty) return {adopt:false,hold:true,missingParty:missing,uploadLocal:false,
+      reason:"雲端同步序號較新，且本機在啟動前已有未同步進度；兩邊都保留，未自動覆蓋。"};
+    return {adopt:true,hold:false,missingParty:missing,uploadLocal:false,reason:"cloud-seq-newer"};
   }
-  if(localMs>cloudMs+5000&&missing.length){
-    return {adopt:false,hold:true,missingParty:missing,
-      reason:"本機存檔較新且隊伍較完整，已保留本機，未用雲端覆蓋。"};
+  if(cloudSeq<localBase)
+    return {adopt:false,hold:false,missingParty:missing,uploadLocal:true,reason:"local-base-newer"};
+  if(cloudSeq===0&&localBase===0&&!localDirty){
+    /* schema22 前舊存檔沒有序號：本機啟動前未標未同步時沿用雲端為準完成遷移；
+       若本機有未同步標記則在下方保留本機，不用伺服器/本機時鐘猜新舊。 */
+    return {adopt:true,hold:false,missingParty:missing,uploadLocal:false,reason:"legacy-cloud-adopt"};
   }
-  return {adopt:cloudMs>lastSync+5000,hold:false,reason:"cloud-newer"};
+  var partyAtSync=local.server&&Array.isArray(local.server.partyIdsAtSync)?local.server.partyIdsAtSync:null;
+  var addedAfterSync=partyAtSync?missing.filter(function(id){return partyAtSync.indexOf(id)<0;}):[];
+  if(localDirty||addedAfterSync.length)
+    return {adopt:false,hold:false,missingParty:missing,uploadLocal:true,
+      reason:addedAfterSync.length?"本機在上次同步後新增隊員且雲端序號未超越本機基準，保留本機待同步。":"本機有未同步進度且雲端序號未超越本機基準，保留本機待同步。"};
+  if(missing.length&&partyAtSync)
+    return {adopt:true,hold:false,missingParty:missing,uploadLocal:false,reason:"cloud-party-removal-at-sync-baseline"};
+  return {adopt:false,hold:false,missingParty:missing,uploadLocal:false,reason:"same-seq"};
 }
 function joinedMembers(state){
   return (state.party||[]).map(function(id){return npcById(state,id);})
@@ -3784,9 +3864,9 @@ function priestTurn(state,context,lines){
   joinedMembers(state).filter(function(n){return n.style==="priest";}).forEach(function(pr){
     var ns=npcStats(pr,state),st=playerStats(state),pPct=st.maxHp?p.hp/st.maxHp*100:100;
     var healPct=clamp(3.5+(ns.healPct||0)*100+pr.level*0.035,3.5,10); /* v6.15.1 祭司治療不再把藥水消耗壓到長期0 */
-    var targets=joinedMembers(state).filter(function(n){return (n.hpPct===undefined?100:n.hpPct)<92;})
+    var targets=joinedMembers(state).filter(function(n){var hp=n.hpPct===undefined?100:n.hpPct;return hp>0&&hp<92;})
       .map(function(n){return {kind:"npc",n:n,pct:n.hpPct===undefined?100:n.hpPct};});
-    if(pPct<92)targets.push({kind:"player",pct:pPct});
+    if(p.hp>0&&pPct<92)targets.push({kind:"player",pct:pPct});
     targets.sort(function(a,b){return a.pct-b.pct;});
     var skill=teamSkillReady(state,pr);
     if(!targets.length){
@@ -3825,7 +3905,7 @@ function damageTeammate(state,n,hurtPct,cause,lines,attacker,out){
   if(out){out.absorb=absorb;out.net=net;out.potion=false;out.dead=false;}
   if(net>0) addCombatFx(state,"npc:"+n.id,(attacker||"敵人")+" -"+fmtPct1(net),"dmg");
   else if(absorb>0) addCombatFx(state,"npc:"+n.id,(attacker||"敵人")+" 護盾吸收 "+fmtPct1(absorb),"block");
-  if(n.hpPct<55&&(n.potions||0)>0){
+  if(n.hpPct>0&&n.hpPct<55&&(n.potions||0)>0){ /* v6.16 致命傷先判死，藥水不可復活 */
     n.potions--; n.hpPct=Math.min(100,n.hpPct+potionHealPct(state)*100);
     var dl=n.name+" 喝下自己的回復藥水（剩 "+n.potions+"／10 瓶，生命回至 "+Math.round(n.hpPct)+"%）。";
     if(out)out.potion=true;
@@ -4312,6 +4392,10 @@ function createPlayer(state,name,styleKey,inherit){
     (inherit.items||[]).forEach(function(eq){ p.inventory.push(eq); });
     p.bonusSkillPoints=inherit.skillPoints||0;
     pushLog(state,"繼承了前任登塔者的遺產："+inherit.gold+" 魂米、"+(inherit.items||[]).length+" 件抽籤裝備、技能點 "+p.bonusSkillPoints+"（前任 20%）。背包／倉庫擴充永久保留。");
+  }
+  if(state.deadInfo){
+    if(!state.server||typeof state.server!=="object") state.server=defaultServerInfo();
+    state.server.lastDeathSeq=Math.max(state.server.lastDeathSeq||0,state.deadInfo.deathSeq||0);
   }
   state.player = p; state.deadInfo = null;
   p.skillTree=defaultSkillTree();
@@ -4919,7 +5003,7 @@ function challengeArenaTeam(state,opponent,mode,lineupIds){
 }
 function arenaLeaderboard(state,players){
   var rows=[];
-  var selfId=state.server&&state.server.playerId?sourceIdFromInvite(state.server.playerId):"self";
+  var selfId=(state.server&&state.server.ownerSourceId)||"self";
   rows.push({sourceId:selfId,name:(state.server&&state.server.playerName)||"你",
     characterName:state.player?state.player.name:"—",level:state.player?state.player.level:0,
     rating:state.arena?state.arena.rating:1000,wins:state.arena?state.arena.wins:0,
@@ -4950,7 +5034,7 @@ function normalizeChatMessage(m){
     author:String(m.author||"登塔者").slice(0,24),
     character:String(m.character||"").slice(0,24),
     title:String(m.title||"").slice(0,24),
-    authorId:String(m.authorId||""),text:String(m.text).slice(0,160)};
+    authorId:/^p\d+$/.test(String(m.authorId||""))?String(m.authorId):"",text:String(m.text).slice(0,160)};
 }
 function mergeChatMessages(a,b){
   var seen={},out=[];
@@ -4988,7 +5072,7 @@ function mergeHonors(a,b){
       var rec=src[k]; if(!rec||!rec.winner) return;
       var floor=clamp(parseInt(rec.floor||k,10)||0,1,100);
       var clean={floor:floor,boss:bossName(floor),winner:String(rec.winner).slice(0,40),
-        kind:String(rec.kind||"player"),participants:String(rec.participants||"").slice(0,120),
+        kind:["player","raid","legacy"].indexOf(rec.kind)>=0?rec.kind:"player",participants:String(rec.participants||"").slice(0,120),
         t:Number(rec.t)||0,ts:Number(rec.ts)||0};
       if(!out[floor]||clean.ts<out[floor].ts) out[floor]=clean;
     });
@@ -4999,11 +5083,11 @@ function mergeArenaRatings(a,b){
   var out={};
   [a||{},b||{}].forEach(function(src){
     Object.keys(src).forEach(function(id){
-      var r=src[id]; if(!r) return;
+      var r=src[id]; if(!r||!/^p\d+$/.test(id)) return;
       var clean={name:String(r.name||"玩家").slice(0,24),
         character:String(r.character||"").slice(0,24),
-        rating:Math.max(100,Math.round(Number(r.rating)||1000)),
-        wins:Math.max(0,parseInt(r.wins,10)||0),losses:Math.max(0,parseInt(r.losses,10)||0),
+        rating:clamp(Math.round(Number(r.rating)||1000),100,100000),
+        wins:clamp(parseInt(r.wins,10)||0,0,1000000),losses:clamp(parseInt(r.losses,10)||0,0,1000000),
         updatedAtMs:Number(r.updatedAtMs)||0};
       if(!out[id]||clean.updatedAtMs>out[id].updatedAtMs||
          (clean.updatedAtMs===out[id].updatedAtMs&&clean.rating>out[id].rating)) out[id]=clean;
@@ -5208,7 +5292,7 @@ function challengeBoss(state){
         roundLines.push("🩸 「"+bossName(floor)+"」攻擊 → "+sh.characterName+"（影子）-"+fmtPct1(shHurt)+"。");
       });
     }
-    if(ensureSettings(state.settings).autoPotion!==false&&p.hp/st.maxHp*100<state.settings.potionPct){
+    if(p.hp>0&&ensureSettings(state.settings).autoPotion!==false&&p.hp/st.maxHp*100<state.settings.potionPct){
       if(useHealthPotion(state,true).ok)roundLines.push(p.name+" 喝下回復藥水（獨立 CD）。");
     }
     arenaFrame(roundLines,lastHit,bossFx);
@@ -5440,7 +5524,10 @@ function killPlayer(state,cause){
     itemsTotal:allItems.length,skillPointsSpent:spent,skillPointsInherit:Math.floor(spent*0.2),
     party:state.party.map(function(id){var n=npcById(state,id);return n?n.name:"?";}).join("、")||"無",
     storyIdx:state.story?state.story.idx:0,portalFloor:state.portalFloor,clearedFloor:state.clearedFloor};
+  if(!state.server||typeof state.server!=="object") state.server=defaultServerInfo();
+  var deathSeq=Math.max(state.server.baseSyncSeq||0,state.server.syncSeq||0,state.server.lastDeathSeq||0)+1;
   state.deadInfo={
+    deathSeq:deathSeq, deathId:"d"+deathSeq+"-"+hashStr(p.name+"|"+cause+"|"+state.worldTimeSec),
     name:p.name, level:p.level, floor:p.floor, cause:cause, t:state.worldTimeSec, report:report,
     drawConfirmed:false,
     inherit:{gold:Math.floor(p.gold/2), items:[], pool:allItems, skillPoints:Math.floor(spent*0.2)}
@@ -5648,6 +5735,7 @@ function recruit(state,npcId,tierIdx){
 function potionPrice(state){return Math.max(20,Math.round(180*townScale(state)*state.market.factor));} /* v6.3 藥水高價 */
 function useHealthPotion(state,auto){
   var p=state.player; if(!p) return {ok:false,msg:"尚無角色"};
+  if(p.hp<=0) return {ok:false,msg:"生命已歸零，真死不可用藥水復活。"};
   var st=playerStats(state);
   if(p.potions<=0) return {ok:false,msg:"沒有回復藥水。"};
   if(state.worldTimeSec<(p.potionReadyAt||0)) return {ok:false,msg:"回復藥水冷卻中（獨立 CD，剩 "+Math.ceil(p.potionReadyAt-state.worldTimeSec)+" 秒）。"};
@@ -6233,7 +6321,7 @@ function ensureV5(data){
   return data;
 }
 function defaultServerInfo(){
-  return {mode:"supabase", url:"", playerId:"", playerName:"", connected:false, lastSyncMs:0};
+  return {mode:"supabase", url:"", ownerSourceId:"", playerName:"", connected:false, lastSyncMs:0, syncSeq:0, baseSyncSeq:0, lastDeathSeq:0, hasUnsyncedChanges:false, unsyncedProgressMs:0, partyIdsAtSync:null};
 }
 function ensureV6(data){
   ensureV5(data);
@@ -6241,7 +6329,7 @@ function ensureV6(data){
   if(!data.server||typeof data.server!=="object") data.server=defaultServerInfo();
   if(data.server.mode===undefined) data.server.mode="supabase";
   if(data.server.url===undefined) data.server.url="";
-  if(data.server.playerId===undefined) data.server.playerId="";
+  if(data.server.ownerSourceId===undefined) data.server.ownerSourceId="";
   if(data.server.playerName===undefined) data.server.playerName="";
   if(data.server.connected===undefined) data.server.connected=false;
   if(data.server.lastSyncMs===undefined) data.server.lastSyncMs=0;
@@ -6529,9 +6617,28 @@ function ensureV21(data){
   }
   return data;
 }
+function ensureV22(data){
+  ensureV21(data); data.schemaVersion=22;
+  if(!data.server||typeof data.server!=="object") data.server=defaultServerInfo();
+  var legacyId=data.server.playerId||data.server.inviteCode||data.server.invite_code||"";
+  if(!data.server.ownerSourceId&&legacyId) data.server.ownerSourceId=sourceIdFromInvite(legacyId);
+  delete data.server.playerId; delete data.server.inviteCode; delete data.server.invite_code;
+  data.server.syncSeq=Math.max(0,parseInt(data.server.syncSeq,10)||0);
+  data.server.baseSyncSeq=Math.max(0,parseInt(data.server.baseSyncSeq,10)||0);
+  if(data.server.syncSeq<data.server.baseSyncSeq) data.server.syncSeq=data.server.baseSyncSeq;
+  data.server.lastDeathSeq=Math.max(0,parseInt(data.server.lastDeathSeq,10)||0);
+  data.server.hasUnsyncedChanges=!!data.server.hasUnsyncedChanges;
+  data.server.unsyncedProgressMs=Math.max(0,Number(data.server.unsyncedProgressMs)||0);
+  if(!Array.isArray(data.server.partyIdsAtSync)) data.server.partyIdsAtSync=null;
+  if(data.deadInfo){
+    if(!data.deadInfo.deathSeq) data.deadInfo.deathSeq=Math.max(1,data.server.baseSyncSeq+1,data.server.lastDeathSeq+1);
+    if(!data.deadInfo.deathId) data.deadInfo.deathId="d"+data.deadInfo.deathSeq+"-"+hashStr((data.deadInfo.name||"")+"|"+(data.deadInfo.cause||"")+"|"+(data.deadInfo.t||0));
+  }
+  return stripInviteSecrets(data);
+}
 function migrateSave(data){
   if(!data||typeof data!=="object") return null;
-  if([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21].indexOf(data.schemaVersion)>=0) return ensureV21(data);
+  if([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22].indexOf(data.schemaVersion)>=0) return ensureV22(data);
   return null;
 }
 
@@ -6557,7 +6664,7 @@ function classifyStoredSave(raw){
 var SAVE_KEY="xing_huan_zhi_ta_save_v1";
 var LocalStorageAdapter={
   load:function(){ try{var s=localStorage.getItem(SAVE_KEY);return s?JSON.parse(s):null;}catch(e){return null;} },
-  save:function(state){ try{localStorage.setItem(SAVE_KEY,JSON.stringify(state));return true;}catch(e){return false;} },
+  save:function(state){ try{localStorage.setItem(SAVE_KEY,JSON.stringify(prepareSaveForStorage(state)));return true;}catch(e){return false;} },
   clear:function(){ try{localStorage.removeItem(SAVE_KEY);}catch(e){} }
 };
 /* SupabaseAdapter（v1.0 實作）：同一個公開網頁、5 人邀請碼登入的共享私服。
@@ -6610,11 +6717,11 @@ function normalizeWorldData(data){
     portalFloor:clamp(parseInt(data.portalFloor,10)||1,1,100),
     clearedFloor:clamp(parseInt(data.clearedFloor,10)||0,0,100),
     raid:{targetFloor:target,
-      progress:Math.max(0,Number(raid.progress)||0),
+      progress:clamp(Number(raid.progress)||0,0,Math.max(1,Number(raid.needed)||raidNeeded(target))),
       needed:Math.max(1,Number(raid.needed)||raidNeeded(target))},
     market:{factor:clamp(Number(data.market&&data.market.factor)||1,CONFIG.marketMin,CONFIG.marketMax)},
-    news:Array.isArray(data.news)?data.news.filter(function(n){return n&&n.msg;}):[],
-    deathList:Array.isArray(data.deathList)?data.deathList.filter(function(d){return d&&d.name;}):[],
+    news:Array.isArray(data.news)?data.news.filter(function(n){return n&&n.msg;}).slice(0,120).map(function(n){return {t:Number(n.t)||0,msg:String(n.msg).slice(0,240)};}):[],
+    deathList:Array.isArray(data.deathList)?data.deathList.filter(function(d){return d&&d.name;}).slice(0,60).map(function(d){return {name:String(d.name).slice(0,24),level:clamp(parseInt(d.level,10)||0,0,1000),cause:String(d.cause||"").slice(0,160),t:Number(d.t)||0};}):[],
     messages:mergeChatMessages(data.messages||[],[]),
     honors:mergeHonors(data.honors||{},{}),
     arenaRatings:mergeArenaRatings(data.arenaRatings||{},{}),
@@ -6623,8 +6730,8 @@ function normalizeWorldData(data){
 }
 function sharedWorldFromState(state){
   var ratings=mergeArenaRatings(state.sharedArenaRatings||{}, {});
-  if(state.server&&state.server.playerId&&state.player){
-    ratings[sourceIdFromInvite(state.server.playerId)]={
+  if(state.server&&state.server.ownerSourceId&&state.player){
+    ratings[state.server.ownerSourceId]={
       name:state.server.playerName||"玩家",character:state.player.name,
       rating:state.arena?state.arena.rating:1000,
       wins:state.arena?state.arena.wins:0,losses:state.arena?state.arena.losses:0,
@@ -6638,6 +6745,30 @@ function sharedWorldFromState(state){
     honors:state.honors||{}, arenaRatings:ratings,
     updatedAtMs:Date.now()
   });
+}
+function validateSharedWorldForUpload(merged,remote,state,sourceId){
+  var out=normalizeWorldData(merged),base=normalizeWorldData(remote);
+  var ownName=state&&state.player?state.player.name:"";
+  var playerName=(state&&state.server&&state.server.playerName)||"玩家";
+  /* 聊天：只送遠端既有訊息 + 自己 authorId 的訊息，作者欄位以登入身分重寫。 */
+  var ownMessages=out.messages.filter(function(m){return sourceId&&m.authorId===sourceId;})
+    .map(function(m){return {id:m.id,t:m.t,ts:m.ts,channel:m.channel,author:String(playerName).slice(0,24),
+      character:String(ownName).slice(0,24),title:m.title,authorId:sourceId,text:m.text};});
+  out.messages=mergeChatMessages(base.messages,ownMessages);
+  /* 榮譽：遠端既有 + 本人首通/攻略組且不超過本機已攻略樓層；其餘不由前端新增。 */
+  var honors=mergeHonors(base.honors,{});
+  Object.keys(out.honors||{}).forEach(function(k){
+    var h=out.honors[k];
+    if(h&&h.floor<=(state&&state.clearedFloor||0)&&(h.winner===ownName||h.winner==="攻略組")) honors[h.floor]=h;
+  });
+  out.honors=honors;
+  /* 競技積分：遠端既有 + 自己一列。 */
+  var ratings=mergeArenaRatings(base.arenaRatings,{});
+  if(sourceId&&out.arenaRatings[sourceId]) ratings[sourceId]=out.arenaRatings[sourceId];
+  out.arenaRatings=ratings;
+  /* portal/cleared/raid/news/deathList/market 已正規化與封頂；但客戶端仍可偽造推進，
+     真正授權與增量限制必須在 RPC SQL 內做，前端不宣稱已解決。 */
+  return out;
 }
 function mergeFeed(a,b,cap,keyFn){
   var seen={}, out=[];
@@ -6669,39 +6800,46 @@ function mergeWorldData(local,remote){
   };
 }
 function playerSummaryFromRow(row,selfInvite){
-  var save=(row&&row.save&&typeof row.save==="object")?row.save:null;
+  row=row||{};
+  /* 只保留摘要欄位。即使 RPC 誤回 save/invite_code，也只用來計算摘要，
+     不把完整存檔或邀請碼留在前端狀態；真正修復仍須 RPC 只回摘要。 */
+  var summary=(row.summary&&typeof row.summary==="object")?row.summary:row;
+  var save=(row.save&&typeof row.save==="object")?row.save:null;
   var pl=save?save.player:null;
   var eq=pl&&pl.equipment?pl.equipment:{};
   function score(slot){return equipScore(eq[slot]);}
   var lv=pl?Math.max(0,(pl.level||1)-1):0;
   var atk=pl?Math.round(((pl.baseAtk||50)+lv*6+score("weapon")+
     (score("earring")+score("necklace")+score("ring"))*0.35+score("shoes")*0.2)*
-    (1+((pl.permBonus&&pl.permBonus.atk)||0))):0;
-  var def=pl?Math.round(((pl.baseDef||12)+lv*2.5+score("shield")+score("helmet")+
-    score("shoes")*0.5)*(1+((pl.permBonus&&pl.permBonus.def)||0))):0;
+    (1+((pl.permBonus&&pl.permBonus.atk)||0))):(Number(summary.atk)||0);
+  var def=pl?Math.round(((pl.baseDef||12)+lv*2.5+score("shield")+(score("helmet")+
+    score("shoes")*0.5))*(1+((pl.permBonus&&pl.permBonus.def)||0))):(Number(summary.def)||0);
   var maxHp=pl?Math.round(((pl.baseHp||500)+lv*55+score("helmet")*2)*
-    (1+((pl.permBonus&&pl.permBonus.hp)||0))):0;
-  var title="";
-  if(save&&save.titles&&save.titles.current){
+    (1+((pl.permBonus&&pl.permBonus.hp)||0))):(Number(summary.maxHp||summary.max_hp)||0);
+  var title=String(summary.title||"").slice(0,24);
+  if(!title&&save&&save.titles&&save.titles.current){
     var found=titleById(save.titles.current); if(found) title=found.name;
   }
+  var sourceId=row.source_id||summary.sourceId||summary.source_id||"";
+  if(!/^p\d+$/.test(String(sourceId))) sourceId=row.invite_code?sourceIdFromInvite(row.invite_code):"";
+  var selfSourceId=selfInvite?sourceIdFromInvite(selfInvite):"";
   return {
-    sourceId:row&&row.source_id?row.source_id:(row&&row.invite_code?sourceIdFromInvite(row.invite_code):""),
-    name:(row&&row.player_name)||"未命名玩家",
-    playerName:(row&&row.player_name)||"未命名玩家",
-    isSelf:!!(row&&(row.is_self||(selfInvite&&row.invite_code===selfInvite))),
-    hasSave:!!save,
-    characterName:pl?pl.name:(save&&save.deadInfo?save.deadInfo.name:""),
-    style:pl?(pl.style||"swordsman"):"swordsman",
-    level:pl?pl.level:(save&&save.deadInfo?save.deadInfo.level:0),
-    floor:pl?pl.floor:(save?save.portalFloor||1:1),
-    zone:pl?(pl.zone||"town"):"town",
-    dead:!!(save&&!pl&&save.deadInfo),
+    sourceId:sourceId,
+    name:String(row.player_name||summary.playerName||summary.name||"未命名玩家").slice(0,24),
+    playerName:String(row.player_name||summary.playerName||summary.name||"未命名玩家").slice(0,24),
+    isSelf:!!(row.is_self||summary.isSelf||summary.is_self||(selfSourceId&&sourceId===selfSourceId)),
+    hasSave:!!(save||row.has_save||summary.hasSave||summary.has_save),
+    characterName:String(pl?pl.name:(summary.characterName||summary.character_name||(save&&save.deadInfo?save.deadInfo.name:""))).slice(0,24),
+    style:String(pl?(pl.style||"swordsman"):(summary.style||"swordsman")),
+    level:pl?pl.level:(Number(summary.level)||(save&&save.deadInfo?save.deadInfo.level:0)),
+    floor:pl?pl.floor:(Number(summary.floor)||(save?save.portalFloor||1:1)),
+    zone:String(pl?(pl.zone||"town"):(summary.zone||"town")),
+    dead:!!(summary.dead||(save&&!pl&&save.deadInfo)),
     atk:atk,def:def,maxHp:maxHp,title:title,
-    rating:save&&save.arena?save.arena.rating:1000,
-    arenaWins:save&&save.arena?save.arena.wins:0,
-    arenaLosses:save&&save.arena?save.arena.losses:0,
-    updatedAt:(row&&row.updated_at)||""
+    rating:Number(summary.rating)||(save&&save.arena?save.arena.rating:1000),
+    arenaWins:Number(summary.arenaWins||summary.arena_wins)||(save&&save.arena?save.arena.wins:0),
+    arenaLosses:Number(summary.arenaLosses||summary.arena_losses)||(save&&save.arena?save.arena.losses:0),
+    updatedAt:String(row.updated_at||summary.updatedAt||summary.updated_at||"")
   };
 }
 var SupabaseAdapter={
@@ -6724,7 +6862,7 @@ var SupabaseAdapter={
     return this.rpc("game_login",{p_invite:invite}).then(function(r){
       self.inviteCode=invite;
       self.playerName=(r&&r.player_name)||"";
-      return {player:{id:invite,name:self.playerName},
+      return {player:{id:sourceIdFromInvite(invite),sourceId:sourceIdFromInvite(invite),name:self.playerName},
         hasSave:!!(r&&r.save), cloudSave:(r&&r.save)||null,
         cloudUpdatedAt:(r&&r.updated_at)||"",
         world:self.worldFrom(r&&r.world).world,
@@ -6757,14 +6895,24 @@ var SupabaseAdapter={
     });
   },
   /* 上傳存檔＋同步共享世界：先拉雲端世界與本機合併（取較前進）再寫回，避免倒退 */
-  save:function(state){
-    var self=this;
+  save:function(state,opts){
+    var self=this; opts=opts||{};
     if(!this.inviteCode) return Promise.reject(new Error("請先登入私服再同步。"));
+    var sourceId=sourceIdFromInvite(this.inviteCode);
+    var guard=canUploadSave(state,sourceId);
+    if(!guard.ok) return Promise.reject(new Error(guard.reason));
     return this.world().then(function(w){
-      var merged=mergeWorldData(sharedWorldFromState(state),w.world);
-      return self.rpc("game_save",{p_invite:self.inviteCode,p_save:state,p_world:merged})
+      var merged=validateSharedWorldForUpload(
+        mergeWorldData(sharedWorldFromState(state),w.world),w.world,state,sourceId);
+      var nextSeq=Math.max(saveBaseSyncSeq(state),saveSyncSeq(state),
+        Math.max(0,parseInt(opts.cloudSeq,10)||0))+1;
+      var payload=prepareSaveForStorage(state,sourceId);
+      payload.server.syncSeq=nextSeq; payload.server.baseSyncSeq=nextSeq;
+      payload.server.hasUnsyncedChanges=false; payload.server.unsyncedProgressMs=0; payload.server.partyIdsAtSync=(payload.party||[]).slice();
+      payload.server.connected=true; payload.server.playerName=self.playerName||payload.server.playerName||"";
+      return self.rpc("game_save",{p_invite:self.inviteCode,p_save:payload,p_world:merged})
         .then(function(r){
-          return {savedAtMs:Date.now(), world:merged,
+          return {savedAtMs:Date.now(), syncSeq:nextSeq, world:merged,
             players:self.summaries(r&&r.players)};
         });
     });
@@ -6773,8 +6921,12 @@ var SupabaseAdapter={
   chat:function(state){
     var self=this;
     if(!this.inviteCode) return Promise.reject(new Error("請先登入私服再發言。"));
+    var sourceId=sourceIdFromInvite(this.inviteCode);
+    var guard=canUploadSave(state,sourceId);
+    if(!guard.ok) return Promise.reject(new Error(guard.reason));
     return this.world().then(function(w){
-      var merged=mergeWorldData(sharedWorldFromState(state),w.world);
+      var merged=validateSharedWorldForUpload(
+        mergeWorldData(sharedWorldFromState(state),w.world),w.world,state,sourceId);
       return self.rpc("game_chat",{p_invite:self.inviteCode,p_world:merged})
         .then(function(r){
           return {world:merged,players:self.summaries(r&&r.players)};
@@ -6808,7 +6960,7 @@ function stateFingerprint(state){
   var json;
   try{
     json=JSON.stringify(state,function(k,v){
-      return (k==="lastSeenMs"||k==="lastSyncMs")?undefined:v;
+      return (["lastSeenMs","lastSyncMs","syncSeq","baseSyncSeq","hasUnsyncedChanges","unsyncedProgressMs","connected"].indexOf(k)>=0)?undefined:v;
     });
   }catch(e){ return ""; }
   var h=5381;
@@ -6895,7 +7047,7 @@ if(typeof module!=="undefined"&&module.exports){
     ServerAdapter:ServerAdapter,SupabaseAdapter:SupabaseAdapter,SUPABASE_URL:SUPABASE_URL,
     normalizeServerUrl:normalizeServerUrl,applySharedWorld:applySharedWorld,
     normalizeWorldData:normalizeWorldData,sharedWorldFromState:sharedWorldFromState,
-    mergeWorldData:mergeWorldData,playerSummaryFromRow:playerSummaryFromRow,
+    mergeWorldData:mergeWorldData,playerSummaryFromRow:playerSummaryFromRow,validateSharedWorldForUpload:validateSharedWorldForUpload,prepareSaveForStorage:prepareSaveForStorage,stripInviteSecrets:stripInviteSecrets,canUploadSave:canUploadSave,isBlankSaveState:isBlankSaveState,isDeadSaveState:isDeadSaveState,saveSyncSeq:saveSyncSeq,saveBaseSyncSeq:saveBaseSyncSeq,
     stateFingerprint:stateFingerprint,shouldAutoSync:shouldAutoSync,
     defaultServerInfo:defaultServerInfo,restCost:restCost,instantRest:instantRest,townHealEtaSec:townHealEtaSec,
     STORY_CHAPTERS:STORY_CHAPTERS,STORY_INTERLUDES:STORY_INTERLUDES,storyFlat:storyFlat,storyCurrent:storyCurrent,
@@ -6951,11 +7103,18 @@ var uiState={infoTab:"chat",leftTab:"party",centerTab:"town",page:"action",manua
 var INVITE_KEY="xing_huan_zhi_ta_invite";
 function save(){
   if(!state||uiState.saveBlocked)return false;
+  if(!state.server||typeof state.server!=="object") state.server=defaultServerInfo();
+  delete state.server.playerId; delete state.server.inviteCode; delete state.server.invite_code;
   state.lastSeenMs=Date.now();
+  var hash=stateFingerprint(state);
+  if(uiState.syncHash&&hash!==uiState.syncHash){
+    uiState.syncDirty=true;
+    if(!state.server.hasUnsyncedChanges) state.server.unsyncedProgressMs=Date.now();
+    state.server.hasUnsyncedChanges=true;
+  }
   var okSave=Storage.save(state);
   uiState.saveError=okSave?"":"本機存檔寫入失敗（瀏覽器空間可能已滿），請匯出 JSON 備份。";
   if(okSave)uiState.localSavedMs=Date.now();
-  if(SupabaseAdapter.inviteCode&&stateFingerprint(state)!==uiState.syncHash)uiState.syncDirty=true;
   return okSave;
 }
 function isPaused(){return uiState.localPaused!==null?!!uiState.localPaused:!!(state&&state.settings&&state.settings.paused);}
@@ -7805,7 +7964,7 @@ function ambientChatHtml(){
 }
 function chatHtml(){
   var channel=uiState.chatChannel||"world";
-  var selfId=state.server&&state.server.playerId?sourceIdFromInvite(state.server.playerId):"";
+  var selfId=(state.server&&state.server.ownerSourceId)||"";
   var partyIds={}; if(selfId) partyIds[selfId]=true;
   (state.shadowParty||[]).forEach(function(sh){partyIds[sh.sourceId]=true;});
   var msgs=(state.chatMessages||[]).filter(function(m){
@@ -9069,6 +9228,8 @@ function bindChat(){
 }
 function syncWorldOnly(){
   if(!SupabaseAdapter.inviteCode) return;
+  var guard=canUploadSave(state,sourceIdFromInvite(SupabaseAdapter.inviteCode));
+  if(!guard.ok){uiState.serverStatus="已阻止共享世界同步："+guard.reason;renderIfIdle();return;}
   SupabaseAdapter.chat(state).then(function(data){applyServerData(data);save();renderIfIdle();})
     .catch(function(e){uiState.serverStatus="共享世界同步失敗："+(e&&e.message?e.message:e)+"（本機已保留，稍後自動同步）";renderIfIdle();});
 }
@@ -9078,6 +9239,8 @@ function sendChat(){
   var text=input.value.trim().slice(0,160);
   if(!text) return;
   if(!SupabaseAdapter.inviteCode){alert("登入私服後才能發言。");return;}
+  var chatGuard=canUploadSave(state,sourceIdFromInvite(SupabaseAdapter.inviteCode));
+  if(!chatGuard.ok){alert("已阻止發言同步："+chatGuard.reason);return;}
   var title=currentTitle(state);
   addChatMessage(state,{id:"m"+Date.now()+"-"+Math.floor(Math.random()*1e6),
     t:state.worldTimeSec,ts:Date.now(),channel:sel?sel.value:(uiState.chatChannel||"world"),
@@ -9167,7 +9330,11 @@ function bindImport(){
       try{
         var data=migrateSave(JSON.parse(reader.result));
         if(!data) throw new Error("版本不符");
-        state=data; uiState.saveBlocked=""; applyLocalPause(); settleOffline(state,Date.now()); save(); render();
+        state=data; uiState.saveBlocked=""; applyLocalPause(); settleOffline(state,Date.now());
+        uiState.bootHadUnsynced=true;
+        if(SupabaseAdapter.inviteCode){uiState.syncHold=true;uiState.syncDirty=true;
+          uiState.serverStatus="已匯入本機存檔；為避免覆蓋雲端，自動同步已停住，請到私服帳號手動選擇載入雲端或以本機覆蓋。";}
+        save(); render();
         alert("存檔匯入成功。");
       }catch(e){ alert("匯入失敗：檔案不是有效的星環之塔存檔。"); }
     };
@@ -9214,47 +9381,58 @@ function flushPendingImmediateSync(){
 }
 function doServerSync(reason){
   if(!SupabaseAdapter.inviteCode) return Promise.resolve(false);
-  if(reason!=="manual"&&!uiState._syncConflictChecked){
-    uiState._syncConflictChecked=true;
-    return SupabaseAdapter.load().then(function(data){
-      var cloudMs=data.cloudUpdatedAt?Date.parse(data.cloudUpdatedAt):0;
-      var last=lastSyncMs();
-      if(data.save&&cloudMs&&last&&cloudMs>last+5000&&uiState.syncDirty){
-        uiState.syncHold=true;
-        uiState.serverStatus="警告：同一邀請碼的雲端存檔已被另一台裝置更新（雲端較新）。本機與雲端都保留，自動同步已停住；請到私服帳號選「載入雲端」或「以本機覆蓋雲端」。";
+  if(uiState.syncInFlight){ if(reason==="immediate") uiState.syncPendingImmediate=true; return Promise.resolve(false); }
+  if(reason!=="manual"&&uiState.syncHold){ if(reason==="immediate") uiState.syncPendingImmediate=true; return Promise.resolve(false); }
+  var sourceId=sourceIdFromInvite(SupabaseAdapter.inviteCode);
+  var guard=canUploadSave(state,sourceId);
+  if(!guard.ok){
+    uiState.serverStatus="已阻止同步："+guard.reason;
+    if(reason==="manual") render(); else renderIfIdle();
+    return Promise.resolve(false);
+  }
+  uiState.syncInFlight=true;
+  save();
+  /* v6.16 每次上傳前先讀雲端；讀取失敗絕不上傳，不再用伺服器/本機時鐘猜新舊。 */
+  return SupabaseAdapter.load().then(function(data){
+    var cloud=data&&data.save?migrateSave(JSON.parse(JSON.stringify(data.save))):null;
+    var cloudSeq=cloud?saveSyncSeq(cloud):0;
+    if(cloud&&!isBlankSaveState(cloud)){
+      var choice=chooseCloudSave(state,cloud,0,{localDirty:true,sourceId:sourceId});
+      var hardBlock=choice.blockUpload||choice.reason==="account-mismatch"||choice.reason==="cloud-dead-priority";
+      if(hardBlock||(choice.hold&&reason!=="manual")){
+        uiState.syncInFlight=false; uiState.syncHold=true;
+        uiState.serverStatus="警告："+(choice.reason==="cloud-dead-priority"
+          ?"雲端已是真死待繼承狀態，本機舊活角色不可復活上傳；請載入雲端。"
+          :choice.reason==="account-mismatch"?"本機存檔屬於另一帳號，已阻止同步到目前帳號。"
+          :"雲端同步序號較新且本機有未同步進度，兩邊都保留；請選載入雲端或以本機覆蓋。");
         pushMajorEvent(state,"sync",uiState.serverStatus); save(); render();
         return false;
       }
-      return doServerSync(reason);
-    }).catch(function(){ return doServerSync(reason); });
-  }
-  uiState._syncConflictChecked=false;
-  if(uiState.syncInFlight){ if(reason==="immediate") uiState.syncPendingImmediate=true; return Promise.resolve(false); }
-  if(reason!=="manual"&&uiState.syncHold){ if(reason==="immediate") uiState.syncPendingImmediate=true; return Promise.resolve(false); }
-  uiState.syncInFlight=true;
-  save();
-  return SupabaseAdapter.save(state).then(function(data){
-    uiState.syncInFlight=false;
-    uiState.syncHold=false;
-    uiState.syncHash=stateFingerprint(state); uiState.syncDirty=false;
-    uiState.syncLastMs=data.savedAtMs||Date.now();
-    if(!state.server) state.server=defaultServerInfo();
-    state.server.connected=true;
-    state.server.lastSyncMs=data.savedAtMs||Date.now();
-    applyServerData(data);
-    if(reason==="manual") uiState.serverStatus="存檔已同步到伺服器，共享世界傳送門至 "+state.portalFloor+"F。";
-    else if(reason==="immediate"||reason==="close") uiState.serverStatus="重要進度已即時同步到私服。";
-    save();
-    if(reason==="manual") render(); else renderIfIdle();
-    flushPendingImmediateSync();
-    return true;
+    }
+    return SupabaseAdapter.save(state,{cloudSeq:cloudSeq}).then(function(saved){
+      uiState.syncInFlight=false; uiState.syncHold=false;
+      if(!state.server) state.server=defaultServerInfo();
+      state.server.mode="supabase"; state.server.connected=true;
+      state.server.ownerSourceId=sourceId;
+      state.server.playerName=SupabaseAdapter.playerName||state.server.playerName||"";
+      state.server.syncSeq=saved.syncSeq; state.server.baseSyncSeq=saved.syncSeq;
+      state.server.hasUnsyncedChanges=false; state.server.unsyncedProgressMs=0; state.server.partyIdsAtSync=(state.party||[]).slice();
+      state.server.lastSyncMs=saved.savedAtMs||Date.now();
+      uiState.syncLastMs=state.server.lastSyncMs;
+      applyServerData(saved);
+      uiState.syncHash=stateFingerprint(state); uiState.syncDirty=false;
+      uiState.bootHadUnsynced=false;
+      if(reason==="manual") uiState.serverStatus="存檔已同步到伺服器，共享世界傳送門至 "+state.portalFloor+"F。";
+      else if(reason==="immediate"||reason==="close") uiState.serverStatus="重要進度已即時同步到私服。";
+      save();
+      if(reason==="manual") render(); else renderIfIdle();
+      flushPendingImmediateSync();
+      return true;
+    });
   }).catch(function(e){
     uiState.syncInFlight=false;
-    if(reason==="manual") serverFail(e);
-    else{
-      uiState.serverStatus="自動同步失敗："+(e&&e.message?e.message:e)+"（本機存檔未受影響，稍後會再試）";
-      renderIfIdle();
-    }
+    uiState.serverStatus="同步未上傳：讀取雲端或上傳失敗（"+(e&&e.message?e.message:e)+"），本機存檔未受影響，稍後會再試。";
+    if(reason==="manual") render(); else renderIfIdle();
     flushPendingImmediateSync();
     return false;
   });
@@ -9279,45 +9457,74 @@ function doServerLogin(invite,auto){
   if(!auto) render();
   SupabaseAdapter.login(invite).then(function(data){
     uiState.serverBusy=false;
-    try{ localStorage.setItem(INVITE_KEY,invite); }catch(e){}
-    if(!state.server) state.server=defaultServerInfo();
-    state.server.mode="supabase";
-    state.server.connected=true;
-    state.server.playerId=data.player.id;
-    state.server.playerName=data.player.name;
-    applyServerData(data);
+    var sourceId=data.player.sourceId||data.player.id;
+    var localOwner=saveOwnerSourceId(state);
+    var mismatch=!isBlankSaveState(state)&&localOwner&&localOwner!==sourceId;
     clearFormDraft("serverInvite");
-    /* v5.9 雲端同步為準：雲端較新時直接載入雲端存檔，不再停住選邊；
-       本機進度會被雲端取代（使用者已定案雲端版）。載入失敗才保留本機並提示。 */
-    var cloudMs=data.cloudUpdatedAt?Date.parse(data.cloudUpdatedAt):0;
-    var cloudChoice=data.hasSave&&data.cloudSave?chooseCloudSave(state,data.cloudSave,cloudMs):{adopt:false,hold:false};
-    var cloudNewer=!!cloudChoice.adopt;
-    uiState.syncHold=false;
-    if(cloudNewer){
-      var loadedCloud=migrateSave(JSON.parse(JSON.stringify(data.cloudSave)));
-      if(loadedCloud){
-        var keepName2=data.player.name;
-        reconcilePartyIntegrity(loadedCloud,"cloud-adopt");
-        state=loadedCloud;
-        if(!state.server) state.server=defaultServerInfo();
-        state.server.mode="supabase"; state.server.connected=true;
-        state.server.playerId=data.player.id; state.server.playerName=keepName2;
-        applyServerData(data);
-        applyLocalPause(); /* 暫停是本機操作，雲端載入不得把它洗掉 */
-        settleOffline(state,Date.now());
-        uiState.cloudAdopted=true;
-      }else uiState.syncHold=true; /* 雲端存檔版本不符才停住，避免洗掉任一邊 */
+    if(mismatch){
+      /* A 的本機角色絕不綁定/同步到 B；也不覆蓋本機，先停住讓玩家登出或登入原帳號。 */
+      uiState.syncHold=true; uiState.syncDirty=false;
+      uiState.serverWorld=data.world||null; uiState.serverPlayers=data.players||null;
+      uiState.serverStatus="已阻止換帳號同步：這台瀏覽器的本機存檔屬於另一帳號，未上傳到目前帳號，也未被雲端覆蓋。請登出後登入原帳號，或先匯出備份再刪除本機存檔。";
+      pushMajorEvent(state,"sync",uiState.serverStatus);
+      save(); render(); return;
     }
-    if(cloudChoice.hold){uiState.syncHold=true;pushMajorEvent(state,"sync",cloudChoice.reason);}
+    try{ localStorage.setItem(INVITE_KEY,invite); }catch(e){}
+    var cloudSave=data.hasSave&&data.cloudSave?migrateSave(JSON.parse(JSON.stringify(data.cloudSave))):null;
+    var cloudSeq=cloudSave?saveSyncSeq(cloudSave):0;
+    var choice=chooseCloudSave(state,cloudSave,0,{
+      localDirty:!!uiState.bootHadUnsynced,sourceId:sourceId});
+    uiState.syncHold=false; uiState.cloudAdopted=false;
+    var uploadAfterLogin=false;
+    if(choice.adopt&&cloudSave){
+      reconcilePartyIntegrity(cloudSave,"cloud-adopt");
+      state=cloudSave;
+      if(!state.server) state.server=defaultServerInfo();
+      state.server.mode="supabase"; state.server.connected=true;
+      state.server.ownerSourceId=sourceId; state.server.playerName=data.player.name;
+      state.server.syncSeq=cloudSeq; state.server.baseSyncSeq=cloudSeq;
+      state.server.hasUnsyncedChanges=false; state.server.unsyncedProgressMs=0; state.server.partyIdsAtSync=(state.party||[]).slice();
+      applyServerData(data);
+      applyLocalPause(); /* 暫停是本機操作，雲端載入不得把它洗掉 */
+      var beforeSettleHash=stateFingerprint(state);
+      settleOffline(state,Date.now());
+      uiState.syncDirty=stateFingerprint(state)!==beforeSettleHash;
+      if(uiState.syncDirty){state.server.hasUnsyncedChanges=true;state.server.unsyncedProgressMs=Date.now();}
+      uiState.cloudAdopted=true;
+    }else{
+      if(!state.server) state.server=defaultServerInfo();
+      state.server.mode="supabase"; state.server.connected=true;
+      state.server.ownerSourceId=sourceId; state.server.playerName=data.player.name;
+      if(choice.hold){
+        uiState.syncHold=true;
+        pushMajorEvent(state,"sync",choice.reason||"本機與雲端同步衝突，兩邊都保留。");
+      }else if(choice.uploadLocal){
+        state.server.baseSyncSeq=Math.min(saveBaseSyncSeq(state),cloudSeq||saveBaseSyncSeq(state));
+        if(!cloudSave) state.server.baseSyncSeq=saveBaseSyncSeq(state);
+        state.server.hasUnsyncedChanges=true;
+        if(!state.server.unsyncedProgressMs) state.server.unsyncedProgressMs=Date.now();
+        uiState.syncDirty=true; uploadAfterLogin=true;
+      }else{
+        state.server.baseSyncSeq=cloudSeq;
+        state.server.syncSeq=Math.max(saveSyncSeq(state),cloudSeq);
+        state.server.hasUnsyncedChanges=false; state.server.unsyncedProgressMs=0;
+        state.server.partyIdsAtSync=cloudSave?(cloudSave.party||[]).slice():(state.party||[]).slice();
+        uiState.syncDirty=false;
+      }
+      applyServerData(data);
+    }
     reconcilePartyIntegrity(state,"login");
     uiState.syncHash=stateFingerprint(state);
-    uiState.syncLastMs=Date.now();
+    if(uiState.syncDirty) uiState.syncHash=""; /* 讓 save() 保持未同步標記 */
+    uiState.syncLastMs=(state.server&&state.server.lastSyncMs)||0;
     uiState.serverStatus="已登入私服："+data.player.name+"。共享世界傳送門至 "+state.portalFloor+"F。"+
-      (uiState.syncHold?"雲端存檔版本不符，已保留本機，請到私服帳號手動選擇。":
-        uiState.cloudAdopted?"雲端同步為準：已自動載入雲端較新存檔，之後進度自動同步上雲端，電腦關機沒差。":
-        (data.hasSave?"雲端與本機一致，進度自動同步中。":"雲端尚無存檔，進度會自動同步上去。"));
+      (uiState.syncHold?"本機與雲端都有未同步進度，兩邊都保留，自動同步已停住；請到私服帳號手動選擇。":
+        uiState.cloudAdopted?"已依同步序號／死亡優先載入雲端存檔，之後進度自動同步上雲端。":
+        uploadAfterLogin?(cloudSave?"本機進度較新或真死狀態優先，正在同步到雲端。":"雲端尚無存檔，正在把本機角色同步上去。"):
+        "雲端與本機同步序號一致，進度自動同步中。");
     uiState.cloudAdopted=false;
     save(); render();
+    if(uploadAfterLogin) doServerSync("immediate");
   }).catch(function(e){
     uiState.serverBusy=false;
     if(auto){
@@ -9339,7 +9546,8 @@ function handleServerAction(action){
     SupabaseAdapter.clear();
     try{ localStorage.removeItem(INVITE_KEY); }catch(e){}
     state.server.connected=false;
-    uiState.syncHold=false;
+    uiState.syncHold=false; uiState.syncDirty=false; uiState.syncHash=""; uiState.syncLastMs=0;
+    uiState.serverWorld=null; uiState.serverPlayers=null;
     uiState.serverStatus="已登出私服，邀請碼已從這台瀏覽器清除；單機進度照常保留。";
     save(); render(); return;
   }
@@ -9360,6 +9568,11 @@ function handleServerAction(action){
       save(); render();
     }).catch(serverFail);
   }else if(action==="serverDownload"){
+    var ownerNow=saveOwnerSourceId(state);
+    if(ownerNow&&ownerNow!==sourceIdFromInvite(SupabaseAdapter.inviteCode)){
+      uiState.serverStatus="已阻止載入：本機存檔屬於另一帳號。請先匯出備份並刪除本機存檔，或登入原帳號。";
+      render(); return;
+    }
     uiState.serverBusy=true; uiState.serverStatus="載入中……"; render();
     SupabaseAdapter.load().then(function(data){
       uiState.serverBusy=false;
@@ -9383,15 +9596,21 @@ function handleServerAction(action){
       applySharedWorld(state,data.world);
       if(!state.server) state.server=defaultServerInfo();
       state.server.mode="supabase";
-      state.server.playerId=SupabaseAdapter.inviteCode;
+      state.server.ownerSourceId=sourceIdFromInvite(SupabaseAdapter.inviteCode);
       state.server.playerName=keepName||SupabaseAdapter.playerName;
       state.server.connected=true;
+      state.server.syncSeq=saveSyncSeq(state); state.server.baseSyncSeq=saveSyncSeq(state);
+      state.server.hasUnsyncedChanges=false; state.server.unsyncedProgressMs=0; state.server.partyIdsAtSync=(state.party||[]).slice();
       state.server.lastSyncMs=Date.now();
       applyServerData(data);
       applyLocalPause();
+      var beforeDownloadSettle=stateFingerprint(state);
       settleOffline(state,Date.now());
       uiState.syncHold=false;
-      uiState.syncHash=stateFingerprint(state);
+      uiState.syncDirty=stateFingerprint(state)!==beforeDownloadSettle;
+      if(uiState.syncDirty){state.server.hasUnsyncedChanges=true;state.server.unsyncedProgressMs=Date.now();}
+      uiState.syncHash=uiState.syncDirty?"":stateFingerprint(state);
+      uiState.bootHadUnsynced=uiState.syncDirty;
       uiState.syncLastMs=Date.now();
       markSyncTrackers();
       uiState.serverStatus="已從伺服器載入存檔。";
@@ -9508,14 +9727,22 @@ document.addEventListener("click",function(ev){
   if(action==="deleteDisarm"){ uiState.deleteArmed=false; render(); return; }
   if(action==="deleteSave"){
     if(!uiState.deleteArmed){ uiState.deleteArmed=true; render(); return; }
-    if(confirm("第二次確認：確定刪除存檔？角色與世界進度都會消失，無法復原。")){
-      Storage.clear(); uiState.saveBlocked=""; state=newWorld(); uiState.deleteArmed=false; uiState.page="action"; save(); render();
+    if(confirm("第二次確認：確定刪除本機存檔並登出私服？本機角色與世界進度都會消失，無法復原；雲端存檔不會被空白世界覆蓋。")){
+      SupabaseAdapter.clear();
+      try{ localStorage.removeItem(INVITE_KEY); }catch(e){}
+      Storage.clear(); uiState.saveBlocked=""; state=newWorld();
+      uiState.deleteArmed=false; uiState.page="action";
+      uiState.syncHold=false; uiState.syncDirty=false; uiState.syncHash=""; uiState.syncLastMs=0;
+      uiState.syncInFlight=false; uiState.syncPendingImmediate=false; uiState.bootHadUnsynced=false;
+      uiState.serverWorld=null; uiState.serverPlayers=null;
+      uiState.serverStatus="本機存檔已刪除並登出私服；雲端存檔未被覆蓋。";
+      save(); render();
     }else uiState.deleteArmed=false;
     return;
   }
   if(action==="export"){
     save();
-    var blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
+    var blob=new Blob([JSON.stringify(prepareSaveForStorage(state),null,2)],{type:"application/json"});
     var a=document.createElement("a");
     a.href=URL.createObjectURL(blob); a.download="xing-huan-zhi-ta-save.json"; a.click();
     URL.revokeObjectURL(a.href); return;
@@ -9619,8 +9846,6 @@ document.addEventListener("click",function(ev){
   if(action==="toggle"){ var k=btn.getAttribute("data-key"); uiState.open[k]=!uiState.open[k]; render(); return; }
   if(action==="bossSkip"){ if(bossPresentationActive(state)) skipBossPresentation(state); else if(uiState.bossReplay) uiState.bossReplay.idx=uiState.bossReplay.arena.frames.length-1; save(); render(); return; }
   if(action==="bossClose"){ uiState.bossReplay=null; if(bossPresentationActive(state)) finishBossPresentation(state); else if(state&&state.player&&state.player.zone==="boss") state.player.encounter=null; save(); render(); return; }
-  if(bossPresentationActive(state)&&state.bossPresentation.phase==="settlement"&&
-     ["leftTab","centerTab","nav","rail"].indexOf(action)>=0) finishBossPresentation(state);
   if(action==="rail"){ uiState.page="action"; render(); return; }
   if(action==="logExpand"){ uiState.logExpanded=!uiState.logExpanded; render(); return; }
   if(action==="selectSkill"){ uiState.skillSel=btn.getAttribute("data-id"); var lr=learnSkill(state,btn.getAttribute("data-id")); if(lr&&!lr.ok) pushLog(state,lr.msg); save(); render(); return; }
@@ -9846,6 +10071,8 @@ if(_loadedSave.status==="blocked"){
     try{localStorage.setItem(SAVE_KEY+"_backup_v"+_loadedSave.fromSchema,_rawSave);}catch(e){}
   }
   uiState.localPaused=!!(state.settings&&state.settings.paused);
+  uiState.bootHadUnsynced=!!(state.server&&state.server.hasUnsyncedChanges);
+  uiState.syncHash=stateFingerprint(state);
   settleOffline(state,Date.now());
 }
 save(); try{render();}catch(e){if(window.console)console.error(e);}
@@ -9865,12 +10092,11 @@ setInterval(function(){
     uiState.arenaReplay.idx=Math.min(uiState.arenaReplay.arena.frames.length-1,uiState.arenaReplay.idx+1);
     if(!isEditingForm())render();
   }
-  if(bossPresentationActive(state)&&state.bossPresentation.auto&&uiState.page!=="action") uiState.page="action";
 },650);
 setInterval(function(){
   if(state&&!isPaused()&&(state.player||bossPresentationActive(state))){
     tick(state,1); save(); checkImmediateSync();
-    if(bossPresentationActive(state)){ if(!isEditingForm()){render();var _al=document.getElementById("arenaLog");if(_al)_al.scrollTop=_al.scrollHeight;} }
+    if(bossPresentationActive(state)&&uiState.page==="action"){ if(!isEditingForm()){render();var _al=document.getElementById("arenaLog");if(_al)_al.scrollTop=_al.scrollHeight;} }
     else renderIfIdle();
   }
 },1000);
