@@ -1400,7 +1400,7 @@ body:has(.eq-panel) .eq-mini,.equip-card.eq-selected .eq-mini{display:none!impor
 </head>
 <body>
 <header>
-  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v6.16.0（1–100F）</span></div>
+  <div class="brand"><h1>星環之塔</h1><span class="sub">百層塔・140 人的活世界 v6.17.0（1–100F）</span></div>
   <div id="topStatus" class="top-status" aria-live="polite"></div>
   <div class="row">
     <span id="clock" class="tag"></span>
@@ -1727,7 +1727,7 @@ function activeSupportBuffs(state){
 function castSupportSkills(state,limit){
   /* v6.4 已學輔助全部自動施放（16隻就16隻），每回合最多2隻輪流，避免同回合全爆 */
   var p=state.player,t=ensureSkillTree(state),st=playerStats(state),notes=[];
-  if(!p||ensureSettings(state.settings).autoCast===false) return notes;
+  if(!p||p.hp<=0||ensureSettings(state.settings).autoCast===false) return notes; /* v6.17 歸零不可被輔助回血復活 */
   var ready=learnedSupportSkills(state).filter(function(n){return state.worldTimeSec>=(t.cooldowns[n.id]||0);});
   ready.slice(0,limit||2).forEach(function(node){
     var pts=t.learned[node.id]||1,eff=supportSkillEffect(node,pts);
@@ -1741,8 +1741,8 @@ function castSupportSkills(state,limit){
     if(eff.kind==="heal"){
       var healAmt=Math.round(st.maxHp*eff.healPct*(1+st.healPct));
       p.hp=Math.min(st.maxHp,p.hp+healAmt);
-      (state.party||[]).forEach(function(id){var n=npcById(state,id);if(n&&n.alive&&npcJoined(state,n))n.hpPct=Math.min(100,(n.hpPct===undefined?100:n.hpPct)+eff.healPct*100);});
-      (state.shadowParty||[]).forEach(function(sh){sh.hpPct=Math.min(100,(sh.hpPct===undefined?100:sh.hpPct)+eff.healPct*100);});
+      (state.party||[]).forEach(function(id){var n=npcById(state,id);if(n&&n.alive&&npcJoined(state,n)&&(n.hpPct===undefined||n.hpPct>0))n.hpPct=Math.min(100,(n.hpPct===undefined?100:n.hpPct)+eff.healPct*100);});
+      (state.shadowParty||[]).forEach(function(sh){if(sh.hpPct===undefined||sh.hpPct>0)sh.hpPct=Math.min(100,(sh.hpPct===undefined?100:sh.hpPct)+eff.healPct*100);});
       detail="全隊 "+names.join("、")+" 回復 "+Math.round(eff.healPct*100)+"%";
     }else if(eff.kind==="shield"){
       var shAmt=Math.round(st.maxHp*eff.shieldPct*(1+st.shieldPct));
@@ -1763,7 +1763,7 @@ function castSupportSkills(state,limit){
 function castConfiguredSkill(state){
   /* v1.9 主動4格依優先序CD施放；輔助4組與主動一對一左右分支擇一（母熟練3/6/10解鎖1-3階）；被動不佔欄 */
   var p=state.player, t=ensureSkillTree(state), st=playerStats(state);
-  if(ensureSettings(state.settings).autoCast===false) return null;
+  if(!p||p.hp<=0||ensureSettings(state.settings).autoCast===false) return null; /* v6.17 歸零不可施放回血技能 */
   for(var i=0;i<t.config.length;i++){
     var node=SKILL_NODE_BY_ID[t.config[i]];
     if(!node) continue;
@@ -1781,8 +1781,8 @@ function castConfiguredSkill(state){
           var shAmt=Math.round(st.maxHp*(0.015+sTier*0.012)*(1+st.shieldPct));
           p.hp=Math.min(st.maxHp,p.hp+healAmt); p.shield=(p.shield||0)+shAmt;
           var healedNames=[p.name];
-          (state.party||[]).forEach(function(id){var n=npcById(state,id);if(n&&n.alive&&npcJoined(state,n)){n.hpPct=Math.min(100,(n.hpPct===undefined?100:n.hpPct)+healPct*100);n.shieldPct=Math.min(30,(n.shieldPct||0)+(0.015+sTier*0.012)*100);healedNames.push(n.name);}});
-          (state.shadowParty||[]).forEach(function(sh){sh.hpPct=Math.min(100,(sh.hpPct===undefined?100:sh.hpPct)+healPct*100);healedNames.push(sh.characterName);});
+          (state.party||[]).forEach(function(id){var n=npcById(state,id);if(n&&n.alive&&npcJoined(state,n)&&(n.hpPct===undefined||n.hpPct>0)){n.hpPct=Math.min(100,(n.hpPct===undefined?100:n.hpPct)+healPct*100);n.shieldPct=Math.min(30,(n.shieldPct||0)+(0.015+sTier*0.012)*100);healedNames.push(n.name);}});
+          (state.shadowParty||[]).forEach(function(sh){if(sh.hpPct===undefined||sh.hpPct>0){sh.hpPct=Math.min(100,(sh.hpPct===undefined?100:sh.hpPct)+healPct*100);healedNames.push(sh.characterName);}});
           state.supportBuff={kind:"guard",slot:i,tier:sTier,source:p.name,untilSec:state.worldTimeSec+30,text:"全隊護持：回復 "+Math.round(healPct*100)+"%・護盾（30 秒）"};
           note+="＋輔助・左護持 "+sTier+" 階（全隊 "+healedNames.join("、")+" 回復 "+Math.round(healPct*100)+"%、主角護盾 +"+shAmt+"，持續 30 秒）";
         }else{
@@ -3728,6 +3728,11 @@ function saveOwnerSourceId(s){return (s&&s.server&&s.server.ownerSourceId)||"";}
 function saveSyncSeq(s){return Math.max(0,parseInt(s&&s.server&&s.server.syncSeq,10)||0);}
 function saveBaseSyncSeq(s){return Math.max(0,parseInt(s&&s.server&&s.server.baseSyncSeq,10)||0);}
 function saveDeathSeq(s){return Math.max(0,parseInt(s&&s.deadInfo&&s.deadInfo.deathSeq,10)||0);}
+function saveDeathId(s){return String((s&&s.deadInfo&&s.deadInfo.deathId)||"");}
+function saveCharId(s){return String((s&&s.player&&s.player.charId)||"");}
+function saveDeadCharId(s){return String((s&&s.deadInfo&&s.deadInfo.charId)||"");}
+function saveLastDeathId(s){return String((s&&s.server&&s.server.lastDeathId)||"");}
+function saveLastDeathCharId(s){return String((s&&s.server&&s.server.lastDeathCharId)||"");}
 function stripInviteSecrets(value){
   if(Array.isArray(value)) return value.map(stripInviteSecrets);
   if(value&&typeof value==="object"){
@@ -3747,6 +3752,7 @@ function prepareSaveForStorage(state,ownerSourceId){
   delete out.server.playerId; delete out.server.inviteCode;
   out.server.syncSeq=saveSyncSeq(out); out.server.baseSyncSeq=saveBaseSyncSeq(out);
   out.server.lastDeathSeq=Math.max(0,parseInt(out.server.lastDeathSeq,10)||0);
+  out.server.lastDeathId=String(out.server.lastDeathId||""); out.server.lastDeathCharId=String(out.server.lastDeathCharId||"");
   out.server.hasUnsyncedChanges=!!out.server.hasUnsyncedChanges;
   return out;
 }
@@ -3771,25 +3777,48 @@ function chooseCloudSave(local,cloud,cloudMs,opts){
     return {adopt:false,hold:true,blockUpload:true,uploadLocal:false,reason:"account-mismatch"};
   var localSeq=saveSyncSeq(local),localBase=saveBaseSyncSeq(local),cloudSeq=saveSyncSeq(cloud);
   var localDead=isDeadSaveState(local),cloudDead=isDeadSaveState(cloud);
+  /* v6.17 死亡身分比對：deathId/charId 優先，序號只作舊存檔缺欄位時的後備。
+     舊死亡不可蓋無關新角色；死亡前舊活角色不可蓋繼承者（手動也擋）。 */
   if(cloudDead&&!localDead){
     var cloudDeathSeq=saveDeathSeq(cloud),lastDeathSeq=Math.max(0,parseInt(local.server&&local.server.lastDeathSeq,10)||0);
-    if(cloudDeathSeq>0&&lastDeathSeq>=cloudDeathSeq&&localSeq>=cloudSeq)
+    if(saveLastDeathId(local)&&saveLastDeathId(local)===saveDeathId(cloud)&&localSeq>=cloudSeq)
+      return {adopt:false,hold:false,uploadLocal:true,reason:"inheritor-after-death"};
+    if(saveCharId(local)&&saveDeadCharId(cloud)&&saveCharId(local)===saveDeadCharId(cloud))
+      return {adopt:true,hold:false,uploadLocal:false,blockUpload:true,reason:"cloud-dead-priority"};
+    if(saveLastDeathId(local)&&saveDeathId(cloud)&&saveLastDeathId(local)!==saveDeathId(cloud))
+      return {adopt:false,hold:true,blockUpload:true,uploadLocal:false,reason:"death-identity-mismatch"};
+    if(!saveLastDeathId(local)&&cloudDeathSeq>0&&lastDeathSeq>=cloudDeathSeq&&localSeq>=cloudSeq)
       return {adopt:false,hold:false,uploadLocal:true,reason:"inheritor-after-death"};
     return {adopt:true,hold:false,uploadLocal:false,blockUpload:true,reason:"cloud-dead-priority"};
   }
   if(localDead&&!cloudDead){
     var localDeathSeq=saveDeathSeq(local),cloudLastDeath=Math.max(0,parseInt(cloud.server&&cloud.server.lastDeathSeq,10)||0);
-    if(localDeathSeq>0&&cloudLastDeath>=localDeathSeq&&cloudSeq>localSeq)
-      return {adopt:true,hold:false,uploadLocal:false,reason:"cloud-inheritor-after-death"};
+    if(saveLastDeathId(cloud)&&saveLastDeathId(cloud)===saveDeathId(local)&&cloudSeq>localSeq)
+      return {adopt:true,hold:false,uploadLocal:false,blockUpload:true,reason:"cloud-inheritor-after-death"};
+    if(saveCharId(cloud)&&saveDeadCharId(local)&&saveCharId(cloud)===saveDeadCharId(local))
+      return {adopt:false,hold:false,uploadLocal:true,reason:"local-dead-priority"};
+    if(saveLastDeathId(cloud)&&saveDeathId(local)&&saveLastDeathId(cloud)!==saveDeathId(local))
+      return {adopt:false,hold:true,blockUpload:true,uploadLocal:false,reason:"stale-death-identity"};
+    if(!saveLastDeathId(cloud)&&localDeathSeq>0&&cloudLastDeath>=localDeathSeq&&cloudSeq>localSeq)
+      return {adopt:true,hold:false,uploadLocal:false,blockUpload:true,reason:"cloud-inheritor-after-death"};
     return {adopt:false,hold:false,uploadLocal:true,reason:"local-dead-priority"};
   }
   if(localDead&&cloudDead){
+    if(saveDeathId(local)&&saveDeathId(cloud)&&saveDeathId(local)!==saveDeathId(cloud))
+      return {adopt:false,hold:true,blockUpload:true,uploadLocal:false,reason:"death-identity-mismatch"};
     if(saveDeathSeq(local)>saveDeathSeq(cloud)||localSeq>cloudSeq)
       return {adopt:false,hold:false,uploadLocal:true,reason:"local-dead-newer"};
     if(saveDeathSeq(cloud)>saveDeathSeq(local)||cloudSeq>localSeq)
       return {adopt:true,hold:false,uploadLocal:false,reason:"cloud-dead-newer"};
     return {adopt:false,hold:false,uploadLocal:false,reason:"same-death"};
   }
+  /* 兩邊都活：雲端已是繼承者、本機是死亡前舊角色 → 一律擋下（含手動覆蓋） */
+  if(saveCharId(local)&&saveLastDeathCharId(cloud)&&saveCharId(local)===saveLastDeathCharId(cloud)
+     &&saveCharId(cloud)&&saveCharId(cloud)!==saveCharId(local))
+    return {adopt:false,hold:true,blockUpload:true,uploadLocal:false,reason:"cloud-inheritor-after-death"};
+  if(saveCharId(cloud)&&saveLastDeathCharId(local)&&saveCharId(cloud)===saveLastDeathCharId(local)
+     &&saveCharId(local)&&saveCharId(local)!==saveCharId(cloud))
+    return {adopt:false,hold:false,uploadLocal:true,reason:"inheritor-after-death"};
   var localParty=(local.party||[]),cloudParty=(cloud.party||[]);
   var missing=localParty.filter(function(id){return cloudParty.indexOf(id)<0;});
   /* 同步序號是唯一新舊判準；cloudMs/lastSeenMs 只作顯示，不再跨裝置時鐘比較。 */
@@ -4396,7 +4425,10 @@ function createPlayer(state,name,styleKey,inherit){
   if(state.deadInfo){
     if(!state.server||typeof state.server!=="object") state.server=defaultServerInfo();
     state.server.lastDeathSeq=Math.max(state.server.lastDeathSeq||0,state.deadInfo.deathSeq||0);
+    state.server.lastDeathId=state.deadInfo.deathId||state.server.lastDeathId||"";
+    state.server.lastDeathCharId=state.deadInfo.charId||state.server.lastDeathCharId||"";
   }
+  p.charId="c"+hashStr(p.name+"|"+state.worldTimeSec+"|"+rand(state)+"|"+(state.server&&state.server.lastDeathId||""));
   state.player = p; state.deadInfo = null;
   p.skillTree=defaultSkillTree();
   var axisByStyle={swordsman:"sword",berserker:"sword",assassin:"shadow",archer:"bow",mage:"staff",shield:"shield",priest:"medicine"};
@@ -4482,7 +4514,7 @@ function gainExp(state,amount){
       pushLog(state,"隊友升級！"+n.name+" 達到 Lv"+n.level+"。"); } });
   while(p.exp >= expNeed(p.level)){
     p.exp -= expNeed(p.level); p.level++;
-    var st=playerStats(state); p.hp=Math.min(st.maxHp, p.hp + st.maxHp*0.35);
+    var st=playerStats(state); if(p.hp>0)p.hp=Math.min(st.maxHp, p.hp + st.maxHp*0.35);
     pushLog(state,"升級！"+p.name+" 達到 Lv"+p.level+"，技能點 +1（可用 "+skillPointsLeft(state)+" 點）。");
     pushNews(state,p.name+" 升到 Lv"+p.level+"。");
   }
@@ -4670,8 +4702,8 @@ function combatRound(state){
     var md3=shadowAtk(sh)*0.5*partyDamageWeight(idx+joinedMembers(state).length)*(0.8+rand(state)*0.4)*100/(100+(mt.def||0));
     totalDealt+=hitMonster(mt,sh.characterName,"影子攻擊",md3,false,false);
   });
-  if(st.lifesteal>0)p.hp=Math.min(st.maxHp,p.hp+totalDealt*st.lifesteal);
-  if(st.regenPerSec>0)p.hp=Math.min(st.maxHp,p.hp+st.regenPerSec);
+  if(p.hp>0&&st.lifesteal>0)p.hp=Math.min(st.maxHp,p.hp+totalDealt*st.lifesteal);
+  if(p.hp>0&&st.regenPerSec>0)p.hp=Math.min(st.maxHp,p.hp+st.regenPerSec);
   /* 每隻怪獨立計時攻擊特定對象；隊員承傷依自己的等級／防禦／裝備換算 */
   var absorbedSpam=0,missSpam=0;
   var roster=[{kind:"player",name:p.name}].concat(joinedMembers(state).map(function(n){return{kind:"npc",name:n.name,n:n};}))
@@ -5212,6 +5244,7 @@ function challengeBoss(state){
       pushLog(state,"首領機制："+anomaly+"。");
     }
     if(anomaly){var dot=Math.max(2,st.maxHp*0.015);p.hp-=dot;roundLines.push(anomaly+"持續造成 "+Math.round(dot)+" 傷害。");}
+    if(p.hp<=0){ /* v6.17 異常致死立刻判死，不再施放技能/回血 */ arenaFrame(roundLines,lastHit,bossFx); break; }
     state.worldTimeSec+=3;
     castSupportSkills(state,2).forEach(function(n){pushLog(state,n+"（首領戰）");roundLines.push(n+"。");});
     var bcast=castConfiguredSkill(state);
@@ -5527,7 +5560,7 @@ function killPlayer(state,cause){
   if(!state.server||typeof state.server!=="object") state.server=defaultServerInfo();
   var deathSeq=Math.max(state.server.baseSyncSeq||0,state.server.syncSeq||0,state.server.lastDeathSeq||0)+1;
   state.deadInfo={
-    deathSeq:deathSeq, deathId:"d"+deathSeq+"-"+hashStr(p.name+"|"+cause+"|"+state.worldTimeSec),
+    deathSeq:deathSeq, deathId:"d"+deathSeq+"-"+hashStr(p.name+"|"+cause+"|"+state.worldTimeSec), charId:p.charId||"",
     name:p.name, level:p.level, floor:p.floor, cause:cause, t:state.worldTimeSec, report:report,
     drawConfirmed:false,
     inherit:{gold:Math.floor(p.gold/2), items:[], pool:allItems, skillPoints:Math.floor(spent*0.2)}
@@ -5895,12 +5928,12 @@ function normalizeWarehouse(state){
     return pb-pa||equipScore(b)-equipScore(a);});
   var keep=sorted.slice(0,cap),excess=sorted.slice(cap),pending=0,converted=0,gold=0;
   excess.forEach(function(eq){
-    if(isHardProtectedEquip(state,eq)){recordMissedLoot(state,eq,"倉庫超容量整理（保護件）",true);pending++;}
+    if(isHardProtectedEquip(state,eq)){keep.push(eq);pending++;} /* v6.17 保護件超容量保留原地 */
     else{var cv=Math.max(3,Math.round(equipScore(eq)*3));gold+=cv;converted++;}
   });
   wh.items=keep;
   if(gold&&state.player) addGold(state,gold,"倉庫超容量轉換");
-  var report="倉庫超容量整理：依擴充階梯保留 "+keep.length+"／"+cap+" 件，保護件消失 "+pending+" 件，轉魂米 "+converted+" 件共 +"+gold.toLocaleString("zh-TW")+"。";
+  var report="倉庫超容量整理：依擴充階梯保留 "+keep.length+"／"+cap+" 件（含保護件暫時超容量保留 "+pending+" 件），轉魂米 "+converted+" 件共 +"+gold.toLocaleString("zh-TW")+"。";
   state.inventoryReport=report; state.inventoryReportOpen=false;
   if(Array.isArray(state.log)) pushLog(state,report);
   return report;
@@ -5970,6 +6003,14 @@ function recordMissedLoot(state,eq,reason,guaranteed){
   state.missedLoot=[];
   if(!eq) return null;
   var p=state.player;
+  if(guaranteed){ /* v6.17 保證件（卸盾/超容量保護件）暫時超容量保留，絕不消失 */
+    if(p){ p.inventory.push(eq); recordCodexEquip(state,eq);
+      pushLog(state,"保證裝備「"+eq.name+"」已保留在背包（暫時超容量 "+p.inventory.length+"／"+bagCapacity(state)+"，請回城整理）。",{quality:eq.quality,dropName:eq.name});
+      return eq; }
+    var whg=ensureWarehouse(state); whg.items.push(eq);
+    pushLog(state,"保證裝備「"+eq.name+"」已保留在倉庫（暫時超容量）。");
+    return eq;
+  }
   if(p&&p.inventory.length>=bagCapacity(state)){
     autoClearBag(state,bagCapacity(state)-1);
     if(p.inventory.length<bagCapacity(state)){ p.inventory.push(eq); recordCodexEquip(state,eq);
@@ -5978,7 +6019,7 @@ function recordMissedLoot(state,eq,reason,guaranteed){
   /* 背包滿且全受保護：高品質（Q5+）換出最弱未鎖定裝備轉魂米；一般掉落維持當下沒有就沒有 */
   if(p&&p.inventory.length>=bagCapacity(state)&&(eq.quality||1)>=5){
     var worst=null,worstIdx=-1;
-    p.inventory.forEach(function(x,i){if(!x.locked&&(!worst||equipScore(x)<equipScore(worst))){worst=x;worstIdx=i;}});
+    p.inventory.forEach(function(x,i){if(!isHardProtectedEquip(state,x)&&(!worst||equipScore(x)<equipScore(worst))){worst=x;worstIdx=i;}}); /* v6.17 換出不碰硬保護件 */
     if(worst&&equipScore(eq)>equipScore(worst)){
       var conv=Math.max(3,Math.round(equipScore(worst)*3));
       p.inventory.splice(worstIdx,1); p.inventory.push(eq); recordCodexEquip(state,eq);
@@ -6188,13 +6229,13 @@ function stepWorld(state,step){
   checkTitles(state);
   // 城鎮休整
   var p=state.player;
-  if(p&&p.zone==="town"){
+  if(p&&p.hp>0&&p.zone==="town"){
     var st=playerStats(state);
     p.hp=Math.min(st.maxHp,p.hp+st.maxHp*CONFIG.townHealPctPerSec*step);
     state.party.forEach(function(id){ var n=npcById(state,id);
-      if(n&&n.alive) n.hpPct=Math.min(100,(n.hpPct===undefined?100:n.hpPct)+CONFIG.townHealPctPerSec*100*step); });
+      if(n&&n.alive&&(n.hpPct===undefined||n.hpPct>0)) n.hpPct=Math.min(100,(n.hpPct===undefined?100:n.hpPct)+CONFIG.townHealPctPerSec*100*step); });
     (state.shadowParty||[]).forEach(function(sh){
-      sh.hpPct=Math.min(100,(sh.hpPct===undefined?100:sh.hpPct)+CONFIG.townHealPctPerSec*100*step); });
+      if(sh.hpPct===undefined||sh.hpPct>0)sh.hpPct=Math.min(100,(sh.hpPct===undefined?100:sh.hpPct)+CONFIG.townHealPctPerSec*100*step); });
     var partyFull=state.party.every(function(id){var n=npcById(state,id);
       return !n||!n.alive||(n.hpPct===undefined?100:n.hpPct)>=100;})&&
       (state.shadowParty||[]).every(function(sh){return (sh.hpPct===undefined?100:sh.hpPct)>=100;});
@@ -6321,7 +6362,7 @@ function ensureV5(data){
   return data;
 }
 function defaultServerInfo(){
-  return {mode:"supabase", url:"", ownerSourceId:"", playerName:"", connected:false, lastSyncMs:0, syncSeq:0, baseSyncSeq:0, lastDeathSeq:0, hasUnsyncedChanges:false, unsyncedProgressMs:0, partyIdsAtSync:null};
+  return {mode:"supabase", url:"", ownerSourceId:"", playerName:"", connected:false, lastSyncMs:0, syncSeq:0, baseSyncSeq:0, lastDeathSeq:0, lastDeathId:"", lastDeathCharId:"", hasUnsyncedChanges:false, unsyncedProgressMs:0, partyIdsAtSync:null};
 }
 function ensureV6(data){
   ensureV5(data);
@@ -6439,13 +6480,13 @@ function normalizeInventory(state){
   var moved=0,converted=0,gold=0,pending=0;
   excess.forEach(function(eq){
     if(wh.items.length<wh.capacity){ wh.items.push(eq); moved++; }
-    else if(isHardProtectedEquip(state,eq)){ recordMissedLoot(state,eq,"背包整理時倉庫已滿（保護件）",true); pending++; }
+    else if(isHardProtectedEquip(state,eq)){ keep.push(eq); pending++; } /* v6.17 保護件超容量保留原地 */
     else{ var cv=Math.max(3,Math.round(equipScore(eq)*3)); gold+=cv; converted++; }
   });
   p.inventory=keep;
   if(gold) addGold(state,gold,"背包超容量轉換");
   var report="背包超容量整理：保留 "+keep.length+"／"+cap+" 件，移入倉庫 "+moved+
-    " 件，保護件消失 "+pending+" 件（倉庫格數依擴充階梯，不自動擴格），轉魂米 "+converted+" 件共 +"+gold+"。";
+    " 件，保護件暫時超容量保留 "+pending+" 件（倉庫格數依擴充階梯，不自動擴格），轉魂米 "+converted+" 件共 +"+gold+"。";
   state.inventoryReport=report; state.inventoryReportOpen=false; /* 整理報告預設關閉 */
   pushLog(state,report);
   return report;
@@ -6627,6 +6668,9 @@ function ensureV22(data){
   data.server.baseSyncSeq=Math.max(0,parseInt(data.server.baseSyncSeq,10)||0);
   if(data.server.syncSeq<data.server.baseSyncSeq) data.server.syncSeq=data.server.baseSyncSeq;
   data.server.lastDeathSeq=Math.max(0,parseInt(data.server.lastDeathSeq,10)||0);
+  data.server.lastDeathId=String(data.server.lastDeathId||"");
+  data.server.lastDeathCharId=String(data.server.lastDeathCharId||"");
+  if(data.player&&!data.player.charId) data.player.charId="legacy-"+hashStr(String(data.player.name||""));
   data.server.hasUnsyncedChanges=!!data.server.hasUnsyncedChanges;
   data.server.unsyncedProgressMs=Math.max(0,Number(data.server.unsyncedProgressMs)||0);
   if(!Array.isArray(data.server.partyIdsAtSync)) data.server.partyIdsAtSync=null;
@@ -6754,7 +6798,10 @@ function validateSharedWorldForUpload(merged,remote,state,sourceId){
   var ownMessages=out.messages.filter(function(m){return sourceId&&m.authorId===sourceId;})
     .map(function(m){return {id:m.id,t:m.t,ts:m.ts,channel:m.channel,author:String(playerName).slice(0,24),
       character:String(ownName).slice(0,24),title:m.title,authorId:sourceId,text:m.text};});
-  out.messages=mergeChatMessages(base.messages,ownMessages);
+  /* v6.17 首通系統公告保留上傳（id sys- 開頭+system 頻道）；防偽造仍需 RPC SQL，前端不宣稱已防偽。 */
+  var systemMessages=out.messages.filter(function(m){return m.channel==="system"&&String(m.id).indexOf("sys-")===0;})
+    .map(function(m){return {id:m.id,t:m.t,ts:m.ts,channel:"system",author:"星環公會",character:"",title:"系統",authorId:"",text:m.text};});
+  out.messages=mergeChatMessages(mergeChatMessages(base.messages,ownMessages),systemMessages);
   /* 榮譽：遠端既有 + 本人首通/攻略組且不超過本機已攻略樓層；其餘不由前端新增。 */
   var honors=mergeHonors(base.honors,{});
   Object.keys(out.honors||{}).forEach(function(k){
@@ -6960,7 +7007,7 @@ function stateFingerprint(state){
   var json;
   try{
     json=JSON.stringify(state,function(k,v){
-      return (["lastSeenMs","lastSyncMs","syncSeq","baseSyncSeq","hasUnsyncedChanges","unsyncedProgressMs","connected"].indexOf(k)>=0)?undefined:v;
+      return (["lastSeenMs","lastSyncMs","syncSeq","baseSyncSeq","hasUnsyncedChanges","unsyncedProgressMs","connected","paused"] /* v6.17 暫停等非進度變更不標未同步 */.indexOf(k)>=0)?undefined:v;
     });
   }catch(e){ return ""; }
   var h=5381;
@@ -7068,7 +7115,7 @@ if(typeof module!=="undefined"&&module.exports){
     ZONES:ZONES,zoneInfo:zoneInfo,zoneLevelRange:zoneLevelRange,defaultSettings:defaultSettings,ensureSettings:ensureSettings,
     defaultLootFilter:defaultLootFilter,lootAllows:lootAllows,applyLootPreset:applyLootPreset,toggleLootCell:toggleLootCell,toggleLootRow:toggleLootRow,toggleLootColumn:toggleLootColumn,
     acceptSystemQuest:acceptSystemQuest,claimSystemQuest:claimSystemQuest,systemQuestOffer:systemQuestOffer,
-    dailyShortStory:dailyShortStory,dailyUnlocked:dailyUnlocked,nextStepHint:nextStepHint,automationTick:automationTick,autoChallengeBoss:autoChallengeBoss,startBossPresentation:startBossPresentation,advanceBossPresentation:advanceBossPresentation,finishBossPresentation:finishBossPresentation,skipBossPresentation:skipBossPresentation,bossPresentationActive:bossPresentationActive,BossPresentationTiming:BossPresentationTiming,automationStatus:automationStatus,autoBossCheck:autoBossCheck,estimateBossWinPct:estimateBossWinPct,autoDesired:autoDesired,autoRecruitCandidate:autoRecruitCandidate,autoEquipSelf:autoEquipSelf,allocateEquipment:allocateEquipment,priestHealParty:priestHealParty,priestTurn:priestTurn,damageTeammate:damageTeammate,TEAM_SKILLS:TEAM_SKILLS,teamSkillFor:teamSkillFor,teamSkillReady:teamSkillReady,pushMajorEvent:pushMajorEvent,ensureMajorEvents:ensureMajorEvents,reconcilePartyIntegrity:reconcilePartyIntegrity,legendaryPartyPlan:legendaryPartyPlan,applyLegendaryParty:applyLegendaryParty,removePartyMember:removePartyMember,chooseCloudSave:chooseCloudSave,syncPartyLedger:syncPartyLedger,supplyPlan:supplyPlan,bossDetail:bossDetail,estimateBossDeathRisk:estimateBossDeathRisk,bossCombatEstimate:bossCombatEstimate,partyYieldMult:partyYieldMult,partyDamageWeight:partyDamageWeight,autoEquipGainThreshold:autoEquipGainThreshold,teammateIncomingPct:teammateIncomingPct,automationDecision:automationDecision,sellItemsToShop:sellItemsToShop,shopMatches:shopMatches,repairEquipmentIds:repairEquipmentIds,equipmentRefs:equipmentRefs,nextEquipId:nextEquipId,skillLayerInfo:skillLayerInfo,joinedMembers:joinedMembers,pendingMembers:pendingMembers,equipValueFor:equipValueFor,
+    dailyShortStory:dailyShortStory,dailyUnlocked:dailyUnlocked,nextStepHint:nextStepHint,automationTick:automationTick,autoChallengeBoss:autoChallengeBoss,startBossPresentation:startBossPresentation,advanceBossPresentation:advanceBossPresentation,finishBossPresentation:finishBossPresentation,skipBossPresentation:skipBossPresentation,bossPresentationActive:bossPresentationActive,BossPresentationTiming:BossPresentationTiming,automationStatus:automationStatus,autoBossCheck:autoBossCheck,estimateBossWinPct:estimateBossWinPct,autoDesired:autoDesired,autoRecruitCandidate:autoRecruitCandidate,autoEquipSelf:autoEquipSelf,allocateEquipment:allocateEquipment,priestHealParty:priestHealParty,priestTurn:priestTurn,damageTeammate:damageTeammate,TEAM_SKILLS:TEAM_SKILLS,teamSkillFor:teamSkillFor,teamSkillReady:teamSkillReady,pushMajorEvent:pushMajorEvent,ensureMajorEvents:ensureMajorEvents,reconcilePartyIntegrity:reconcilePartyIntegrity,legendaryPartyPlan:legendaryPartyPlan,applyLegendaryParty:applyLegendaryParty,removePartyMember:removePartyMember,chooseCloudSave:chooseCloudSave,castSupportSkills:castSupportSkills,castConfiguredSkill:castConfiguredSkill,syncPartyLedger:syncPartyLedger,supplyPlan:supplyPlan,bossDetail:bossDetail,estimateBossDeathRisk:estimateBossDeathRisk,bossCombatEstimate:bossCombatEstimate,partyYieldMult:partyYieldMult,partyDamageWeight:partyDamageWeight,autoEquipGainThreshold:autoEquipGainThreshold,teammateIncomingPct:teammateIncomingPct,automationDecision:automationDecision,sellItemsToShop:sellItemsToShop,shopMatches:shopMatches,repairEquipmentIds:repairEquipmentIds,equipmentRefs:equipmentRefs,nextEquipId:nextEquipId,skillLayerInfo:skillLayerInfo,joinedMembers:joinedMembers,pendingMembers:pendingMembers,equipValueFor:equipValueFor,
     ACHIEVEMENTS:ACHIEVEMENTS,achievementBonus:achievementBonus,checkAchievements:checkAchievements,
     AUTO_SELL_TIERS:AUTO_SELL_TIERS,buyAutoSellTier:buyAutoSellTier,autoSellTick:autoSellTick,
     isProtectedEquip:isProtectedEquip,ensureAutoSell:ensureAutoSell,addGold:addGold,
@@ -7099,8 +7146,18 @@ if(typeof module!=="undefined"&&module.exports){
 if(typeof document!=="undefined"){
 var state=null;
 var uiState={infoTab:"chat",leftTab:"party",centerTab:"town",page:"action",manualTab:"boss",plazaTab:"progress",equipTab:"bag",settingsTab:"survival",equipSlotFilter:"all",weaponSubFilter:"all",floorPickerOpen:false,floorChapter:0,equipQuality:0,lastPointerAt:0,open:{town:true,equip:true},logExpanded:false,serverStatus:"",serverWorld:null,serverPlayers:null,serverBusy:false,bossReplay:null,shopFilter:"all",shopWeaponSub:"all",shopQuality:0,shopSelected:{},shopConfirm:false,localSavedMs:0,syncDirty:false,
-  chatChannel:"world",gemUseOpen:false,gemUse:null,skillShowAll:false,codexQuery:"",codexFilter:"all",syncHash:"",syncLastMs:0,syncInFlight:false,syncHold:false,syncPendingImmediate:false,lastPortal:1,lastDeadSig:"",lastImportantDropSeq:0,formDrafts:{},drawerOpen:false,pendingOpen:false,skillAxis:null,listLimits:{},listQuery:{},equipSort:"power",equipReplaceOnly:false,deleteArmed:false,groupPage:{},survivalOpen:false,storyModalOpen:false,storyModalIdx:-1,storyModalClosedIdx:-1,storyReviewOpen:false,mateOpen:{},statDetailOpen:false,eqSel:null,saveBlocked:"",saveError:"",inviteVisible:true,codexChapterOpen:{},localPaused:null,arenaMode:"duel",arenaLineup:[],arenaReplay:null,arenaAuto:false,recruitMsg:"",lastScrollAt:0,scrollPos:{}};
+  chatChannel:"world",gemUseOpen:false,gemUse:null,skillShowAll:false,codexQuery:"",codexFilter:"all",syncHash:"",syncLastMs:0,syncInFlight:false,syncGeneration:0,syncHold:false,syncPendingImmediate:false,lastPortal:1,lastDeadSig:"",lastImportantDropSeq:0,formDrafts:{},drawerOpen:false,pendingOpen:false,skillAxis:null,listLimits:{},listQuery:{},equipSort:"power",equipReplaceOnly:false,deleteArmed:false,groupPage:{},survivalOpen:false,storyModalOpen:false,storyModalIdx:-1,storyModalClosedIdx:-1,storyReviewOpen:false,mateOpen:{},statDetailOpen:false,eqSel:null,saveBlocked:"",saveError:"",inviteVisible:true,codexChapterOpen:{},localPaused:null,arenaMode:"duel",arenaLineup:[],arenaReplay:null,arenaAuto:false,recruitMsg:"",lastScrollAt:0,scrollPos:{}};
 var INVITE_KEY="xing_huan_zhi_ta_invite";
+function bumpSyncGeneration(){ uiState.syncGeneration=(uiState.syncGeneration||0)+1; uiState.syncInFlight=false; uiState.syncPendingImmediate=false; return uiState.syncGeneration; }
+function backupLocalBeforeAdopt(){ try{ if(state&&!isBlankSaveState(state))
+  localStorage.setItem(SAVE_KEY+"_prelogin_backup",JSON.stringify(prepareSaveForStorage(state))); }catch(e){} }
+function saveBackupKeys(){ var keys=[],all=[]; try{ for(var i=0;i<localStorage.length;i++)all.push(localStorage.key(i)); }catch(e){}
+  if(!all.length)all=Object.keys(localStorage._||localStorage);
+  all.forEach(function(k){ if(k&&(k.indexOf(SAVE_KEY+"_backup_v")===0||k===SAVE_KEY+"_prelogin_backup"))keys.push(k); }); return keys; }
+function cleanSaveBackups(){ try{ var keys=saveBackupKeys().filter(function(k){return k.indexOf(SAVE_KEY+"_backup_v")===0;});
+  keys.forEach(function(k){ try{ var raw=localStorage.getItem(k),obj=JSON.parse(raw);
+    localStorage.setItem(k,JSON.stringify(prepareSaveForStorage(obj))); }catch(e){ localStorage.removeItem(k); } }); }catch(e){} }
+function removeSaveBackups(){ try{ saveBackupKeys().forEach(function(k){localStorage.removeItem(k);}); }catch(e){} }
 function save(){
   if(!state||uiState.saveBlocked)return false;
   if(!state.server||typeof state.server!=="object") state.server=defaultServerInfo();
@@ -7503,7 +7560,7 @@ function exploreLayout(floor){
     var col=cell[0], row=cell[1];
     if(variant%2) col=3-col;
     if(variant%4>=2) row=2-row;
-    if(transpose) return [18+row*32,14+col*24];
+    if(transpose) return [18+row*32,10+col*26.7]; /* v6.17 直向間距46.5px>節點44px，修44層重疊 */
     return [13+col*24.6,18+row*32];
   });
 }
@@ -9330,7 +9387,7 @@ function bindImport(){
       try{
         var data=migrateSave(JSON.parse(reader.result));
         if(!data) throw new Error("版本不符");
-        state=data; uiState.saveBlocked=""; applyLocalPause(); settleOffline(state,Date.now());
+        bumpSyncGeneration(); /* v6.17 舊同步回呼不得寫入匯入後狀態 */ state=data; uiState.saveBlocked=""; applyLocalPause(); settleOffline(state,Date.now());
         uiState.bootHadUnsynced=true;
         if(SupabaseAdapter.inviteCode){uiState.syncHold=true;uiState.syncDirty=true;
           uiState.serverStatus="已匯入本機存檔；為避免覆蓋雲端，自動同步已停住，請到私服帳號手動選擇載入雲端或以本機覆蓋。";}
@@ -9391,25 +9448,37 @@ function doServerSync(reason){
     return Promise.resolve(false);
   }
   uiState.syncInFlight=true;
+  var syncGen=(uiState.syncGeneration||0), syncState=state;
+  function staleSync(){ return syncGen!==(uiState.syncGeneration||0)||state!==syncState; }
   save();
   /* v6.16 每次上傳前先讀雲端；讀取失敗絕不上傳，不再用伺服器/本機時鐘猜新舊。 */
   return SupabaseAdapter.load().then(function(data){
+    if(staleSync()) return false; /* v6.17 刪檔/匯入後舊回呼丟棄 */
     var cloud=data&&data.save?migrateSave(JSON.parse(JSON.stringify(data.save))):null;
+    if(data&&data.save&&!cloud){ /* v6.17 B2 雲端較新版本存檔不可當空存檔覆蓋 */
+      uiState.syncInFlight=false; uiState.syncHold=true;
+      uiState.serverStatus="警告：雲端存檔是較新版本（目前頁面可能是舊快取），已停止同步上傳；請重新整理載入最新版，本機與雲端都未被覆蓋。";
+      pushMajorEvent(state,"sync",uiState.serverStatus); save(); render(); return false;
+    }
     var cloudSeq=cloud?saveSyncSeq(cloud):0;
     if(cloud&&!isBlankSaveState(cloud)){
       var choice=chooseCloudSave(state,cloud,0,{localDirty:true,sourceId:sourceId});
-      var hardBlock=choice.blockUpload||choice.reason==="account-mismatch"||choice.reason==="cloud-dead-priority";
+      var hardBlock=choice.blockUpload||choice.adopt||choice.reason==="account-mismatch"||choice.reason==="cloud-dead-priority";
       if(hardBlock||(choice.hold&&reason!=="manual")){
         uiState.syncInFlight=false; uiState.syncHold=true;
         uiState.serverStatus="警告："+(choice.reason==="cloud-dead-priority"
           ?"雲端已是真死待繼承狀態，本機舊活角色不可復活上傳；請載入雲端。"
+          :choice.reason==="cloud-inheritor-after-death"?"雲端已是繼承者，本機是真死前舊狀態／舊角色，已擋下上傳（含手動覆蓋）；請載入雲端繼續玩，邀請碼仍保留。"
+          :choice.reason==="stale-death-identity"||choice.reason==="death-identity-mismatch"?"本機與雲端死亡身分不一致，舊死亡存檔不可覆蓋雲端角色；兩邊都保留，請載入雲端確認。"
           :choice.reason==="account-mismatch"?"本機存檔屬於另一帳號，已阻止同步到目前帳號。"
+          :choice.adopt?"雲端存檔較新，已停止上傳避免覆蓋；請載入雲端。"
           :"雲端同步序號較新且本機有未同步進度，兩邊都保留；請選載入雲端或以本機覆蓋。");
         pushMajorEvent(state,"sync",uiState.serverStatus); save(); render();
         return false;
       }
     }
     return SupabaseAdapter.save(state,{cloudSeq:cloudSeq}).then(function(saved){
+      if(staleSync()) return false;
       uiState.syncInFlight=false; uiState.syncHold=false;
       if(!state.server) state.server=defaultServerInfo();
       state.server.mode="supabase"; state.server.connected=true;
@@ -9430,6 +9499,7 @@ function doServerSync(reason){
       return true;
     });
   }).catch(function(e){
+    if(syncGen!==(uiState.syncGeneration||0)||state!==syncState) return false;
     uiState.syncInFlight=false;
     uiState.serverStatus="同步未上傳：讀取雲端或上傳失敗（"+(e&&e.message?e.message:e)+"），本機存檔未受影響，稍後會再試。";
     if(reason==="manual") render(); else renderIfIdle();
@@ -9471,12 +9541,21 @@ function doServerLogin(invite,auto){
     }
     try{ localStorage.setItem(INVITE_KEY,invite); }catch(e){}
     var cloudSave=data.hasSave&&data.cloudSave?migrateSave(JSON.parse(JSON.stringify(data.cloudSave))):null;
+    if(data.hasSave&&data.cloudSave&&!cloudSave){ /* v6.17 B2 較新版本雲端存檔停住，絕不上傳覆蓋 */
+      uiState.syncHold=true; uiState.syncDirty=false;
+      uiState.serverWorld=data.world||null; uiState.serverPlayers=data.players||null;
+      uiState.serverStatus="警告：雲端存檔是較新版本（目前頁面可能是舊快取），已停止同步；請重新整理載入最新版，本機與雲端都未被覆蓋，邀請碼仍保留。";
+      pushMajorEvent(state,"sync",uiState.serverStatus); save(); render(); return;
+    }
     var cloudSeq=cloudSave?saveSyncSeq(cloudSave):0;
+    var localDirtyNow=!!(uiState.bootHadUnsynced||uiState.syncDirty||(state.server&&state.server.hasUnsyncedChanges));
     var choice=chooseCloudSave(state,cloudSave,0,{
-      localDirty:!!uiState.bootHadUnsynced,sourceId:sourceId});
+      localDirty:localDirtyNow,sourceId:sourceId}); /* v6.17 B5 看當下未同步狀態 */
     uiState.syncHold=false; uiState.cloudAdopted=false;
     var uploadAfterLogin=false;
     if(choice.adopt&&cloudSave){
+      backupLocalBeforeAdopt(); /* v6.17 採用雲端前備份本機 */
+      bumpSyncGeneration();
       reconcilePartyIntegrity(cloudSave,"cloud-adopt");
       state=cloudSave;
       if(!state.server) state.server=defaultServerInfo();
@@ -9543,6 +9622,7 @@ function handleServerAction(action){
     return;
   }
   if(action==="serverLogout"){
+    bumpSyncGeneration();
     SupabaseAdapter.clear();
     try{ localStorage.removeItem(INVITE_KEY); }catch(e){}
     state.server.connected=false;
@@ -9586,8 +9666,9 @@ function handleServerAction(action){
       }
       var loaded=migrateSave(data.save);
       if(!loaded){
-        uiState.serverStatus="伺服器存檔版本不符，未載入，本機存檔未受影響。"; render(); return;
+        uiState.serverStatus="伺服器存檔是較新版本，未載入也未上傳覆蓋；請重新整理載入最新版，本機存檔未受影響。"; render(); return;
       }
+      backupLocalBeforeAdopt(); bumpSyncGeneration();
       var keepName=state.server.playerName;
       var localPartyBefore=(state.party||[]).length;
       reconcilePartyIntegrity(loaded,"manual-download");
@@ -9728,9 +9809,10 @@ document.addEventListener("click",function(ev){
   if(action==="deleteSave"){
     if(!uiState.deleteArmed){ uiState.deleteArmed=true; render(); return; }
     if(confirm("第二次確認：確定刪除本機存檔並登出私服？本機角色與世界進度都會消失，無法復原；雲端存檔不會被空白世界覆蓋。")){
+      bumpSyncGeneration();
       SupabaseAdapter.clear();
       try{ localStorage.removeItem(INVITE_KEY); }catch(e){}
-      Storage.clear(); uiState.saveBlocked=""; state=newWorld();
+      Storage.clear(); removeSaveBackups(); uiState.saveBlocked=""; state=newWorld();
       uiState.deleteArmed=false; uiState.page="action";
       uiState.syncHold=false; uiState.syncDirty=false; uiState.syncHash=""; uiState.syncLastMs=0;
       uiState.syncInFlight=false; uiState.syncPendingImmediate=false; uiState.bootHadUnsynced=false;
@@ -9784,7 +9866,7 @@ document.addEventListener("click",function(ev){
   if(action==="shopWeaponSub"){uiState.shopWeaponSub=btn.getAttribute("data-sub");uiState.shopConfirm=false;render();return;}
   if(action==="shopQuality"){uiState.shopQuality=parseInt(btn.getAttribute("data-q"),10)||0;uiState.shopConfirm=false;render();return;}
   if(action==="shopSelectAll"){if(!uiState.shopSelected)uiState.shopSelected={};state.player.inventory.forEach(function(eq){
-    if(!eq.locked&&shopMatches(eq,uiState.shopFilter||"all",uiState.shopQuality||0,uiState.shopWeaponSub||"all"))uiState.shopSelected[eq.id]=true;});
+    if(!isHardProtectedEquip(state,eq)&&shopMatches(eq,uiState.shopFilter||"all",uiState.shopQuality||0,uiState.shopWeaponSub||"all"))uiState.shopSelected[eq.id]=true;}); /* v6.17 一鍵勾選排除寶石/強化/史詩以上，個別勾選仍可賣 */
     uiState.shopConfirm=false;render();return;}
   if(action==="shopClearSel"){uiState.shopSelected={};uiState.shopConfirm=false;render();return;}
   if(action==="shopBulkSell"){
@@ -10067,8 +10149,11 @@ state=_loadedSave.state;
 if(_loadedSave.status==="blocked"){
   uiState.saveBlocked=_loadedSave.reason;
 }else{
+  cleanSaveBackups(); /* v6.17 清洗舊備份夾帶邀請碼；登入邀請碼本身保留 */
   if(_loadedSave.status==="ok"&&_loadedSave.fromSchema<CONFIG.schemaVersion){
-    try{localStorage.setItem(SAVE_KEY+"_backup_v"+_loadedSave.fromSchema,_rawSave);}catch(e){}
+    try{ var _bakObj=JSON.parse(_rawSave);
+      localStorage.setItem(SAVE_KEY+"_backup_v"+_loadedSave.fromSchema,JSON.stringify(prepareSaveForStorage(_bakObj)));
+    }catch(e){}
   }
   uiState.localPaused=!!(state.settings&&state.settings.paused);
   uiState.bootHadUnsynced=!!(state.server&&state.server.hasUnsyncedChanges);
